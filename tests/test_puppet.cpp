@@ -1,4 +1,4 @@
-// The puppet loader and the pose: the test character (shared/studio/fixtures/lite) must be where Standard's
+// The puppet loader and the pose: the test character (fixtures/) must be where Standard's
 // puppet puts it, pose for pose, and damaged files must be refused.
 #include <cstring>
 
@@ -13,7 +13,7 @@ namespace {
 
 std::vector<uint8_t> fixture_bytes(const char* name) {
     std::vector<uint8_t> bytes;
-    host::read_file(check::shared(std::string("studio/fixtures/lite/") + name), bytes);
+    host::read_file(check::fixture(name), bytes);
     return bytes;
 }
 
@@ -26,7 +26,7 @@ std::unique_ptr<Puppet> fixture(const char* name = "fixture.lpup") {
 
 json::Value expected() {
     std::string text;
-    host::read_text(check::shared("studio/fixtures/lite/expected.json"), text);
+    host::read_text(check::fixture("expected.json"), text);
     json::Value v;
     json::parse(text, v);
     return v;

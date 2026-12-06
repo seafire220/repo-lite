@@ -1,0 +1,29 @@
+name: Character Studio Lite
+
+# Character Studio Lite's tests: Lite's puppet exporter (against Standard's puppet reader, from shared/studio) and
+# Lite's character file, made from an Inochi2D puppet and from a Standard character.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+    paths: ["studio/**", "shared/**", "fixtures/**", ".github/workflows/studio.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests
+        run: |
+          python -m pip install --quiet numpy pillow
+          cd studio && python -m unittest discover -v

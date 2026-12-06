@@ -1,0 +1,54 @@
+name: Standard's recordings
+
+# Lite's director and speech planner are checked against recordings of Standard's own (fixtures/director.json,
+# fixtures/planner.json). This makes them again from the main project at the commit in shared/SOURCE and fails if
+# they differ: Standard changed, and Lite must follow (tools/record_standard/, docs/04-following-standard.md).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+    paths: ["shared/SOURCE", "tools/record_standard/**", "fixtures/**", ".github/workflows/standard.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: The commit the shared files came from
+        id: source
+        run: echo "sha=$(cat shared/SOURCE)" >> "$GITHUB_OUTPUT"
+
+      - name: The main project at that commit
+        uses: actions/checkout@v4
+        with:
+          repository: seafire220/repo
+          ref: ${{ steps.source.outputs.sha }}
+          path: main-project
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: The speech planner's recording
+        run: python tools/record_standard/record_planner.py main-project --check
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            build/standard-target
+          key: standard-stage-${{ steps.source.outputs.sha }}
+          restore-keys: standard-stage-
+
+      - name: The animation director's recording
+        run: python tools/record_standard/record_director.py main-project --check

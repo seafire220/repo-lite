@@ -29,6 +29,8 @@ struct Register {
 
 // Where the shared files are (the main project's copy in shared/).
 inline std::string shared(const std::string& path) { return std::string(LITE_SHARED) + "/" + path; }
+// Where Lite's test character and its recordings of Standard are (fixtures/).
+inline std::string fixture(const std::string& path) { return std::string(LITE_FIXTURES) + "/" + path; }
 
 }  // namespace check
 

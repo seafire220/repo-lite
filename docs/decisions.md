@@ -91,3 +91,16 @@ those still hold here unless one of these says otherwise.
 - Why: the maker's package knows the board's wiring (pins, the panel's start-up sequence, the codecs), which
   cannot be checked without the board; using it keeps the first firmware close to working when the board
   arrives. The GitHub build checks that the stage and core compile for the chip on every push.
+
+## L-008 — Character Studio Lite: Lite's own version of Character Studio, and Lite's own character file
+
+- Date: 2026-12-06
+- Decision: replaces L-004. Lite's characters are made by Character Studio Lite (`studio/` here), a separate version
+  of Character Studio, from a picture (Character Studio's own steps, run unchanged from the pinned copy in
+  `shared/`), from an Inochi2D puppet someone rigged themselves, or from a character Standard's Character Studio
+  made. It writes Lite's own character file (`NAME-lite.char`, `docs/03-character-file.md`). Standard's Character
+  Studio, its character files and its devices are as they were: nothing in the main project changes for Lite (its
+  D-089). Lite's puppet format, its test character and the tools that record Standard's behaviour for Lite's checks
+  moved here from the main project.
+- Why: the owner's choice: two versions of Character Studio, one per tier, and the main project unaffected by Lite.
+  One file for both tiers had changed Standard's Character Studio and devices for Lite.

@@ -14,7 +14,7 @@ namespace {
 
 std::unique_ptr<Puppet> load(const char* name) {
     std::vector<uint8_t> bytes;
-    host::read_file(check::shared(std::string("studio/fixtures/lite/") + name), bytes);
+    host::read_file(check::fixture(name), bytes);
     std::string error;
     auto p = Puppet::load(bytes, error);
     if (!p) std::fprintf(stderr, "  %s\n", error.c_str());
@@ -23,7 +23,7 @@ std::unique_ptr<Puppet> load(const char* name) {
 
 json::Value read_json(const char* name) {
     std::string text;
-    host::read_text(check::shared(std::string("studio/fixtures/lite/") + name), text);
+    host::read_text(check::fixture(name), text);
     json::Value v;
     json::parse(text, v);
     return v;
@@ -102,7 +102,7 @@ TEST(raster_draws_the_test_character_as_standards_stage_does) {
         auto values = host::settings(*p, want["poses"][i]["set"], skip);
         auto mine = host::render(*p, values, w, h, camera, background);
         host::Picture theirs;
-        CHECK(host::read_png(check::shared("studio/fixtures/lite/" + info["frames"][i]["file"].string()), theirs));
+        CHECK(host::read_png(check::fixture(info["frames"][i]["file"].string()), theirs));
         auto d = host::compare(mine, theirs);
         worst_mean = std::max(worst_mean, d.mean);
         worst_far = std::max(worst_far, d.far_share);

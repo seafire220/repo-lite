@@ -1,6 +1,6 @@
 // The animation director against Standard's own: the main project's recording of its stage playing the test
-// character through a scripted conversation (studio/fixtures/lite/director.json, made by its
-// stage/src/lite_trace.rs), replayed here frame by frame: every setting, and every gesture started.
+// character through a scripted conversation (fixtures/director.json, made by
+// tools/record_standard/record_director.py from its stage), replayed here frame by frame: every setting, and every gesture started.
 #include <algorithm>
 #include <cstdlib>
 
@@ -17,7 +17,7 @@ namespace {
 
 std::string fixture_dir() {
     const char* override_dir = std::getenv("LITE_FIXTURE_DIR");   // to try the main project's own copy
-    return override_dir ? override_dir : check::shared("studio/fixtures/lite");
+    return override_dir ? override_dir : check::fixture("");
 }
 
 // Two JSON values alike, objects compared by their members whatever their order, numbers to a tolerance.

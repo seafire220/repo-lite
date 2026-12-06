@@ -4,9 +4,13 @@
   both in a session when working here. Character Studio, the character file format, the animation library, the
   original animation director (Rust, `stage/` there), memory (`docs/31-memory.md`), the speech planner
   (`core/companion/performance.py`) and the update system (`docs/32-updates.md`) are there; Lite follows them.
+- Nothing of Lite's goes into the main project, and nothing there is changed for Lite (L-008; its D-089). Lite has
+  its own Character Studio version here (`studio/`, Character Studio Lite), which runs Standard's picture-to-puppet
+  steps from the pinned copy, unchanged.
 - `shared/` is a copy of the main project's files, from the commit in `shared/SOURCE`. Never edit it here: change
   the main project, then run `python3 tools/sync_shared.py PATH/TO/seafire220/repo`. The **Shared files** check
-  fails on a hand edit.
+  fails on a hand edit. After refreshing it, record Standard again (`tools/record_standard/`,
+  `docs/04-following-standard.md`): the **Standard's recordings** check fails until the recordings match.
 - The plan is `docs/01-plan.md`; decisions are `docs/decisions.md` (L-001 and up), and the main project's
   `docs/decision-log.md` (D-001 and up) holds too unless an L- decision says otherwise.
 - The main project's rules hold here: the buyer's API keys stay on the device only (never in firmware, packages,

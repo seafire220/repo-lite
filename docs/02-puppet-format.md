@@ -1,11 +1,11 @@
 # Lite's puppet file (`.lpup`)
 
-Lite, the budget tier ([seafire220/repo-lite](https://github.com/seafire220/repo-lite)), draws the character in
-software on an ESP32-P4. Character Studio makes Lite's copy of every character it makes, `visual/lite.lpup` in the
-same `.char` file (decision D-088), from the finished Standard puppet (`visual/puppet.inp`), which it does not
-change. `studio/lite_export.py` writes it; Lite's stage reads it.
+Lite draws the character in software on an ESP32-P4. Character Studio Lite (`studio/`, decision L-008) makes its
+puppet file, `visual/lite.lpup` in Lite's character file (`docs/03-character-file.md`), from an Inochi2D puppet:
+one Character Studio's own steps rigged from a picture, one a person rigged themselves, or the one in a character
+Standard's Character Studio made. `studio/lite_export.py` writes it; Lite's stage reads it.
 
-The copy holds the same character, moving the same way: the same parts and meshes, the same movements per
+It holds the same character, moving the same way: the same parts and meshes, the same movements per
 setting, the same joints and the same hair physics, worked out by the same rule as Standard's renderer (Inox2D),
 so Lite and Standard show the same thing frame for frame. Only how it is stored differs, so the chip can use the
 file where it lies in memory without unpacking it:
@@ -20,8 +20,8 @@ file where it lies in memory without unpacking it:
 What Lite does not draw, the exporter refuses (so a character never looks wrong on Lite): parts masked by other
 parts, blend modes other than normal, tinted parts, nodes locked to the root or pinned to a mesh, node kinds other
 than plain nodes, parts and simple physics, settings with two axes and settings that change the drawing order.
-Characters made from a picture by Character Studio use none of them. For one that does, the `.char` is made
-without a Lite copy, and the report says why.
+Characters made from a picture by Character Studio use none of them. For one that does, Character Studio Lite
+says which, and makes no Lite character from it.
 
 Sizes, on the test characters: 12 to 17 parts, 1,100 to 2,500 points, 1,900 to 4,100 triangles, 0.3 to 1.2
 million texels; 0.2 to 1.6 MB a file.
@@ -121,6 +121,6 @@ setting every frame (replacing what the animation set), as in Inox2D:
   `output_scale`; a one-axis setting takes the first number.
 
 `studio/lite_export.py` has the reference for all of this in Python (`LitePuppet`, `Physics`), and
-`studio/fixtures/lite/` a made-up test character with what Lite must make of it (`lite_fixture.py`): where each
+`fixtures/` a made-up test character with what Lite must make of it (`studio/lite_fixture.py`): where each
 part is and how opaque in a set of poses, the hair's settings while the head turns, and how Standard's stage
-draws each pose (`stage/tools/lite_frames.py`). Lite's tests read them from its copy.
+draws each pose (`tools/record_standard/record_frames.py`). Lite's tests read them.

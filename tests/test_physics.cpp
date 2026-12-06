@@ -9,11 +9,11 @@ using namespace lite;
 
 TEST(physics_follows_the_reference_while_the_head_turns) {
     std::vector<uint8_t> bytes;
-    host::read_file(check::shared("studio/fixtures/lite/fixture.lpup"), bytes);
+    host::read_file(check::fixture("fixture.lpup"), bytes);
     std::string error, text;
     auto p = Puppet::load(bytes, error);
     REQUIRE(p);
-    host::read_text(check::shared("studio/fixtures/lite/expected.json"), text);
+    host::read_text(check::fixture("expected.json"), text);
     json::Value want;
     CHECK(json::parse(text, want));
     const auto& record = want["physics"];
@@ -39,7 +39,7 @@ TEST(physics_follows_the_reference_while_the_head_turns) {
 
 TEST(physics_keeps_still_hair_still_and_ignores_no_time) {
     std::vector<uint8_t> bytes;
-    host::read_file(check::shared("studio/fixtures/lite/fixture-small.lpup"), bytes);
+    host::read_file(check::fixture("fixture-small.lpup"), bytes);
     std::string error;
     auto p = Puppet::load(bytes, error);
     REQUIRE(p);

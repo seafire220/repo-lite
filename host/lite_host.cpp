@@ -3,7 +3,7 @@
 //   lite-host render PUPPET.lpup OUT.png [--size WxH] [--view X0,Y0,X1,Y1] [--background RRGGBB]
 //                    [--set NAME=VALUE]... [--nearest] [--strip ROWS]
 //   lite-host frames FIXTURE_DIR OUT_DIR      the test character's poses, as Standard's stage drew them
-//                                             (studio/fixtures/lite in shared/), each beside Standard's picture
+//                                             (fixtures/), each beside Standard's picture
 //   lite-host bench PUPPET.lpup [--size WxH] [--frames N] [--strip ROWS] [--nearest]
 //                                             time per frame on this computer, the head turning and blinking
 //   lite-host play PUPPET.lpup LIBRARY.json SCRIPT.jsonl OUT_DIR [--size WxH] [--frames N] [--every K]

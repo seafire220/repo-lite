@@ -1,5 +1,5 @@
 // The speech planner against Standard's: the main project's recording of what its planner plans for a set of
-// sentences (shared/studio/fixtures/lite/planner.json), with the same seeds.
+// sentences (fixtures/planner.json, made by tools/record_standard/record_planner.py), with the same seeds.
 #include <cstdlib>
 
 #include "check.hpp"
@@ -14,7 +14,7 @@ namespace {
 
 std::string fixture(const char* name) {
     const char* dir = std::getenv("LITE_FIXTURE_DIR");
-    return (dir ? std::string(dir) : check::shared("studio/fixtures/lite")) + "/" + name;
+    return (dir ? std::string(dir) : check::fixture("")) + "/" + name;
 }
 
 std::set<std::string> names(const json::Value& list) {

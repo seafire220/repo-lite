@@ -23,8 +23,19 @@ SOURCE = os.path.join(SHARED, "SOURCE")
 # in "/" is a folder: every file in it, at any depth.
 FILES = [
     "stage/motions/library.json",       # the gestures and idle actions the animation director plays
-    "docs/40-lite-puppet-format.md",    # Lite's puppet file, which Character Studio makes
-    "studio/fixtures/lite/",            # a made-up test character, and what Lite must make of it
+    # Character Studio's steps from a picture to a rigged puppet, which Character Studio Lite runs unchanged
+    "studio/refine.py",
+    "studio/live2d_export.py",          # (its Puppet: how Standard's renderer works a puppet out)
+    "studio/partsplit.py",
+    "studio/flatsplit.py",
+    "studio/prepare.py",
+    "studio/parts_model.py",
+    "studio/make_character.py",         # the whole chain, picture to Standard's character, run unchanged
+    "core/companion/__init__.py",       # (what make_character uses to write and check a character file)
+    "core/companion/package.py",
+    "core/companion/vrm.py",
+    "studio/requirements.txt",
+    "studio/requirements-model.txt",
 ]
 
 
@@ -36,7 +47,8 @@ def listed(root):
             out.append(entry)
             continue
         folder = os.path.join(root, entry)
-        for here, _, names in os.walk(folder):
+        for here, dirs, names in os.walk(folder):
+            dirs[:] = [d for d in dirs if d != "__pycache__"]
             for name in names:
                 out.append(os.path.relpath(os.path.join(here, name), root).replace(os.sep, "/"))
     return sorted(set(out))
@@ -71,7 +83,8 @@ def differences(main):
             with open(here, "rb") as a, open(there, "rb") as b:
                 if a.read() != b.read():
                     found.append("%s: differs" % path)
-    for root, _, names in os.walk(SHARED):
+    for root, dirs, names in os.walk(SHARED):
+        dirs[:] = [d for d in dirs if d != "__pycache__"]   # Python's own cache, never committed
         for name in names:
             path = os.path.relpath(os.path.join(root, name), SHARED).replace(os.sep, "/")
             if path != "SOURCE" and path not in wanted and not any(

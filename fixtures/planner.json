@@ -1,5 +1,5 @@
 {
- "note": "Made by core/tests/test_lite_fixtures.py in the main project (--write); do not edit.",
+ "note": "Made by tools/record_standard/record_planner.py from the main project; do not edit.",
  "plans": [
   {
    "text": "Hello there! How are you today?",
