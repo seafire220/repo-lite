@@ -106,6 +106,9 @@ def from_picture(path, name, args, work):
                                        device=args.device, persona=args.persona, author=args.author or "",
                                        live2d=False, still_arms=args.still_arms)
     data, made = make_character.make(path, name, standard_args, work)
+    # The character as Standard's Character Studio made it, beside the other working files (kept with --keep).
+    with open(os.path.join(work, "standard.char"), "wb") as f:
+        f.write(data)
     files, manifest, report = from_standard(data, name, args.author or "", args.exact)
     manifest["made_from"] = "a picture"
     report = dict(report, steps=made.get("steps", []), warnings=made.get("warnings", []))

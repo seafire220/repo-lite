@@ -7,8 +7,13 @@
 //   lite-host bench PUPPET.lpup [--size WxH] [--frames N] [--strip ROWS] [--nearest]
 //                                             time per frame on this computer, the head turning and blinking
 //   lite-host play PUPPET.lpup LIBRARY.json SCRIPT.jsonl OUT_DIR [--size WxH] [--frames N] [--every K]
+//                  [--view X0,Y0,X1,Y1] [--background RRGGBB] [--still] [--fixed-dt S] [--capture-at T1,T2,...]
+//                  [--exit-after S]
 //                                             the character living through a script of the core's commands,
-//                                             with the animation director: every K-th frame as a picture
+//                                             with the animation director: every K-th frame as a picture, or
+//                                             (--capture-at) the frames at those times, as Standard's stage
+//                                             saves them (frame_000.png...), for comparing the two
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -37,7 +42,9 @@ int usage() {
         "                   [--set NAME=VALUE]... [--nearest] [--strip ROWS]\n"
         "  lite-host frames FIXTURE_DIR OUT_DIR\n"
         "  lite-host bench PUPPET.lpup [--size WxH] [--frames N] [--strip ROWS] [--nearest]\n"
-        "  lite-host play PUPPET.lpup LIBRARY.json SCRIPT.jsonl OUT_DIR [--size WxH] [--frames N] [--every K]\n",
+        "  lite-host play PUPPET.lpup LIBRARY.json SCRIPT.jsonl OUT_DIR [--size WxH] [--frames N] [--every K]\n"
+        "                 [--view X0,Y0,X1,Y1] [--background RRGGBB] [--still] [--fixed-dt S] [--capture-at T1,T2,...]\n"
+        "                 [--exit-after S]\n",
         stderr);
     return 2;
 }
@@ -56,7 +63,9 @@ std::unique_ptr<Puppet> load(const std::string& path) {
 
 struct Options {
     int width = 600, height = 800, frames = 300, strip = 0, every = 1;
-    bool have_view = false, nearest = false;
+    bool have_view = false, nearest = false, still = false;
+    float fixed_dt = 1.0f / 30.0f, exit_after = -1.0f;
+    std::vector<float> capture_at;
     std::array<float, 4> view{};
     uint32_t background = rgba(32, 32, 40);
     std::vector<std::pair<std::string, float>> set;
@@ -92,6 +101,26 @@ bool parse_options(int argc, char** argv, int first, Options& o) {
         } else if (a == "--frames") {
             const char* v = value();
             if (!v || (o.frames = std::atoi(v)) <= 0) return false;
+        } else if (a == "--still") {
+            o.still = true;
+        } else if (a == "--fixed-dt") {
+            const char* v = value();
+            if (!v || !(std::sscanf(v, "%f", &o.fixed_dt) == 1 && o.fixed_dt > 0.0f && o.fixed_dt <= 1.0f)) return false;
+        } else if (a == "--exit-after") {
+            const char* v = value();
+            if (!v || !(std::sscanf(v, "%f", &o.exit_after) == 1 && o.exit_after > 0.0f)) return false;
+        } else if (a == "--capture-at") {
+            const char* v = value();
+            if (!v) return false;
+            for (const char* p = v; *p;) {
+                char* end = nullptr;
+                float at = std::strtof(p, &end);
+                if (end == p) return false;
+                o.capture_at.push_back(at);
+                p = *end == ',' ? end + 1 : end;
+                if (*end && *end != ',') return false;
+            }
+            std::sort(o.capture_at.begin(), o.capture_at.end());
         } else {
             return false;
         }
@@ -231,28 +260,44 @@ int play(int argc, char** argv) {
     }
     std::string out = argv[5];
     std::filesystem::create_directories(out);
-    Stage stage(*puppet, std::move(library));
+    Stage::Options stage_options;
+    stage_options.still = o.still;
+    Stage stage(*puppet, std::move(library), stage_options);
     stage.on_event = [](const std::string& line) { std::printf("%s\n", line.c_str()); };
     Renderer renderer(*puppet);
-    Camera camera = Camera::fit(puppet->bounds, o.width, o.height);
+    Camera camera = Camera::fit(o.have_view ? o.view : puppet->bounds, o.width, o.height);
     host::Picture picture;
     picture.width = o.width;
     picture.height = o.height;
     picture.pixels.resize(static_cast<size_t>(o.width) * o.height);
-    const float dt = 1.0f / 30.0f;
+    // As Standard's stage runs with --fixed-dt: the time advances, the script's due commands are handled, the frame
+    // is worked out and drawn, and saved if a capture time has come.
+    const float dt = o.fixed_dt;
+    const bool capturing = !o.capture_at.empty();
+    size_t next_capture = 0;
     float t = 0.0f;
-    for (int f = 0; f < o.frames && !stage.quit(); ++f) {
+    for (int f = 0; capturing || f < o.frames; ++f) {
+        if (stage.quit() || (o.exit_after > 0.0f && t >= o.exit_after)) break;
+        if (capturing && next_capture >= o.capture_at.size() && o.exit_after <= 0.0f) break;
         t += dt;
         for (const Command& c : script.take_due(t)) stage.handle(c);
         stage.tick(dt);
-        if (f % o.every) continue;
+        bool due = capturing ? next_capture < o.capture_at.size() && t >= o.capture_at[next_capture] : f % o.every == 0;
+        if (!due) continue;
         renderer.prepare(stage.pose(), camera, o.width, o.height);
         Surface s{picture.pixels.data(), o.width, o.height, o.width};
         clear(s, o.background);
         renderer.draw(s, 0);
         char name[32];
-        std::snprintf(name, sizeof name, "/%05d.png", f);
-        host::write_png(out + name, picture);
+        if (capturing) {
+            while (next_capture < o.capture_at.size() && t >= o.capture_at[next_capture]) {
+                std::snprintf(name, sizeof name, "/frame_%03zu.png", next_capture++);
+                host::write_png(out + name, picture);
+            }
+        } else {
+            std::snprintf(name, sizeof name, "/%05d.png", f);
+            host::write_png(out + name, picture);
+        }
     }
     return 0;
 }

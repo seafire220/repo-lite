@@ -406,6 +406,8 @@ def segment(param, value):
     if len(keys) == 1:
         return 0, 0.0
     span = param["max"] - param["min"]
+    if math.isnan(value):
+        value = param["min"]      # as Standard's renderer clamps it (glam): a value that is not a number is the minimum
     norm = 0.0 if span == 0 else (min(max(value, param["min"]), param["max"]) - param["min"]) / span
     for i in range(len(keys) - 1):
         if norm <= keys[i + 1] or i == len(keys) - 2:

@@ -27,6 +27,8 @@ struct Segment {
     float t = 0;
 };
 Segment segment(const Param& param, float value);
+// A setting's value kept within its range; a value that is not a number counts as the minimum (as on Standard).
+float clamp_setting(float value, float lo, float hi);
 // A value bound to a setting, blended between its values at the keys either side.
 float blend(const Param& param, std::span<const float> values, float value);
 

@@ -55,9 +55,10 @@ void Physics::step(const Pose& pose, std::span<float> values, float dt) {
             left -= max_step;
         }
         Vec2 out = output(p, s, anchor, pose.matrix(p.node));
-        // A one-axis setting takes the first number. A pendulum that has not started (a spring with its bob on its
-        // anchor) gives no number at all in Inox2D; here its setting keeps the value it had.
-        if (std::isfinite(out.x)) values[p.param] = out.x;
+        // A one-axis setting takes the first number. A pendulum that never starts (a spring whose bob begins on its
+        // anchor, at the canvas origin) gives no number at all, as in Inox2D; its setting then counts as its
+        // minimum, as on Standard (segment()).
+        values[p.param] = out.x;
     }
 }
 

@@ -10,11 +10,17 @@
 
 namespace lite {
 
+float clamp_setting(float value, float lo, float hi) {
+    // fmax and fmin pass over a value that is not a number, as Standard's maths library (glam) does when it
+    // clamps a setting: such a value counts as the minimum.
+    return std::fmin(std::fmax(value, lo), hi);
+}
+
 Segment segment(const Param& param, float value) {
     const auto& keys = param.keys;
     if (keys.size() < 2) return {0, 0.0f};
     float span = param.max - param.min;
-    float norm = span == 0.0f ? 0.0f : (std::clamp(value, param.min, param.max) - param.min) / span;
+    float norm = span == 0.0f ? 0.0f : (clamp_setting(value, param.min, param.max) - param.min) / span;
     int last = static_cast<int>(keys.size()) - 2;
     for (int i = 0; i <= last; ++i) {
         if (norm <= keys[i + 1] || i == last) {
