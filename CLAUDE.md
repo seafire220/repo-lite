@@ -11,6 +11,10 @@
   the main project, then run `python3 tools/sync_shared.py PATH/TO/seafire220/repo`. The **Shared files** check
   fails on a hand edit. After refreshing it, record Standard again (`tools/record_standard/`,
   `docs/04-following-standard.md`): the **Standard's recordings** check fails until the recordings match.
+- Before changing how Lite draws or stores a puppet, compare it with Standard on real characters
+  (`tools/record_standard/compare_with_standard.py`, `docs/04-following-standard.md`; results in
+  `docs/06-real-characters.md`). Lite follows Standard's renderer's rules, quirks included, except the one fault
+  `docs/04-following-standard.md` names.
 - The plan is `docs/01-plan.md`; decisions are `docs/decisions.md` (L-001 and up), and the main project's
   `docs/decision-log.md` (D-001 and up) holds too unless an L- decision says otherwise.
 - The main project's rules hold here: the buyer's API keys stay on the device only (never in firmware, packages,

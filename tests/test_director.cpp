@@ -85,12 +85,12 @@ TEST(director_replays_standards_recording) {
         for (const Command& c : script.take_due(t)) stage.handle(c);
         stage.tick(dt);
         for (size_t k = 0; k < index.size(); ++k) {
-            double diff = std::fabs(stage.animated()[index[k]] - frames[frame][k].number());
+            double diff = std::fabs(stage.animated()[index[k]].x - frames[frame][k].number());
             worst = std::max(worst, diff);
             if (diff > 1e-3 && first_off == frames.size()) {
                 first_off = frame;
                 std::fprintf(stderr, "  frame %zu, %s: %.6f here, %.6f in Standard\n", frame, names[k].string().c_str(),
-                             stage.animated()[index[k]], frames[frame][k].number());
+                             stage.animated()[index[k]].x, frames[frame][k].number());
             }
         }
     }

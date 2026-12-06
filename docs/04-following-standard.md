@@ -18,5 +18,26 @@ it (decision L-008, the main project's D-089). It follows Standard in three ways
    The **Standard's recordings** check makes the first two again from the commit in `shared/SOURCE` and fails if
    they differ: when the copy is refreshed and Standard's director or planner changed, the recording is made again
    and Lite's rewrite is made to match it.
+   - `tools/record_standard/record_frames.py STAGE fixtures/rig --background 000000 --warm-up 4 --hold 3`: the
+     same for the hand-rigged test character (`fixtures/rig/`): masks, blend modes, a composite, two-axis settings
+     and the drawing order changing, as Standard's own renderer draws them.
 3. **Lite's tests** replay the recordings: the director frame by frame, the planner sentence by sentence, the
    drawings pixel by pixel (`tests/`).
+4. **Side by side on any character** (`tools/record_standard/compare_with_standard.py STAGE LITE_HOST CHARACTER
+   OUT`): Standard's stage and Lite's play the same script, still poses or a whole conversation (`--lively`), and
+   the pictures are compared. Run on the owner's test characters and Inochi2D's example models before a change to
+   the renderer or the exporter is taken; the results so far are in `docs/06-real-characters.md`. The pictures go
+   in OUT, outside the repository.
+
+## Where Lite follows Standard's quirks, and where it does not
+
+Lite plays a puppet as Standard's renderer does, quirks included, so a character looks the same on both: a
+binding Standard cannot read (cubic interpolation, a depth move) is left out; masks on a composite's own parts are
+not drawn; parts switched off are drawn; a setting given no number (a pendulum that never starts) counts as its
+minimum; mesh groups are refused. Character Studio Lite says which of these a character meets.
+
+One quirk is not followed, because it is a fault rather than a way of drawing: after drawing a composite,
+Standard's renderer leaves the screen's clear colour at transparent black, so Standard shows black behind such a
+character whatever background was chosen. Lite draws its background. Comparisons of puppets with composites use a
+black background on both (`compare_with_standard.py` does so by itself). The fault is for the main project to
+fix; when it is fixed there, nothing changes here.

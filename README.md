@@ -12,9 +12,10 @@ keys, the same memory. Its characters come from its own version of Character Stu
 the main project is changed for Lite.
 
 **Status:** being built, on a computer first (no board yet). Done: Lite's puppet file and Character Studio Lite, which
-makes it; the stage's puppet, hair physics and renderer, which draw the test character the same as
-Standard's stage, pose for pose; and Standard's animation director rewritten for the chip, which moves the test
-character exactly as Standard's does, frame for frame. Started: the core (the speech planner, which plans as
+makes it; the stage's puppet, hair physics and renderer, which draw characters the same as Standard's stage, pose for pose:
+those made from a picture and people's own Inochi2D puppets, masks, blend modes and composites included
+([`docs/06-real-characters.md`](docs/06-real-characters.md)); and Standard's animation director rewritten for the
+chip, which moves a character exactly as Standard's does, frame for frame. Started: the core (the speech planner, which plans as
 Standard's does, and the language models' client) and the firmware, which shows the test character on the board's
 screen and is built for the chip on GitHub. The plan: [`docs/01-plan.md`](docs/01-plan.md). Decisions:
 [`docs/decisions.md`](docs/decisions.md). The research handoff it started from:
@@ -48,7 +49,7 @@ animation director, frame by frame (`play`); run it with no arguments for how.
 | [`studio/`](studio/README.md) | Character Studio Lite (Python, on the buyer's computer): Lite's characters from a picture, an Inochi2D puppet or a Standard character |
 | `host/` | The Linux runner, and reading and writing pictures for it and the tests (stb, never in the firmware) |
 | `tests/` | The tests, run on every push by the **Stage** check |
-| `fixtures/` | A made-up test character, and recordings of Standard's director, planner and drawings that Lite is checked against |
+| `fixtures/` | Two made-up test characters (one studio-style, one hand-rigged in `rig/`), and recordings of Standard's director, planner and drawings that Lite is checked against |
 | `tools/` | Refreshing `shared/` (`sync_shared.py`), and recording Standard's behaviour from a checkout of the main project (`record_standard/`, [`docs/04-following-standard.md`](docs/04-following-standard.md)) |
 
 ## What lives where

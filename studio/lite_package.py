@@ -48,8 +48,9 @@ def _check_lpup(data):
     if len(data) < 16 or data[:4] != b"LPUP":
         raise PackageError("visual/lite.lpup is not a Lite puppet")
     version, index_bytes, data_bytes = (int.from_bytes(data[i:i + 4], "little") for i in (4, 8, 12))
-    if version != 1:
-        raise PackageError("the Lite puppet is format %d; this reads format 1" % version)
+    if version != 2:
+        raise PackageError("the Lite puppet is format %d; this reads format 2 (make it again with Character Studio "
+                           "Lite)" % version)
     if 16 + index_bytes + data_bytes != len(data):
         raise PackageError("the Lite puppet is damaged: its sizes do not add up")
     try:

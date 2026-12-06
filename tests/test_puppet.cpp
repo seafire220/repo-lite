@@ -42,8 +42,10 @@ TEST(puppet_loads_the_test_character) {
         CHECK(p->parts.size() == 12);
         CHECK(p->pendulums.size() == 2);
         CHECK(p->param_index("ParamAngleX") >= 0);
-        CHECK(p->parts[p->order.front()].name == "10_torso");
-        CHECK(p->parts[p->order.back()].name == "80_hair_front");
+        Pose pose(*p);
+        pose.update(p->defaults());
+        CHECK(!pose.order().front().composite && p->parts[pose.order().front().index].name == "10_torso");
+        CHECK(!pose.order().back().composite && p->parts[pose.order().back().index].name == "80_hair_front");
     }
 }
 
@@ -55,8 +57,8 @@ TEST(puppet_poses_match_the_standard_puppet) {
     Pose pose(*p);
     double worst = 0, worst_opacity = 0;
     for (const auto& item : want["poses"].items()) {
-        std::vector<float> values = p->defaults();
-        for (const auto& [name, v] : item["set"].members()) values[p->param_index(name)] = static_cast<float>(v.number());
+        Values values = p->defaults();
+        for (const auto& [name, v] : item["set"].members()) values[p->param_index(name)].x = static_cast<float>(v.number());
         pose.update(values);
         for (size_t i = 0; i < p->parts.size(); ++i) {
             const auto& part = item["parts"][p->parts[i].name];
@@ -74,20 +76,49 @@ TEST(puppet_poses_match_the_standard_puppet) {
     CHECK(worst_opacity < 1e-5);
 }
 
-TEST(puppet_segments_follow_the_keys) {
-    Param p{"x", -30, 30, 0, {0.0f, 0.5f, 1.0f}};
-    auto s = segment(p, 15);
-    CHECK(s.i == 1);
-    CHECK_NEAR(s.t, 0.5, 1e-6);
-    s = segment(p, -99);   // clamped to the range
-    CHECK(s.i == 0 && s.t == 0.0f);
-    s = segment(p, 99);
-    CHECK(s.i == 1 && s.t == 1.0f);
+TEST(puppet_cells_follow_the_keys_as_inox2d_finds_them) {
+    std::vector<float> keys{0.0f, 0.5f, 1.0f};
+    Cell c = axis_cell(keys, -30, 30, 15);   // between keys 1 and 2
+    CHECK(c.i0 == 1 && c.i1 == 2);
+    CHECK_NEAR(c.t, 0.75, 1e-6);
+    c = axis_cell(keys, -30, 30, 0);         // on key 1: that key and the next
+    CHECK(c.i0 == 1 && c.i1 == 2 && c.t == 0.5f);
+    c = axis_cell(keys, -30, 30, 99);        // past the end: the last pair, at its end
+    CHECK(c.i0 == 1 && c.i1 == 2 && c.t == 1.0f);
+    c = axis_cell(keys, -30, 30, -99);       // before the start
+    CHECK(c.i0 == 0 && c.i1 == 1 && c.t == 0.0f);
+    c = axis_cell(keys, -30, 30, NAN);       // not a number: the minimum, as on Standard
+    CHECK(c.i0 == 0 && c.t == 0.0f);
+    c = axis_cell({0.0f}, 0, 0, 0.3f);       // one key: always it
+    CHECK(c.i0 == 0 && c.i1 == 0);
+}
+
+TEST(puppet_bound_values_blend_along_one_axis_or_two) {
+    Param p;
+    p.name = "x";
+    p.min = -30, p.max = 30, p.keys = {0.0f, 0.5f, 1.0f};
     float values[] = {-60, 0, 60};
-    CHECK_NEAR(blend(p, values, -15), -30.0, 1e-4);
-    Param one{"y", 0, 1, 0, {0.0f}};
+    CHECK_NEAR(bound(p, values, {-15, 0}, false), -30.0, 1e-4);
+    CHECK_NEAR(bound(p, values, {-15, 0}, true), -60.0, 1e-6);   // nearest: halfway goes to the first key
+    CHECK_NEAR(bound(p, values, {-14, 0}, true), 0.0, 1e-6);
+    Param one;
+    one.keys = {0.0f};
     float single[] = {7};
-    CHECK(blend(one, single, 0.3f) == 7.0f);
+    CHECK(bound(one, single, {0.3f, 0}, false) == 7.0f);
+    // Two axes: x keys by y keys, x first. f(x, y) = 10 x + y at the keys.
+    Param two;
+    two.min = 0, two.max = 1, two.keys = {0.0f, 1.0f};
+    two.two_axes = true;
+    two.y = {0, 2, 0, {0.0f, 0.5f, 1.0f}};
+    float grid[] = {0, 1, 2, 10, 11, 12};   // (x0,y0) (x0,y1) (x0,y2) (x1,y0) (x1,y1) (x1,y2)
+    CHECK_NEAR(bound(two, grid, {0.5f, 0.5f}, false), 5.5, 1e-5);
+    CHECK_NEAR(bound(two, grid, {0.25f, 2.0f}, false), 4.5, 1e-5);
+    CHECK_NEAR(bound(two, grid, {0.9f, 1.4f}, true), 11.0, 1e-6);
+    Weights w = weights(two, {0.5f, 1.5f}, false);
+    CHECK(w.count == 4);
+    float total = 0;
+    for (int k = 0; k < w.count; ++k) total += w.weight[k];
+    CHECK_NEAR(total, 1.0, 1e-6);
 }
 
 TEST(puppet_refuses_damaged_files) {
@@ -107,8 +138,8 @@ TEST(puppet_refuses_damaged_files) {
     refuse(bytes, "not a Lite puppet");
     refuse(std::vector<uint8_t>(good.begin(), good.end() - 16), "do not add up");
     bytes = good;
-    bytes[4] = 2;
-    refuse(bytes, "format 2");
+    bytes[4] = 3;
+    refuse(bytes, "format 3");
     refuse(std::vector<uint8_t>(good.begin(), good.begin() + 8), "too short");
     bytes = good;
     bytes[16] = 'x';   // the index's first character
@@ -134,7 +165,7 @@ TEST(puppet_refuses_an_index_pointing_outside_the_file) {
     std::string error;
     CHECK(Puppet::load(with("\"triangles\":", "\"triangles\":9"), error) == nullptr);   // more triangles than stored
     CHECK(Puppet::load(with("\"node\":", "\"node\":9"), error) == nullptr);             // a joint that is not there
-    CHECK(Puppet::load(with("\"order\":[", "\"order\":[0,"), error) == nullptr);        // a part drawn twice
+    CHECK(Puppet::load(with("\"draw\":[", "\"draw\":[{\"part\":0},"), error) == nullptr);   // a part drawn twice
     CHECK(Puppet::load(good, error) != nullptr);
 }
 

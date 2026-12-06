@@ -63,7 +63,7 @@ those still hold here unless one of these says otherwise.
 
 - Date: 2026-12-06
 - Decision: Lite's puppet file is Standard's puppet stored small (the main project's D-088 and its
-  `docs/40-lite-puppet-format.md`): the same meshes, movements, joints and hair physics. The eyes and mouth stay
+  `docs/40-lite-puppet-format.md`, now `docs/02-puppet-format.md` here): the same meshes, movements, joints and hair physics. The eyes and mouth stay
   meshes too (they already work by fading between open and closed pictures, with small movements), rather than the
   swapped sprites L-003 mentions. The stage is portable C++20 with its own renderer: triangles filled the way a
   graphics card fills them, a strip of rows at a time so a frame goes through a small buffer in the chip's fast
@@ -106,3 +106,22 @@ those still hold here unless one of these says otherwise.
   moved here from the main project.
 - Why: the owner's choice: two versions of Character Studio, one per tier, and the main project unaffected by Lite.
   One file for both tiers had changed Standard's Character Studio and devices for Lite.
+
+## L-009 — People's own Inochi2D puppets on Lite, drawn as Standard draws them
+
+- Date: 2026-12-06
+- Decision: Lite plays every Inochi2D puppet Standard plays, not only those Character Studio rigs from a picture.
+  Lite's puppet file goes to format 2 (`docs/02-puppet-format.md`): settings with two axes, bindings to the nearest
+  key, settings that change the drawing order, joints locked to the root, masks and dodge masks, every blend mode
+  Standard has, tints and screen tints, and composites. Character Studio Lite reads a puppet with its own reader
+  (`studio/inochi.py`), which works it out by Standard's renderer's rules, and refuses (with Standard's reason) or
+  leaves out (and lists) exactly what Standard does; Lite's stage maps its controls to Inochi2D's two-axis names
+  as Standard's does. Format 1 files are not read; Character Studio Lite makes them again.
+- Why: the owner asked for the animation to be tested with real characters, including ones people rigged
+  themselves; format 1 refused nearly every hand-made puppet (two-axis settings and masks are everywhere in
+  Inochi2D's rigs). Following Standard's rules, quirks included, keeps a character looking the same on both
+  tiers; the one fault of Standard's not followed (the background lost after a composite) is described in
+  `docs/04-following-standard.md`.
+- Checked: `docs/06-real-characters.md`: the eleven picture-made test characters and Inochi2D's example model Aka,
+  still and through a whole conversation, side by side with Standard's stage; and a made-up hand-rigged character
+  (`fixtures/rig/`) in Lite's tests against Standard's own pictures of it.

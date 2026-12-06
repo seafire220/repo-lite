@@ -98,36 +98,34 @@ class Param:
         return tuple(self.default)
 
     def cell(self, value):
-        """Where a value lies among the keys, as Inox2D works it out: per axis (first key, second key, position in
-        the range, the two keys' positions), the position kept between the two keys."""
-        out = []
-        for axis in range(2):
-            keys = self.axes[axis]
-            v = glam_clamp(float(value[axis]), self.lo[axis], self.hi[axis])
-            span = self.hi[axis] - self.lo[axis]
-            n = (v - self.lo[axis]) / span if span != 0 else float("nan")
-            last = len(keys) - 1
-            if last == 0:
-                i0 = i1 = 0
-            else:
-                # Inox2D's binary search: on a key, that key and the next (the last pair at the end); between
-                # keys, the keys either side.
-                if math.isnan(n):
-                    n = keys[0]
-                exact = [k for k, key in enumerate(keys) if key == n]
-                if exact:
-                    i0, i1 = (last - 1, last) if exact[0] >= last else (exact[0], exact[0] + 1)
-                else:
-                    above = next((k for k, key in enumerate(keys) if key > n), len(keys))
-                    i0, i1 = above - 1, above
-                    if i0 < 0:
-                        i0, i1 = 0, 1
-                    if i1 > last:
-                        i0, i1 = last - 1, last
-            beg, end = keys[i0], keys[i1]
-            n = glam_clamp(n, beg, end) if not math.isnan(n) else beg
-            out.append((i0, i1, n, beg, end))
-        return out
+        """Where a value lies among the keys, per axis (axis_cell)."""
+        return [axis_cell(self.axes[axis], self.lo[axis], self.hi[axis], float(value[axis])) for axis in range(2)]
+
+
+def axis_cell(keys, lo, hi, value):
+    """Where a value lies among one axis's keys, as Inox2D works it out: (first key, second key, the value's place
+    in the range, the two keys' places), the place kept between the two keys. On a key: that key and the next
+    (the last pair at the end); between keys: the keys either side."""
+    v = glam_clamp(value, lo, hi)
+    span = hi - lo
+    n = (v - lo) / span if span != 0 else float("nan")
+    last = len(keys) - 1
+    if last == 0:
+        i0 = i1 = 0
+    else:
+        if math.isnan(n):
+            n = keys[0]
+        exact = [k for k, key in enumerate(keys) if key == n]
+        if exact:
+            i0, i1 = (last - 1, last) if exact[0] >= last else (exact[0], exact[0] + 1)
+        else:
+            above = next((k for k, key in enumerate(keys) if key > n), len(keys))
+            i0, i1 = max(above - 1, 0), min(above, last)
+            if i0 == i1:
+                i0, i1 = (last - 1, last) if i1 == last else (i0, i0 + 1)
+    beg, end = keys[i0], keys[i1]
+    n = glam_clamp(n, beg, end) if not math.isnan(n) else beg
+    return i0, i1, n, beg, end
 
 
 def interpolate(t, beg, end, a, b, nearest):
@@ -316,7 +314,9 @@ class Puppet:
     def __init__(self, data):
         payload, self.texture_data = read_file(data)
         self.name = (payload.get("meta") or {}).get("name") or "character"
-        self.physics_world = payload.get("physics") or {}
+        if not isinstance(payload.get("physics"), dict) or not isinstance(payload.get("nodes"), dict):
+            raise PuppetError("the puppet has no physics settings or no nodes, which Standard's renderer needs")
+        self.physics_world = payload["physics"]
         self.nodes = []
         self.by_uuid = {}
         self._build(payload["nodes"], None)

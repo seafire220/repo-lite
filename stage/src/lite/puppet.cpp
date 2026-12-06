@@ -16,25 +16,77 @@ float clamp_setting(float value, float lo, float hi) {
     return std::fmin(std::fmax(value, lo), hi);
 }
 
-Segment segment(const Param& param, float value) {
-    const auto& keys = param.keys;
-    if (keys.size() < 2) return {0, 0.0f};
-    float span = param.max - param.min;
-    float norm = span == 0.0f ? 0.0f : (clamp_setting(value, param.min, param.max) - param.min) / span;
-    int last = static_cast<int>(keys.size()) - 2;
-    for (int i = 0; i <= last; ++i) {
-        if (norm <= keys[i + 1] || i == last) {
-            float a = keys[i], b = keys[i + 1];
-            return {i, std::clamp((norm - a) / (b - a), 0.0f, 1.0f)};
+Cell axis_cell(const std::vector<float>& keys, float min, float max, float value) {
+    Cell c;
+    float v = clamp_setting(value, min, max);
+    float span = max - min;
+    float n = span != 0.0f ? (v - min) / span : NAN;
+    int last = static_cast<int>(keys.size()) - 1;
+    if (last > 0) {
+        if (std::isnan(n)) n = keys[0];
+        // As Inox2D's binary search: on a key, that key and the next (the last pair at the end); between keys,
+        // the keys either side.
+        int k = static_cast<int>(std::lower_bound(keys.begin(), keys.end(), n) - keys.begin());
+        if (k <= last && keys[k] == n) {
+            c.i0 = k >= last ? last - 1 : k;
+        } else {
+            c.i0 = std::clamp(k - 1, 0, last - 1);
         }
+        c.i1 = c.i0 + 1;
     }
-    return {0, 0.0f};
+    c.beg = keys[c.i0];
+    c.end = keys[c.i1];
+    c.t = std::isnan(n) ? c.beg : clamp_setting(n, c.beg, c.end);
+    return c;
 }
 
-float blend(const Param& param, std::span<const float> values, float value) {
-    if (values.size() == 1) return values[0];
-    Segment s = segment(param, value);
-    return (1.0f - s.t) * values[s.i] + s.t * values[s.i + 1];
+namespace {
+
+// One axis's keys and weights: the nearer key (the first when halfway), or the two either side.
+int axis_weights(const Cell& c, bool nearest, int (&key)[2], float (&weight)[2]) {
+    if (nearest) {
+        key[0] = (c.end - c.t) < (c.t - c.beg) ? c.i1 : c.i0;
+        weight[0] = 1.0f;
+        return 1;
+    }
+    if (c.end == c.beg) {
+        key[0] = c.i0;
+        weight[0] = 1.0f;
+        return 1;
+    }
+    float f = (c.t - c.beg) / (c.end - c.beg);
+    key[0] = c.i0, weight[0] = 1.0f - f;
+    key[1] = c.i1, weight[1] = f;
+    return 2;
+}
+
+}  // namespace
+
+Weights weights(const Param& param, Vec2 value, bool nearest) {
+    Cell cx = axis_cell(param.keys, param.min, param.max, value.x);
+    Cell cy = param.two_axes ? axis_cell(param.y.keys, param.y.min, param.y.max, value.y) : Cell{};
+    int ny = param.two_axes ? static_cast<int>(param.y.keys.size()) : 1;
+    int kx[2], ky[2];
+    float wx[2], wy[2];
+    int nx_used = axis_weights(cx, nearest, kx, wx), ny_used = axis_weights(cy, nearest, ky, wy);
+    Weights w;
+    for (int a = 0; a < nx_used; ++a)
+        for (int b = 0; b < ny_used; ++b) {
+            w.key[w.count] = kx[a] * ny + ky[b];
+            w.weight[w.count++] = wx[a] * wy[b];
+        }
+    return w;
+}
+
+float bound(const Param& param, std::span<const float> values, Vec2 value, bool nearest) {
+    Weights w = weights(param, value, nearest);
+    float out = 0.0f;
+    for (int k = 0; k < w.count; ++k) out += w.weight[k] * values[w.key[k]];
+    return out;
+}
+
+bool Masks::any_mask() const {
+    return std::any_of(by.begin(), by.end(), [](const MaskSource& m) { return !m.dodge; });
 }
 
 void Puppet::Aligned::operator()(uint8_t* p) const { ::operator delete[](p, std::align_val_t(16)); }
@@ -45,10 +97,10 @@ int Puppet::param_index(std::string_view param_name) const {
     return -1;
 }
 
-std::vector<float> Puppet::defaults() const {
-    std::vector<float> out;
+Values Puppet::defaults() const {
+    Values out;
     out.reserve(params.size());
-    for (const auto& p : params) out.push_back(p.def);
+    for (const auto& p : params) out.push_back(p.defaults());
     return out;
 }
 
@@ -119,16 +171,41 @@ private:
     size_t size_;
 };
 
+size_t key_count(const Param& p) { return p.keys.size() * (p.two_axes ? p.y.keys.size() : 1); }
+
+bool read_keys(Reader& r, const json::Value& v, std::vector<float>& keys, const std::string& what) {
+    if (!r.float_list(v, keys, what + " keys")) return false;
+    if (keys.size() > Limits::max_keys) return r.fail(what + " has too many keys");
+    for (size_t i = 0; i < keys.size(); ++i) {
+        if (keys[i] < -1e-6f || keys[i] > 1.0f + 1e-6f) return r.fail(what + ": a key lies outside its range");
+        if (i > 0 && keys[i] <= keys[i - 1]) return r.fail(what + ": its keys must increase");
+    }
+    return true;
+}
+
 bool read_param(Reader& r, const json::Value& v, Param& p, const std::string& what) {
     if (!v["name"].is_string() || v["name"].string().empty()) return r.fail(what + " has no name");
     p.name = v["name"].string();
     if (!r.number(v["min"], p.min, what + " min") || !r.number(v["max"], p.max, what + " max") ||
-        !r.number(v["default"], p.def, what + " default") || !r.float_list(v["keys"], p.keys, what + " keys"))
+        !r.number(v["default"], p.def, what + " default") || !read_keys(r, v["keys"], p.keys, what))
         return false;
-    for (size_t i = 0; i < p.keys.size(); ++i) {
-        if (p.keys[i] < -1e-6f || p.keys[i] > 1.0f + 1e-6f) return r.fail(what + ": a key lies outside its range");
-        if (i > 0 && p.keys[i] <= p.keys[i - 1]) return r.fail(what + ": its keys must increase");
+    if (const json::Value* y = v.find("y")) {
+        p.two_axes = true;
+        if (!r.number((*y)["min"], p.y.min, what + " y min") || !r.number((*y)["max"], p.y.max, what + " y max") ||
+            !r.number((*y)["default"], p.y.def, what + " y default") || !read_keys(r, (*y)["keys"], p.y.keys, what + " y"))
+            return false;
     }
+    if (key_count(p) > Limits::max_keys) return r.fail(what + " has too many keys");
+    return true;
+}
+
+// A value per key of the setting a binding names (x keys by y keys), and whether it goes to the nearest key.
+bool read_bound(Reader& r, const json::Value& v, const std::vector<Param>& params, int& param,
+                std::vector<float>& values, bool& nearest, const std::string& what) {
+    if (!r.index(v["param"], params.size(), param, what + "'s setting") || !r.float_list(v["values"], values, what + "'s values"))
+        return false;
+    if (values.size() != key_count(params[param])) return r.fail(what + " needs one value per key of its setting");
+    nearest = v["nearest"].boolean(false);
     return true;
 }
 
@@ -136,7 +213,8 @@ bool read_node(Reader& r, const json::Value& v, int own, const std::vector<Param
     std::string what = "node " + std::to_string(own);
     n.name = v["name"].string();
     int64_t parent;
-    if (!r.whole(v["parent"], -1, own - 1, parent, what + "'s parent")) return false;
+    if (!r.whole(v["parent"], own == 0 ? -1 : 0, own - 1, parent, what + "'s parent")) return false;
+    if (own > 0 && parent < 0) return r.fail(what + " has no parent");
     n.parent = static_cast<int>(parent);
     float t[3], rot[3], s[2];
     if (!r.floats(v["trans"], 3, t, what + " translation") || !r.floats(v["rot"], 3, rot, what + " rotation") ||
@@ -145,19 +223,18 @@ bool read_node(Reader& r, const json::Value& v, int own, const std::vector<Param
     n.trans = {t[0], t[1], t[2]};
     n.rot = {rot[0], rot[1], rot[2]};
     n.scale = {s[0], s[1]};
+    if (v.find("z") && !r.number(v["z"], n.z, what + "'s place in the drawing order")) return false;
+    n.lock = v["lock"].boolean(false);
     if (const json::Value* moves = v.find("moves")) {
         if (!moves->is_array()) return r.fail(what + "'s moves must be a list");
-        static const char* kinds[] = {"tx", "ty", "tz", "rx", "ry", "rz", "sx", "sy"};
+        static const char* kinds[] = {"tx", "ty", "rx", "ry", "rz", "sx", "sy", "z"};
         for (const auto& m : moves->items()) {
             Move move;
-            if (!r.index(m["param"], params.size(), move.param, what + "'s move setting")) return false;
             const std::string& kind = m["kind"].string();
             auto found = std::find_if(std::begin(kinds), std::end(kinds), [&](const char* k) { return kind == k; });
             if (found == std::end(kinds)) return r.fail(what + " has a move of an unknown kind");
             move.kind = static_cast<MoveKind>(found - std::begin(kinds));
-            if (!r.float_list(m["values"], move.values, what + "'s move values")) return false;
-            if (move.values.size() != params[move.param].keys.size())
-                return r.fail(what + ": a move needs one value per key of its setting");
+            if (!read_bound(r, m, params, move.param, move.values, move.nearest, what + "'s move")) return false;
             n.moves.push_back(std::move(move));
         }
     }
@@ -199,14 +276,51 @@ bool read_texture(Reader& r, const json::Value& v, int number, Texture& t) {
     return true;
 }
 
-bool read_part(Reader& r, const json::Value& v, int number, const Puppet& p, Part& part) {
+bool read_look(Reader& r, const json::Value& v, const Puppet& p, Look& look, const std::string& what) {
+    if (!r.number(v["opacity"], look.opacity, what + "'s opacity")) return false;
+    if (const json::Value* fades = v.find("fades")) {
+        for (const auto& f : fades->items()) {
+            Fade fade;
+            if (!read_bound(r, f, p.params, fade.param, fade.values, fade.nearest, what + "'s fade")) return false;
+            look.fades.push_back(std::move(fade));
+        }
+    }
+    if (const json::Value* blend = v.find("blend")) {
+        static const char* names[] = {"normal", "multiply", "color_dodge", "linear_dodge", "screen", "clip_to_lower",
+                                      "slice_from_lower"};
+        const std::string& name = blend->string();
+        auto found = std::find_if(std::begin(names), std::end(names), [&](const char* n) { return name == n; });
+        if (found == std::end(names)) return r.fail(what + " is blended in an unknown way");
+        look.blend = static_cast<Blend>(found - std::begin(names));
+    }
+    float c[3];
+    if (v.find("tint")) {
+        if (!r.floats(v["tint"], 3, c, what + "'s tint")) return false;
+        look.tint = {c[0], c[1], c[2]};
+    }
+    if (v.find("screen")) {
+        if (!r.floats(v["screen"], 3, c, what + "'s screen tint")) return false;
+        look.screen = {c[0], c[1], c[2]};
+    }
+    if (const json::Value* masks = v.find("masks")) {
+        if (!r.number((*masks)["threshold"], look.masks.threshold, what + "'s mask threshold")) return false;
+        for (const auto& m : (*masks)["by"].items()) {
+            MaskSource source;
+            if (!r.index(m["part"], p.parts.size(), source.part, what + "'s mask")) return false;
+            source.dodge = m["dodge"].boolean(false);
+            look.masks.by.push_back(source);
+        }
+    }
+    return true;
+}
+
+bool read_part(Reader& r, const json::Value& v, int number, Puppet& p, Part& part) {
     std::string what = "part " + std::to_string(number);
     part.name = v["name"].string();
     int64_t points, triangles;
     if (!r.index(v["node"], p.nodes.size(), part.node, what + "'s node") ||
         !r.index(v["texture"], p.textures.size(), part.texture, what + "'s picture") ||
-        !r.number(v["opacity"], part.opacity, what + "'s opacity") ||
-        !r.whole(v["points"], 1, 65536, points, what + "'s point count") ||
+        !r.whole(v["points"], 0, 65536, points, what + "'s point count") ||
         !r.whole(v["triangles"], 0, 1 << 22, triangles, what + "'s triangle count"))
         return false;
     part.points = static_cast<uint32_t>(points);
@@ -226,7 +340,7 @@ bool read_part(Reader& r, const json::Value& v, int number, const Puppet& p, Par
                 !r.number(d["scale"], deform.scale, what + "'s movement scale"))
                 return false;
             const json::Value& keys = d["keys"];
-            if (!keys.is_array() || keys.size() != p.params[deform.param].keys.size())
+            if (!keys.is_array() || keys.size() != key_count(p.params[deform.param]))
                 return r.fail(what + ": a movement needs one entry per key of its setting");
             for (const auto& key : keys.items()) {
                 if (key.is_number() && key.number() == -1) {
@@ -237,21 +351,11 @@ bool read_part(Reader& r, const json::Value& v, int number, const Puppet& p, Par
                 if (!r.array(key, part.points * 2ull, 2, offsets, what + "'s movement")) return false;
                 deform.keys.push_back(offsets);
             }
+            deform.nearest = d["nearest"].boolean(false);
             part.deforms.push_back(std::move(deform));
         }
     }
-    if (const json::Value* fades = v.find("fades")) {
-        for (const auto& f : fades->items()) {
-            Fade fade;
-            if (!r.index(f["param"], p.params.size(), fade.param, what + "'s fade setting") ||
-                !r.float_list(f["values"], fade.values, what + "'s fade values"))
-                return false;
-            if (fade.values.size() != p.params[fade.param].keys.size())
-                return r.fail(what + ": a fade needs one value per key of its setting");
-            part.fades.push_back(std::move(fade));
-        }
-    }
-    return true;
+    return read_look(r, v, p, part.look, what);
 }
 
 bool read_pendulum(Reader& r, const json::Value& v, int number, const Puppet& p, Pendulum& pd) {
@@ -286,8 +390,9 @@ std::unique_ptr<Puppet> Puppet::load(std::span<const uint8_t> file, std::string&
     if (file.size() < 16) return error = "not a Lite puppet: too short", nullptr;
     if (std::memcmp(file.data(), "LPUP", 4) != 0) return error = "not a Lite puppet", nullptr;
     uint32_t version = le32(file.data() + 4), index_bytes = le32(file.data() + 8), data_bytes = le32(file.data() + 12);
-    if (version != 1)
-        return error = "Lite puppet format " + std::to_string(version) + "; this reads format 1", nullptr;
+    if (version != 2)
+        return error = "Lite puppet format " + std::to_string(version) + "; this reads format 2 (make it again "
+                       "with Character Studio Lite)", nullptr;
     if (16ull + index_bytes + data_bytes != file.size() || (16 + index_bytes) % 16 != 0)
         return error = "the Lite puppet is damaged: its sizes do not add up", nullptr;
     if (file.size() > Limits::max_bytes) return error = "the Lite puppet is too large", nullptr;
@@ -302,7 +407,7 @@ std::unique_ptr<Puppet> Puppet::load(std::span<const uint8_t> file, std::string&
     std::string why;
     if (!json::parse(std::string_view(reinterpret_cast<const char*>(base + 16), index_bytes), index, &why))
         return error = "the Lite puppet's index is damaged: " + why, nullptr;
-    if (!index.is_object() || index["format"].number() != 1) return error = "the Lite puppet's index is not format 1", nullptr;
+    if (!index.is_object() || index["format"].number() != 2) return error = "the Lite puppet's index is not format 2", nullptr;
 
     Puppet& p = *puppet;
     Reader r(base + 16 + index_bytes, data_bytes);
@@ -344,16 +449,47 @@ std::unique_ptr<Puppet> Puppet::load(std::span<const uint8_t> file, std::string&
     }
     if (p.total_points > Limits::max_points) return error = "the puppet has too many points", nullptr;
 
-    const auto& order = index["order"];
-    if (!order.is_array() || order.size() != p.parts.size()) return error = "the drawing order must name every part once", nullptr;
-    std::vector<bool> seen(p.parts.size(), false);
-    for (const auto& item : order.items()) {
-        int n;
-        if (!r.index(item, p.parts.size(), n, "the drawing order") || seen[n])
-            return error = "the drawing order must name every part once", nullptr;
-        seen[n] = true;
-        p.order.push_back(n);
+    const auto& composites = index["composites"];
+    if (!composites.is_null() && !composites.is_array()) return error = "the composites must be a list", nullptr;
+    p.composites.resize(composites.size());
+    std::vector<bool> inside(p.parts.size(), false);
+    for (size_t i = 0; i < composites.size(); ++i) {
+        const json::Value& v = composites[i];
+        Composite& c = p.composites[i];
+        std::string what = "composite " + std::to_string(i);
+        c.name = v["name"].string();
+        if (!r.index(v["node"], p.nodes.size(), c.node, what + "'s node") || !read_look(r, v, p, c.look, what))
+            return error = r.error, nullptr;
+        for (const auto& item : v["parts"].items()) {
+            int n;
+            if (!r.index(item, p.parts.size(), n, what + "'s parts") || inside[n])
+                return error = what + " holds a part that is in another composite", nullptr;
+            inside[n] = true;
+            c.parts.push_back(n);
+        }
     }
+
+    const auto& draw = index["draw"];
+    if (!draw.is_array()) return error = "the drawing order is missing", nullptr;
+    std::vector<bool> drawn(p.parts.size(), false), drawn_composite(p.composites.size(), false);
+    for (const auto& item : draw.items()) {
+        DrawItem d;
+        if (item.find("composite")) {
+            d.composite = true;
+            if (!r.index(item["composite"], p.composites.size(), d.index, "the drawing order") || drawn_composite[d.index])
+                return error = "the drawing order must name every composite once", nullptr;
+            drawn_composite[d.index] = true;
+        } else {
+            if (!r.index(item["part"], p.parts.size(), d.index, "the drawing order") || drawn[d.index] || inside[d.index])
+                return error = "the drawing order must name every part outside a composite once", nullptr;
+            drawn[d.index] = true;
+        }
+        p.draw.push_back(d);
+    }
+    for (size_t i = 0; i < p.parts.size(); ++i)
+        if (!drawn[i] && !inside[i]) return error = "the drawing order must name every part outside a composite once", nullptr;
+    for (size_t i = 0; i < p.composites.size(); ++i)
+        if (!drawn_composite[i]) return error = "the drawing order must name every composite once", nullptr;
 
     const auto& pendulums = index["pendulums"];
     if (!pendulums.is_null() && !pendulums.is_array()) return error = "the pendulums must be a list", nullptr;
@@ -367,71 +503,109 @@ Pose::Pose(const Puppet& puppet)
     : puppet_(puppet),
       matrices_(puppet.nodes.size()),
       translations_(puppet.nodes.size()),
+      z_(puppet.nodes.size(), 0.0f),
       points_(puppet.total_points),
       first_(puppet.parts.size()),
-      opacity_(puppet.parts.size(), 1.0f) {
+      opacity_(puppet.parts.size(), 1.0f),
+      composite_opacity_(puppet.composites.size(), 1.0f),
+      linear_(puppet.params.size()),
+      nearest_(puppet.params.size()),
+      order_(puppet.draw),
+      composite_order_(puppet.composites.size()) {
     uint32_t at = 0;
     for (size_t i = 0; i < puppet.parts.size(); ++i) {
         first_[i] = at;
         at += puppet.parts[i].points;
     }
+    for (size_t c = 0; c < puppet.composites.size(); ++c) composite_order_[c] = puppet.composites[c].parts;
 }
 
-void Pose::update_nodes(std::span<const float> values) {
-    const auto& params = puppet_.params;
+void Pose::prepare_weights(std::span<const Vec2> values) {
+    for (size_t i = 0; i < puppet_.params.size(); ++i) {
+        linear_[i] = weights(puppet_.params[i], values[i], false);
+        nearest_[i] = weights(puppet_.params[i], values[i], true);
+    }
+}
+
+float Pose::value_of(int param, std::span<const float> values, bool nearest) const {
+    const Weights& w = nearest ? nearest_[param] : linear_[param];
+    float out = 0.0f;
+    for (int k = 0; k < w.count; ++k) out += w.weight[k] * values[w.key[k]];
+    return out;
+}
+
+float Pose::look_opacity(const Look& look) const {
+    float opacity = look.opacity;
+    for (const Fade& f : look.fades) opacity *= value_of(f.param, f.values, f.nearest);
+    return opacity;
+}
+
+void Pose::update_nodes(std::span<const Vec2> values) {
+    prepare_weights(values);
     for (size_t i = 0; i < puppet_.nodes.size(); ++i) {
         const Node& n = puppet_.nodes[i];
         Vec3 t = n.trans, r = n.rot;
         Vec2 s = n.scale;
+        float z = n.z;
         for (const Move& m : n.moves) {
-            float v = blend(params[m.param], m.values, values[m.param]);
+            float v = value_of(m.param, m.values, m.nearest);
             switch (m.kind) {
                 case MoveKind::TX: t.x += v; break;
                 case MoveKind::TY: t.y += v; break;
-                case MoveKind::TZ: t.z += v; break;
                 case MoveKind::RX: r.x += v; break;
                 case MoveKind::RY: r.y += v; break;
                 case MoveKind::RZ: r.z += v; break;
                 case MoveKind::SX: s.x *= v; break;
                 case MoveKind::SY: s.y *= v; break;
+                case MoveKind::Z: z += v; break;
             }
         }
         translations_[i] = t;
         Mat4 own = Mat4::translate(t) * Mat4::rotate_x(r.x) * Mat4::rotate_y(r.y) * Mat4::rotate_z(r.z) * Mat4::scale(s.x, s.y);
-        matrices_[i] = n.parent < 0 ? own : matrices_[n.parent] * own;
+        if (n.parent < 0) {
+            matrices_[i] = own;
+            z_[i] = z;
+        } else {
+            int base = n.lock ? 0 : n.parent;   // a node locked to the root is placed from the root
+            matrices_[i] = matrices_[base] * own;
+            z_[i] = z + z_[base];
+        }
     }
 }
 
-void Pose::update(std::span<const float> values) {
+void Pose::update(std::span<const Vec2> values) {
     update_nodes(values);
-    const auto& params = puppet_.params;
     for (size_t i = 0; i < puppet_.parts.size(); ++i) {
         const Part& part = puppet_.parts[i];
         Vec2* out = points_.data() + first_[i];
         for (uint32_t k = 0; k < part.points; ++k) out[k] = {part.xy[2 * k], part.xy[2 * k + 1]};
         for (const Deform& d : part.deforms) {
-            const Param& param = params[d.param];
-            auto add = [&](const int16_t* key, float weight) {
-                if (!key || weight <= 0.0f) return;
-                float s = weight * d.scale;
+            const Weights& w = d.nearest ? nearest_[d.param] : linear_[d.param];
+            for (int j = 0; j < w.count; ++j) {
+                const int16_t* key = d.keys[w.key[j]];
+                if (!key || w.weight[j] == 0.0f) continue;
+                float s = w.weight[j] * d.scale;
                 for (uint32_t k = 0; k < part.points; ++k) {
                     out[k].x += s * key[2 * k];
                     out[k].y += s * key[2 * k + 1];
                 }
-            };
-            if (d.keys.size() == 1) {
-                add(d.keys[0], 1.0f);
-            } else {
-                Segment seg = segment(param, values[d.param]);
-                add(d.keys[seg.i], 1.0f - seg.t);
-                add(d.keys[seg.i + 1], seg.t);
             }
         }
         const Mat4& m = matrices_[part.node];
         for (uint32_t k = 0; k < part.points; ++k) out[k] = m.apply(out[k]);
-        float opacity = part.opacity;
-        for (const Fade& f : part.fades) opacity *= blend(params[f.param], f.values, values[f.param]);
-        opacity_[i] = opacity;
+        opacity_[i] = look_opacity(part.look);
+    }
+    for (size_t c = 0; c < puppet_.composites.size(); ++c) composite_opacity_[c] = look_opacity(puppet_.composites[c].look);
+    // The drawing order, as Inox2D sorts it: further back (larger) first, equals in the tree's order.
+    auto node_of = [&](const DrawItem& d) {
+        return d.composite ? puppet_.composites[d.index].node : puppet_.parts[d.index].node;
+    };
+    order_.assign(puppet_.draw.begin(), puppet_.draw.end());
+    std::stable_sort(order_.begin(), order_.end(), [&](const DrawItem& a, const DrawItem& b) { return z_[node_of(a)] > z_[node_of(b)]; });
+    for (size_t c = 0; c < puppet_.composites.size(); ++c) {
+        auto& inside = composite_order_[c];
+        inside.assign(puppet_.composites[c].parts.begin(), puppet_.composites[c].parts.end());
+        std::stable_sort(inside.begin(), inside.end(), [&](int a, int b) { return z_[puppet_.parts[a].node] > z_[puppet_.parts[b].node]; });
     }
 }
 

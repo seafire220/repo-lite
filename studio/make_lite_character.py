@@ -10,7 +10,10 @@ INPUT is one of:
   a picture (.png, .jpg, .jpeg, .webp)   made into a rigged puppet by Character Studio's own steps, unchanged (the
                                          main project's make_character.py, from Lite's pinned copy in shared/):
                                          parts found, layers cut, rigged, head and mouth refined; then made Lite's;
-  an Inochi2D puppet (.inp, .inx)        one someone rigged themselves, in Inochi Creator for instance;
+  an Inochi2D puppet (.inp, .inx)        one someone rigged themselves, in Inochi Creator for instance: settings
+                                         with one axis or two, masks, blend modes, tints, composites and settings
+                                         that change the drawing order, as Standard plays them (what Standard
+                                         cannot play is refused with its reason, what it leaves out is listed);
   a Standard character (.char)           one Character Studio made for the Raspberry Pi or TV box device: its puppet,
                                          personality and choices are kept.
 
@@ -173,6 +176,8 @@ def main(argv):
           % (out, len(data) / 1e6, report.get("parts", 0), report.get("triangles", 0), check.get("max_px", 0.0)))
     for warning in report.get("warnings", []):
         print("  note: " + warning)
+    for left in report.get("left_out", []):
+        print("  note: " + left)
     return 0
 
 

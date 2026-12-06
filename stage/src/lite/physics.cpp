@@ -35,7 +35,7 @@ Physics::Physics(const Puppet& puppet) : puppet_(puppet), states_(puppet.pendulu
 
 void Physics::reset() { std::fill(states_.begin(), states_.end(), State{}); }
 
-void Physics::step(const Pose& pose, std::span<float> values, float dt) {
+void Physics::step(const Pose& pose, std::span<Vec2> values, float dt) {
     if (!(dt > 0.0f)) return;
     for (size_t i = 0; i < states_.size(); ++i) {
         const Pendulum& p = puppet_.pendulums[i];
@@ -54,11 +54,10 @@ void Physics::step(const Pose& pose, std::span<float> values, float dt) {
             else spring(p, s, anchor, h);
             left -= max_step;
         }
-        Vec2 out = output(p, s, anchor, pose.matrix(p.node));
-        // A one-axis setting takes the first number. A pendulum that never starts (a spring whose bob begins on its
-        // anchor, at the canvas origin) gives no number at all, as in Inox2D; its setting then counts as its
-        // minimum, as on Standard (segment()).
-        values[p.param] = out.x;
+        // Both numbers, as Inox2D sets them (a one-axis setting uses the first). A pendulum that never starts (a
+        // spring whose bob begins on its anchor, at the canvas origin) gives no number at all, as in Inox2D; its
+        // setting then counts as its minimum, as on Standard (clamp_setting()).
+        values[p.param] = output(p, s, anchor, pose.matrix(p.node));
     }
 }
 

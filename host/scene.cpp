@@ -4,7 +4,7 @@
 
 namespace lite::host {
 
-Picture render(const Puppet& puppet, std::span<const float> values, int width, int height, const Camera& camera,
+Picture render(const Puppet& puppet, std::span<const Vec2> values, int width, int height, const Camera& camera,
                uint32_t background, Filter filter, int strip) {
     Pose pose(puppet);
     pose.update(values);
@@ -22,9 +22,9 @@ Picture render(const Puppet& puppet, std::span<const float> values, int width, i
     return out;
 }
 
-std::vector<float> settings(const Puppet& puppet, const json::Value& set, std::span<const std::string> skip,
-                            std::vector<std::string>* unknown) {
-    std::vector<float> values = puppet.defaults();
+Values settings(const Puppet& puppet, const json::Value& set, std::span<const std::string> skip,
+                std::vector<std::string>* unknown) {
+    Values values = puppet.defaults();
     for (const auto& [name, value] : set.members()) {
         if (std::find(skip.begin(), skip.end(), name) != skip.end()) continue;
         int i = puppet.param_index(name);
@@ -32,7 +32,11 @@ std::vector<float> settings(const Puppet& puppet, const json::Value& set, std::s
             if (unknown) unknown->push_back(name);
             continue;
         }
-        values[i] = static_cast<float>(value.number(values[i]));
+        if (value.is_array() && value.size() == 2) {
+            values[i] = {static_cast<float>(value[0].number(values[i].x)), static_cast<float>(value[1].number(values[i].y))};
+        } else {
+            values[i].x = static_cast<float>(value.number(values[i].x));
+        }
     }
     return values;
 }

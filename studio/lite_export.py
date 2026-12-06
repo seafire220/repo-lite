@@ -4,21 +4,23 @@
     lite_export.py PUPPET.inp OUT.lpup [--exact] [--density 2.0]
 
 Lite, the budget tier (an ESP32-P4 board), draws the character in software on a microcontroller. It plays the
-same kind of puppet as Standard (the main project, seafire220/repo): the same parts, the same movements and the
-same hair physics, worked out the same way (Inox2D's rule, as Character Studio's live2d_export.Puppet.world does
-it), so a character looks and moves alike on both. Only the way it is stored changes, so the chip can use the
-file where it lies in memory:
+same kind of puppet as Standard (the main project, seafire220/repo): one Character Studio rigged from a picture,
+or one a person rigged themselves, with the same parts, settings (one axis or two), masks, blend modes, tints,
+composites, drawing order and hair physics, worked out by the same rules as Standard's renderer (inochi.py), so
+a character looks and moves alike on both. Only the way it is stored changes, so the chip can use the file where
+it lies in memory:
 
 * each part's picture is cut down to the area its mesh uses, its colours multiplied by its opacity
   (premultiplied), and stored in 8 bits per pixel with a palette of 256 colours when that looks the same as the
   original (otherwise in 16-bit colour with an 8-bit opacity); --exact keeps 32 bits per pixel;
 * each part's movements are stored as whole-number offsets (int16) with a scale per movement, a fraction of a
   hundredth of a pixel from the original;
-* the drawing order is worked out here, once.
+* every value bound to a setting is a list with one entry per key (x keys by y keys, x first).
 
-The puppet it reads is not changed. The format is described in docs/02-puppet-format.md; Lite's renderer reads
-it. read() reads one back, and LitePuppet works out its parts' positions the way Lite does, for the checks below
-and Lite's tests.
+What Standard's renderer cannot play, this refuses with the same reason (inochi.PuppetError); what it leaves
+out, this leaves out and lists in the report ("left_out"). The puppet it reads is not changed. The format is
+described in docs/02-puppet-format.md; Lite's renderer reads it. read() reads one back, and LitePuppet works out
+its parts' positions and drawing order the way Lite does, for the checks below and Lite's tests.
 """
 import argparse
 import io
@@ -31,12 +33,11 @@ import sys
 import numpy as np
 from PIL import Image
 
-# Character Studio's puppet reader, as the main project has it (Lite's pinned copy, shared/studio).
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "shared", "studio"))
-import live2d_export  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import inochi  # noqa: E402  (Character Studio Lite's reader: Standard's rules)
 
 MAGIC = b"LPUP"
-VERSION = 1
+VERSION = 2
 HEADER = struct.Struct("<4sIII")       # magic, version, index bytes, data bytes
 ALIGN = 16                             # the index and the data start on 16-byte boundaries; pictures too
 PAD = 2                                # texels kept around the area a mesh samples
@@ -47,10 +48,12 @@ PALETTE_COLOURS = 256                  # including the transparent one
 KMEANS_ROUNDS = 8                      # rounds fitting the palette to the picture
 KMEANS_SAMPLE = 60000                  # visible texels it is fitted to, at most
 MAX_POINTS = 65535                     # per part: triangles index points with 16 bits
-KINDS = {"transform.t.x": "tx", "transform.t.y": "ty", "transform.t.z": "tz", "transform.r.x": "rx",
-         "transform.r.y": "ry", "transform.r.z": "rz", "transform.s.x": "sx", "transform.s.y": "sy"}
+KINDS = {"transform.t.x": "tx", "transform.t.y": "ty", "transform.r.x": "rx", "transform.r.y": "ry",
+         "transform.r.z": "rz", "transform.s.x": "sx", "transform.s.y": "sy", "zSort": "z"}
 MODELS = {"Pendulum": "rigid", "SpringPendulum": "spring"}
 MAPS = {"AngleLength": "angle_length", "LengthAngle": "length_angle", "XY": "xy", "YX": "yx"}
+BLENDS = {"Normal": "normal", "Multiply": "multiply", "ColorDodge": "color_dodge", "LinearDodge": "linear_dodge",
+          "Screen": "screen", "ClipToLower": "clip_to_lower", "SliceFromLower": "slice_from_lower"}
 CHECK_POSES = 200
 
 
@@ -216,62 +219,107 @@ def density_of(part, box, scale_x, scale_y):
 # Writing
 # --------------------------------------------------------------------------------------------------
 
+def flat(grid):
+    """A binding's grid of values (x keys by y keys) as one list, x first."""
+    return [float(v) for v in np.asarray(grid, float).reshape(-1)]
+
+
+def drawn_style(node):
+    """The blend mode, tints and masks a part or composite is drawn with, beyond plain drawing."""
+    out = {}
+    if node.blend != "Normal":
+        out["blend"] = BLENDS[node.blend]
+    if node.tint != [1.0, 1.0, 1.0]:
+        out["tint"] = node.tint
+    if node.screen != [0.0, 0.0, 0.0]:
+        out["screen"] = node.screen
+    return out
+
+
 def export(inp_bytes, name=None, exact=False, density=DENSITY, check=True):
-    """Studio puppet bytes -> (.lpup bytes, report)."""
-    puppet = live2d_export.Puppet(inp_bytes)
-    data, _ = live2d_export.refine.read_puppet(inp_bytes)
-    _refuse_unsupported(puppet)
+    """Puppet bytes -> (.lpup bytes, report). Raises inochi.PuppetError for a puppet Standard cannot play."""
+    puppet = inochi.Puppet(inp_bytes)
     blob = Blob()
 
-    params = [{"name": p.name, "min": p.lo, "max": p.hi, "default": p.default, "keys": p.axis}
-              for p in puppet.params]
-    param_index = {p.name: i for i, p in enumerate(puppet.params)}
-    uuid_param = {raw["uuid"]: i for i, raw in enumerate(data.get("param", []))}
+    params = []
+    for p in puppet.params:
+        entry = {"name": p.name, "min": p.lo[0], "max": p.hi[0], "default": p.default[0], "keys": p.axes[0]}
+        if p.vec2:
+            entry["y"] = {"min": p.lo[1], "max": p.hi[1], "default": p.default[1], "keys": p.axes[1]}
+        params.append(entry)
+    param_index = {p.uuid: i for i, p in enumerate(puppet.params)}
+    bindings = {}                                          # node index -> [(param index, binding)]
+    for p in puppet.params:
+        for b in p.bindings:
+            bindings.setdefault(b.node.index, []).append((param_index[p.uuid], b))
 
-    nodes, node_index = [], {}
+    def binding_entry(i, b, values):
+        entry = {"param": i, "values": flat(values)}
+        if b.nearest:
+            entry["nearest"] = True
+        return entry
 
-    def walk(node, parent):
-        node_index[node.uuid] = len(nodes)
-        entry = {"name": node.name, "parent": parent, "trans": node.trans.tolist(), "rot": node.rot.tolist(),
-                 "scale": node.scale.tolist()}
-        moves = [{"param": param_index[param.name], "kind": KINDS[kind], "values": [float(v) for v in values]}
-                 for param, kind, values in node.transforms]
+    nodes = []
+    for node in puppet.nodes:
+        entry = {"name": node.name, "parent": node.parent.index if node.parent else -1,
+                 "trans": node.trans.tolist(), "rot": node.rot.tolist(), "scale": node.scale.tolist(),
+                 "z": node.zsort}
+        if node.lock:
+            entry["lock"] = True
+        moves = [dict(binding_entry(i, b, b.values), kind=KINDS[b.kind])
+                 for i, b in bindings.get(node.index, []) if b.kind in KINDS]
         if moves:
             entry["moves"] = moves
         nodes.append(entry)
-        me = len(nodes) - 1
-        for child in node.children:
-            walk(child, me)
-    walk(puppet.root, -1)
+
+    part_number = {node.index: k for k, node in enumerate(puppet.parts)}
+
+    def masks_of(node):
+        if not node.masks or (node.parent is not None and node.parent.type == "Composite" and node.type == "Part"):
+            return None
+        return {"threshold": node.threshold,
+                "by": [{"part": part_number[puppet.by_uuid[source].index], "dodge": mode == "DodgeMask"}
+                       for source, mode in node.masks]}
+
+    def fades_of(node):
+        return [binding_entry(i, b, b.values) for i, b in bindings.get(node.index, []) if b.kind == "opacity"]
 
     # Pictures: each part's own crop of its picture, scaled down only past the density allowed.
     sources = {}
     crops = []
     for part in puppet.parts:
         if part.texture not in sources:
-            encoding, raw = puppet.textures[part.texture]
-            with Image.open(io.BytesIO(raw)) as im:
-                sources[part.texture] = premultiplied(np.asarray(im.convert("RGBA")))
+            sources[part.texture] = premultiplied(puppet.texture(part.texture))
         source = sources[part.texture]
         height, width = source.shape[:2]
+        if not len(part.verts) or not part.indices:
+            crops.append((part, source, None, 1.0))
+            continue
         box = crop_box(part.uvs, width, height)
         crops.append((part, source, box, density_of(part, box, width, height)))
-    total = sum((b[2] - b[0]) * (b[3] - b[1]) * min(1.0, density / max(d, 1e-9)) ** 2 for _, _, b, d in crops)
+    total = sum((b[2] - b[0]) * (b[3] - b[1]) * min(1.0, density / max(d, 1e-9)) ** 2
+                for _, _, b, d in crops if b is not None)
     shrink_all = min(1.0, math.sqrt(MAX_TEXELS / total)) if total > 0 else 1.0
 
     textures, parts, texel_total, qualities = [], [], 0, []
-    for part, source, (x0, y0, x1, y1), part_density in crops:
+    for part, source, box, part_density in crops:
         height, width = source.shape[:2]
         if len(part.verts) > MAX_POINTS:
             raise ValueError("part %s has more than %d points" % (part.name, MAX_POINTS))
-        factor = min(1.0, density / max(part_density, 1e-9)) * shrink_all
-        crop = source[y0:y1, x0:x1]
-        if factor < 0.999:
-            size = (max(1, round((x1 - x0) * factor)), max(1, round((y1 - y0) * factor)))
-            # PIL's "RGBa" is premultiplied RGBA, so resizing does not darken the edges.
-            crop = np.asarray(Image.frombytes("RGBa", (x1 - x0, y1 - y0), crop.tobytes()).resize(size, Image.LANCZOS))
-            crop = crop.copy()
-            crop[..., :3] = np.minimum(crop[..., :3], crop[..., 3:4])
+        if box is None:                                   # nothing to draw: one transparent texel
+            box, part_density = (0, 0, 1, 1), 1.0
+            crop = np.zeros((1, 1, 4), np.uint8)
+        else:
+            x0, y0, x1, y1 = box
+            factor = min(1.0, density / max(part_density, 1e-9)) * shrink_all
+            crop = source[y0:y1, x0:x1]
+            if factor < 0.999:
+                size = (max(1, round((x1 - x0) * factor)), max(1, round((y1 - y0) * factor)))
+                # PIL's "RGBa" is premultiplied RGBA, so resizing does not darken the edges.
+                crop = np.asarray(Image.frombytes("RGBa", (x1 - x0, y1 - y0), crop.tobytes()).resize(size, Image.LANCZOS))
+                crop = crop.copy()
+                crop[..., :3] = np.minimum(crop[..., :3], crop[..., 3:4])
+        x0, y0, x1, y1 = box
         encoding, planes, palette, quality = encode_picture(np.ascontiguousarray(crop), exact)
         entry = {"width": int(crop.shape[1]), "height": int(crop.shape[0]), "encoding": encoding,
                  "at": blob.add(planes[0], ALIGN)}
@@ -284,50 +332,66 @@ def export(inp_bytes, name=None, exact=False, density=DENSITY, check=True):
         texel_total += entry["width"] * entry["height"]
         qualities.append(quality["psnr"])
         # Texture positions in the crop: the same place in the picture, whatever size the crop is stored at.
-        uvs = (part.uvs * (width, height) - (x0, y0)) / (x1 - x0, y1 - y0)
+        uvs = (part.uvs * (width, height) - (x0, y0)) / (x1 - x0, y1 - y0) if len(part.uvs) else part.uvs
 
-        record = {"name": part.name, "node": node_index[part.uuid], "texture": len(textures) - 1,
+        record = {"name": part.name, "node": part.index, "texture": len(textures) - 1,
                   "opacity": part.opacity, "points": len(part.verts),
-                  "at": blob.add(part.verts.astype("<f4").tobytes()),
-                  "uvs": blob.add(uvs.astype("<f4").tobytes()),
+                  "at": blob.add(np.asarray(part.verts, "<f4").tobytes()),
+                  "uvs": blob.add(np.asarray(uvs, "<f4").tobytes()),
                   "triangles": len(part.indices) // 3,
-                  "indices": blob.add(np.asarray(part.indices, "<u2").tobytes())}
+                  "indices": blob.add(np.asarray(part.indices[:len(part.indices) // 3 * 3], "<u2").tobytes())}
         deforms = []
-        for param, keys in part.deforms:
-            peak = max(float(np.abs(k).max()) if k.size else 0.0 for k in keys)
+        for i, b in bindings.get(part.index, []):
+            if b.kind != "deform":
+                continue
+            keys = b.values.reshape(-1, len(part.verts), 2)
+            peak = float(np.abs(keys).max()) if keys.size else 0.0
             if peak < 1e-6:
                 continue                     # moves nothing
             scale = peak / 32767.0
             at = []
             for key in keys:
-                if not key.size or float(np.abs(key).max()) < 1e-9:
+                if float(np.abs(key).max()) < 1e-9:
                     at.append(-1)            # this key does not move the part: nothing stored
                 else:
                     at.append(blob.add(np.round(key / scale).astype("<i2").tobytes()))
-            deforms.append({"param": param_index[param.name], "scale": scale, "keys": at})
+            deform = {"param": i, "scale": scale, "keys": at}
+            if b.nearest:
+                deform["nearest"] = True
+            deforms.append(deform)
         if deforms:
             record["deforms"] = deforms
-        fades = [{"param": param_index[param.name], "values": [float(v) for v in values]}
-                 for param, values in part.opacities]
+        fades = fades_of(part)
         if fades:
             record["fades"] = fades
+        record.update(drawn_style(part))
+        masks = masks_of(part)
+        if masks:
+            record["masks"] = masks
         parts.append(record)
 
-    part_of = {id(part): i for i, part in enumerate(puppet.parts)}
-    # Back to front, as Inox2D draws: larger zsort first; ties keep the tree's order.
-    order = [part_of[id(p)] for p in sorted(puppet.parts, key=lambda p: -p.abs_zsort())]
+    composites = []
+    for node in puppet.nodes:
+        if node.type != "Composite":
+            continue
+        entry = {"name": node.name, "node": node.index, "opacity": node.opacity,
+                 "parts": [part_number[c.index] for c in puppet.composite_parts[node.index]]}
+        fades = fades_of(node)
+        if fades:
+            entry["fades"] = fades
+        entry.update(drawn_style(node))
+        masks = masks_of(node)
+        if masks:
+            entry["masks"] = masks
+        composites.append(entry)
+    composite_number = {c["node"]: k for k, c in enumerate(composites)}
+    draw = [{"part": part_number[n.index]} if n.type == "Part" else {"composite": composite_number[n.index]}
+            for n in puppet.roots]
 
     pendulums = []
-    for node in puppet.nodes.values():
-        if node.type != "SimplePhysics":
-            continue
+    for node, param in puppet.pendulums:
         raw = node.raw
-        if raw.get("param") not in uuid_param:
-            raise ValueError("physics node %s drives a setting the puppet does not have" % node.name)
-        if raw.get("model_type") not in MODELS or raw.get("map_mode") not in MAPS:
-            raise ValueError("physics node %s: unknown model %r or mapping %r"
-                             % (node.name, raw.get("model_type"), raw.get("map_mode")))
-        pendulums.append({"node": node_index[node.uuid], "param": uuid_param[raw["param"]],
+        pendulums.append({"node": node.index, "param": param_index[param.uuid],
                           "model": MODELS[raw["model_type"]], "map": MAPS[raw["map_mode"]],
                           "gravity": float(raw.get("gravity", 1.0)), "length": float(raw.get("length", 100.0)),
                           "frequency": float(raw.get("frequency", 1.0)),
@@ -337,42 +401,28 @@ def export(inp_bytes, name=None, exact=False, density=DENSITY, check=True):
                           "local_only": bool(raw.get("local_only", False))})
     pendulums.sort(key=lambda p: p["node"])
 
-    rest = np.vstack([puppet.world(p, puppet.defaults()) for p in puppet.parts])
-    physics = data.get("physics") or {}
+    rest = puppet.frame()
+    shown = [rest.points(p) for p in puppet.parts if len(p.verts)]
+    every = np.vstack(shown) if shown else np.zeros((1, 2))
+    physics = puppet.physics_world
     index = {"format": VERSION, "name": name or puppet.name,
-             "bounds": [float(v) for v in np.concatenate([rest.min(0), rest.max(0)])],
+             "bounds": [float(v) for v in np.concatenate([every.min(0), every.max(0)])],
              "physics": {"pixels_per_meter": float(physics.get("pixelsPerMeter", 1000.0)),
                          "gravity": float(physics.get("gravity", 9.8))},
-             "params": params, "nodes": nodes, "parts": parts, "order": order, "pendulums": pendulums,
-             "textures": textures}
+             "params": params, "nodes": nodes, "parts": parts, "composites": composites, "draw": draw,
+             "pendulums": pendulums, "textures": textures}
     out = pack(index, blob.bytes())
     report = {"parts": len(parts), "points": int(sum(p["points"] for p in parts)),
               "triangles": int(sum(p["triangles"] for p in parts)), "pendulums": len(pendulums),
+              "composites": len(composites), "masked": sum(1 for p in parts + composites if "masks" in p),
+              "two_axis_settings": sum(1 for p in params if "y" in p),
               "texels": int(texel_total), "bytes": len(out),
               "encodings": {e: sum(t["encoding"] == e for t in textures) for e in ("p8", "rgb565a8", "rgba8")},
-              "worst_picture_psnr": min(qualities) if qualities else None}
+              "worst_picture_psnr": min(qualities) if qualities else None,
+              "left_out": puppet.left_out}
     if check:
         report["check"] = compare(puppet, LitePuppet(out))
     return out, report
-
-
-def _refuse_unsupported(puppet):
-    """What Lite's renderer does not draw: refused here, so a character never looks wrong on Lite."""
-    for part in puppet.parts:
-        raw = part.raw
-        if raw.get("masks"):
-            raise ValueError("part %s is masked by other parts; Lite does not draw masks" % part.name)
-        if raw.get("blend_mode", "Normal") != "Normal":
-            raise ValueError("part %s blends as %s; Lite draws parts over each other only"
-                             % (part.name, raw.get("blend_mode")))
-        if [float(v) for v in raw.get("tint", [1, 1, 1])] != [1.0, 1.0, 1.0] or \
-                [float(v) for v in raw.get("screenTint", [0, 0, 0])] != [0.0, 0.0, 0.0]:
-            raise ValueError("part %s is tinted; Lite does not tint parts" % part.name)
-    for node in puppet.nodes.values():
-        if node.raw.get("lockToRoot") or node.raw.get("pinToMesh"):
-            raise ValueError("node %s is locked to the root or pinned to a mesh; Lite does not do that" % node.name)
-        if node.type not in ("Node", "Part", "SimplePhysics"):
-            raise ValueError("node %s is a %s; Lite reads plain nodes, parts and physics only" % (node.name, node.type))
 
 
 def pack(index, data):
@@ -400,30 +450,37 @@ def read(data):
 # Playing one back: what Lite's stage does, for checks
 # --------------------------------------------------------------------------------------------------
 
-def segment(param, value):
-    """(i, t): the value lies t of the way from key i to key i + 1 (Inox2D's rule; live2d_export.Param)."""
-    keys = param["keys"]
-    if len(keys) == 1:
-        return 0, 0.0
-    span = param["max"] - param["min"]
-    if math.isnan(value):
-        value = param["min"]      # as Standard's renderer clamps it (glam): a value that is not a number is the minimum
-    norm = 0.0 if span == 0 else (min(max(value, param["min"]), param["max"]) - param["min"]) / span
-    for i in range(len(keys) - 1):
-        if norm <= keys[i + 1] or i == len(keys) - 2:
-            a, b = keys[i], keys[i + 1]
-            return i, min(max((norm - a) / (b - a), 0.0), 1.0)
+def pair(param, value):
+    """A setting's value as (x, y): a number is x, with y at its default."""
+    if isinstance(value, (list, tuple)):
+        return float(value[0]), float(value[1]) if len(value) > 1 else 0.0
+    return float(value), float(param["y"]["default"]) if "y" in param else 0.0
 
 
-def blend(param, values, value):
-    i, t = segment(param, value)
-    if len(values) == 1:
-        return values[0]
-    return (1.0 - t) * values[i] + t * values[i + 1]
+def cells(param, value):
+    """Where a value lies among the setting's keys, per axis (inochi.axis_cell)."""
+    x, y = pair(param, value)
+    out = [inochi.axis_cell(param["keys"], param["min"], param["max"], x)]
+    yaxis = param.get("y")
+    out.append(inochi.axis_cell(yaxis["keys"], yaxis["min"], yaxis["max"], y) if yaxis else (0, 0, 0.0, 0.0, 0.0))
+    return out
+
+
+def blend(param, values, value, nearest=False):
+    """A value bound to a setting (one per key, x keys by y keys), at the setting's value."""
+    (x0, x1, tx, bx, ex), (y0, y1, ty, by, ey) = cells(param, value)
+    ny = len(param["y"]["keys"]) if "y" in param else 1
+
+    def at(x, y):
+        return values[x * ny + y]
+
+    def along_x(y):
+        return inochi.interpolate(tx, bx, ex, at(x0, y), at(x1, y), nearest)
+    return inochi.interpolate(ty, by, ey, along_x(y0), along_x(y1), nearest)
 
 
 class LitePuppet:
-    """A .lpup file, read back, with the positions of its parts worked out as Lite's stage does."""
+    """A .lpup file, read back, worked out at given settings as Lite's stage works it out."""
 
     def __init__(self, data):
         self.index, self.data = read(data)
@@ -431,61 +488,100 @@ class LitePuppet:
         self.by_name = {p["name"]: i for i, p in enumerate(self.params)}
         self.nodes = self.index["nodes"]
         self.parts = self.index["parts"]
+        self.composites = self.index.get("composites", [])
 
     def defaults(self):
-        return {p["name"]: p["default"] for p in self.params}
+        return {p["name"]: (p["default"], p["y"]["default"]) if "y" in p else p["default"] for p in self.params}
 
     def value(self, values, i):
         p = self.params[i]
-        return values.get(p["name"], p["default"])
+        return values.get(p["name"], (p["default"], p["y"]["default"]) if "y" in p else p["default"])
+
+    def bound(self, entry, values):
+        return float(blend(self.params[entry["param"]], entry["values"], self.value(values, entry["param"]),
+                           entry.get("nearest", False)))
 
     def array(self, at, count, dtype, width=2):
         return np.frombuffer(self.data, dtype, count * width, at).reshape(count, width).astype(float)
 
     def placement(self, node, values):
-        """A node's own (translation, rotation, scale) at the settings."""
+        """A node's own (translation, rotation, scale, zsort) at the settings."""
         trans, rot, scale = np.array(node["trans"], float), np.array(node["rot"], float), np.array(node["scale"], float)
+        z = float(node.get("z", 0.0))
         for move in node.get("moves", []):
-            v = float(blend(self.params[move["param"]], move["values"], self.value(values, move["param"])))
-            axis = "xyz".index(move["kind"][1])
-            if move["kind"][0] == "t":
-                trans[axis] += v
-            elif move["kind"][0] == "r":
-                rot[axis] += v
+            v = self.bound(move, values)
+            kind = move["kind"]
+            if kind == "z":
+                z += v
+            elif kind[0] == "t":
+                trans["xyz".index(kind[1])] += v
+            elif kind[0] == "r":
+                rot["xyz".index(kind[1])] += v
             else:
-                scale[axis] *= v
-        return trans, rot, scale
+                scale["xyz".index(kind[1])] *= v
+        return trans, rot, scale, z
 
-    def matrices(self, values):
-        """Each node's transform on the canvas (4x4), parents before children."""
-        out = []
+    def matrices(self, values, with_order=False):
+        """Each node's transform on the canvas (4x4), parents (or the root, for a node locked to it) first; with
+        with_order, each node's place in the drawing order too."""
+        out, order = [], []
         for node in self.nodes:
-            trans, rot, scale = self.placement(node, values)
-            own = live2d_export.translate(trans) @ live2d_export.rotate_x(rot[0]) @ live2d_export.rotate_y(rot[1]) \
-                @ live2d_export.rotate_z(rot[2]) @ live2d_export.scaling(scale)
-            out.append(own if node["parent"] < 0 else out[node["parent"]] @ own)
-        return out
+            trans, rot, scale, z = self.placement(node, values)
+            own = inochi.translate(trans) @ inochi.rotation(rot) @ np.diag([scale[0], scale[1], 1.0, 1.0])
+            if node["parent"] < 0:
+                out.append(own)
+                order.append(z)
+            else:
+                base = 0 if node.get("lock") else node["parent"]
+                out.append(out[base] @ own)
+                order.append(z + order[base])
+        return (out, order) if with_order else out
 
     def points(self, part, values):
         """The part's points in its own node's units, moved by its settings."""
         points = self.array(part["at"], part["points"], "<f4")
         for deform in part.get("deforms", []):
-            i, t = segment(self.params[deform["param"]], self.value(values, deform["param"]))
+            param = self.params[deform["param"]]
             keys = deform["keys"]
-            for k, weight in ((i, 1.0 - t), (min(i + 1, len(keys) - 1), t)) if len(keys) > 1 else ((0, 1.0),):
-                if weight > 0 and keys[k] >= 0:
-                    points = points + weight * deform["scale"] * self.array(keys[k], part["points"], "<i2")
+            ny = len(param["y"]["keys"]) if "y" in param else 1
+            (x0, x1, tx, bx, ex), (y0, y1, ty, by, ey) = cells(param, self.value(values, deform["param"]))
+            nearest = deform.get("nearest", False)
+
+            def key(x, y):
+                at = keys[x * ny + y]
+                return np.zeros((part["points"], 2)) if at < 0 else deform["scale"] * self.array(at, part["points"], "<i2")
+
+            def along_x(y):
+                return inochi.interpolate(tx, bx, ex, key(x0, y), key(x1, y), nearest)
+            points = points + inochi.interpolate(ty, by, ey, along_x(y0), along_x(y1), nearest)
         return points
 
     def world(self, part, values, matrices=None):
         matrices = matrices if matrices is not None else self.matrices(values)
-        return live2d_export.apply(matrices[part["node"]], self.points(part, values))
+        return inochi.apply(matrices[part["node"]], self.points(part, values))
 
-    def opacity(self, part, values):
-        factor = part["opacity"]
-        for fade in part.get("fades", []):
-            factor *= float(blend(self.params[fade["param"]], fade["values"], self.value(values, fade["param"])))
+    def opacity(self, entry, values):
+        factor = entry["opacity"]
+        for fade in entry.get("fades", []):
+            factor *= self.bound(fade, values)
         return factor
+
+    def order(self, values):
+        """The drawing order at the settings: [("part", i) or ("composite", j, [its parts in order])], back to front."""
+        _, z = self.matrices(values, with_order=True)
+
+        def place(item):
+            node = self.parts[item["part"]]["node"] if "part" in item else self.composites[item["composite"]]["node"]
+            return -z[node]
+        out = []
+        for item in sorted(self.index["draw"], key=place):
+            if "part" in item:
+                out.append(("part", item["part"]))
+            else:
+                c = self.composites[item["composite"]]
+                inside = sorted(c["parts"], key=lambda k: -z[self.parts[k]["node"]])
+                out.append(("composite", item["composite"], inside))
+        return out
 
     def picture(self, part):
         return decode_picture(self.index["textures"][part["texture"]], self.data)
@@ -494,7 +590,7 @@ class LitePuppet:
 class Physics:
     """The hair physics, worked out the way Inox2D does it (its rigid and spring pendulums, in Runge-Kutta steps of
     at most 0.01 s, each pendulum's output replacing its setting's value): the reference Lite's stage is checked
-    against. step() returns the settings the pendulums set, by name."""
+    against. step() returns the settings the pendulums set, by name (a pair for a two-axis setting)."""
 
     STEP = 0.01
 
@@ -509,7 +605,7 @@ class Physics:
 
     def anchor(self, pendulum, values, matrices):
         if pendulum["local_only"]:
-            trans, _, _ = self.lite.placement(self.lite.nodes[pendulum["node"]], values)
+            trans = self.lite.placement(self.lite.nodes[pendulum["node"]], values)[0]
             return trans[:2].copy()
         return matrices[pendulum["node"]][:2, 3].copy()
 
@@ -529,7 +625,8 @@ class Physics:
                     self._spring(pendulum, state, anchor, h)
                 left -= self.STEP
             value = self.output(pendulum, state, anchor, matrices[pendulum["node"]])
-            out[self.lite.params[pendulum["param"]]["name"]] = float(value[0])
+            param = self.lite.params[pendulum["param"]]
+            out[param["name"]] = (float(value[0]), float(value[1])) if "y" in param else float(value[0])
         return out
 
     def _g(self, pendulum):
@@ -597,25 +694,25 @@ def runge_kutta(state, derivative, h):
 
 
 def compare(puppet, lite, poses=CHECK_POSES, seed=11):
-    """The largest difference between the studio puppet (Inox2D's rule) and the Lite copy, at random settings."""
-    rng = random_settings(puppet, poses, seed)
-    worst_px, worst_opacity = 0.0, 0.0
-    by_name = {p["name"]: p for p in lite.parts}
-    for values in rng:
+    """The largest difference between the puppet (Standard's rules, inochi.py) and the Lite copy at random
+    settings: in where each part is, how opaque each part and composite is, and the drawing order."""
+    worst_px, worst_opacity, orders = 0.0, 0.0, 0
+    for values in puppet.random_settings(poses, seed):
+        frame = puppet.frame(values)
         matrices = lite.matrices(values)
-        for part in puppet.parts:
-            mine = by_name[part.name]
-            worst_px = max(worst_px, float(np.abs(lite.world(mine, values, matrices) - puppet.world(part, values)).max()))
-            worst_opacity = max(worst_opacity, abs(lite.opacity(mine, values) - puppet.opacity(part, values)))
-    return {"poses": poses, "max_px": round(worst_px, 4), "max_opacity": round(worst_opacity, 6)}
-
-
-def random_settings(puppet, count, seed):
-    rng = np.random.default_rng(seed)
-    out = [puppet.defaults()]
-    for _ in range(count - 1):
-        out.append({p.name: float(rng.uniform(p.lo, p.hi)) for p in puppet.params})
-    return out
+        for k, node in enumerate(puppet.parts):
+            mine = lite.parts[k]
+            if node.verts is not None and len(node.verts):
+                worst_px = max(worst_px, float(np.abs(lite.world(mine, values, matrices) - frame.points(node)).max()))
+            worst_opacity = max(worst_opacity, abs(lite.opacity(mine, values) - frame.opacity[node.index]))
+        for c in lite.composites:
+            worst_opacity = max(worst_opacity, abs(lite.opacity(c, values) - frame.opacity[c["node"]]))
+        theirs = [(n.index, [c.index for c in inside]) for n, inside in frame.order()]
+        mine = [(lite.parts[o[1]]["node"], []) if o[0] == "part"
+                else (lite.composites[o[1]]["node"], [lite.parts[k]["node"] for k in o[2]]) for o in lite.order(values)]
+        orders += theirs != mine
+    return {"poses": poses, "max_px": round(worst_px, 4), "max_opacity": round(worst_opacity, 6),
+            "order_differs": orders}
 
 
 def main(argv):
@@ -627,7 +724,11 @@ def main(argv):
     parser.add_argument("--density", type=float, default=DENSITY, help="most texels per puppet unit kept")
     args = parser.parse_args(argv[1:])
     with open(args.puppet, "rb") as f:
-        data, report = export(f.read(), args.name, args.exact, args.density)
+        try:
+            data, report = export(f.read(), args.name, args.exact, args.density)
+        except inochi.PuppetError as error:
+            print("cannot make a Lite puppet: %s" % error, file=sys.stderr)
+            return 1
     with open(args.out, "wb") as f:
         f.write(data)
     print(json.dumps(report, indent=1))

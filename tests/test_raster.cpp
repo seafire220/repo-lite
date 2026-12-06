@@ -62,10 +62,10 @@ std::vector<uint8_t> grid_puppet(int n, uint8_t r, uint8_t g, uint8_t b, uint8_t
     while (data.size() % 16) data.push_back(0);
     char index[1024];
     std::snprintf(index, sizeof index,
-                  "{\"format\":1,\"name\":\"grid\",\"bounds\":[0,0,100,100],\"physics\":{\"pixels_per_meter\":1000,"
+                  "{\"format\":2,\"name\":\"grid\",\"bounds\":[0,0,100,100],\"physics\":{\"pixels_per_meter\":1000,"
                   "\"gravity\":9.8},\"params\":[],\"nodes\":[{\"name\":\"Root\",\"parent\":-1,\"trans\":[0,0,0],"
                   "\"rot\":[0,0,0],\"scale\":[1,1]}],\"parts\":[{\"name\":\"grid\",\"node\":0,\"texture\":0,"
-                  "\"opacity\":1,\"points\":%d,\"at\":%zu,\"uvs\":%zu,\"triangles\":%d,\"indices\":%zu}],\"order\":[0],"
+                  "\"opacity\":1,\"points\":%d,\"at\":%zu,\"uvs\":%zu,\"triangles\":%d,\"indices\":%zu}],\"draw\":[{\"part\":0}],"
                   "\"pendulums\":[],\"textures\":[{\"width\":2,\"height\":2,\"encoding\":\"rgba8\",\"at\":%zu}]}",
                   (n + 1) * (n + 1), at_xy, at_uv, 2 * n * n, at_idx, at_tex);
     std::string text = index;
@@ -74,7 +74,7 @@ std::vector<uint8_t> grid_puppet(int n, uint8_t r, uint8_t g, uint8_t b, uint8_t
     auto u32 = [&](uint32_t v) {
         for (int k = 0; k < 4; ++k) file.push_back((v >> (8 * k)) & 255);
     };
-    u32(1);
+    u32(2);
     u32(static_cast<uint32_t>(text.size()));
     u32(static_cast<uint32_t>(data.size()));
     file.insert(file.end(), text.begin(), text.end());
@@ -120,8 +120,8 @@ TEST(raster_strips_join_exactly) {
     auto p = load("fixture-small.lpup");
     REQUIRE(p);
     auto values = p->defaults();
-    values[p->param_index("ParamAngleZ")] = 13.0f;
-    values[p->param_index("ParamEyeLOpen")] = 0.4f;
+    values[p->param_index("ParamAngleZ")].x = 13.0f;
+    values[p->param_index("ParamEyeLOpen")].x = 0.4f;
     Camera camera = Camera::fit(p->bounds, 200, 260);
     auto whole = host::render(*p, values, 200, 260, camera, rgba(10, 20, 30));
     for (int rows : {1, 7, 32, 100}) {
@@ -175,7 +175,7 @@ TEST(raster_skips_what_is_not_shown) {
     size_t with_open_eyes = r.triangles();
     CHECK(r.top() >= 0 && r.bottom() <= 100 && r.top() < r.bottom());
     auto values = p->defaults();
-    values[p->param_index("ParamEyeLOpen")] = 0.0f;   // the open eye fades out; the closed one shows
+    values[p->param_index("ParamEyeLOpen")].x = 0.0f;   // the open eye fades out; the closed one shows
     pose.update(values);
     r.prepare(pose, Camera::fit(p->bounds, 100, 100), 100, 100);
     CHECK(r.triangles() != with_open_eyes);

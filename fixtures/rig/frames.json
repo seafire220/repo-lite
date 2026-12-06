@@ -1,0 +1,85 @@
+{
+ "note": "Drawn by Standard's stage with Lite's tools/record_standard/record_frames.py; do not edit.",
+ "size": [
+  240,
+  320
+ ],
+ "view": [
+  297.625,
+  436.0,
+  682.375,
+  949.0
+ ],
+ "background": "000000",
+ "margin": 0.94,
+ "by_physics": [
+  "Hair:: Physics",
+  "Ribbon:: Physics"
+ ],
+ "frames": [
+  {
+   "pose": "rest",
+   "file": "frames/00.png"
+  },
+  {
+   "pose": "look up left",
+   "file": "frames/01.png"
+  },
+  {
+   "pose": "look down right",
+   "file": "frames/02.png"
+  },
+  {
+   "pose": "look a little",
+   "file": "frames/03.png"
+  },
+  {
+   "pose": "tilt",
+   "file": "frames/04.png"
+  },
+  {
+   "pose": "body aside",
+   "file": "frames/05.png"
+  },
+  {
+   "pose": "mouth open",
+   "file": "frames/06.png"
+  },
+  {
+   "pose": "mouth wide",
+   "file": "frames/07.png"
+  },
+  {
+   "pose": "blink nearly",
+   "file": "frames/08.png"
+  },
+  {
+   "pose": "blink",
+   "file": "frames/09.png"
+  },
+  {
+   "pose": "glance",
+   "file": "frames/10.png"
+  },
+  {
+   "pose": "hand behind",
+   "file": "frames/11.png"
+  },
+  {
+   "pose": "hand in front",
+   "file": "frames/12.png"
+  },
+  {
+   "pose": "glow",
+   "file": "frames/13.png"
+  },
+  {
+   "pose": "shadows half",
+   "file": "frames/14.png"
+  },
+  {
+   "pose": "all at once",
+   "file": "frames/15.png"
+  }
+ ]
+}

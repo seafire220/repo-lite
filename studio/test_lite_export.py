@@ -6,12 +6,16 @@ import os
 import struct
 import unittest
 
+import sys
+
 import numpy as np
 
-import lite_export as X
-import lite_fixture
-import live2d_export
-import refine
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "shared", "studio"))
+import inochi  # noqa: E402
+import lite_export as X  # noqa: E402
+import lite_fixture  # noqa: E402
+import live2d_export  # noqa: E402
+import refine  # noqa: E402
 
 FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fixtures")
 
@@ -41,7 +45,7 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(self.report["points"], sum(len(p.verts) for p in self.puppet.parts))
 
     def test_parts_are_drawn_back_to_front(self):
-        names = [self.lite.parts[i]["name"] for i in self.lite.index["order"]]
+        names = [self.lite.parts[item[1]]["name"] for item in self.lite.order(self.lite.defaults())]
         self.assertEqual(names[0], "10_torso")
         self.assertEqual(names[-1], "80_hair_front")
         self.assertLess(names.index("20_hair_back"), names.index("24_face_base"))
@@ -95,36 +99,69 @@ class ExportTest(unittest.TestCase):
         uvs = np.frombuffer(lite.data, "<f4", torso["points"] * 2, torso["uvs"]).reshape(-1, 2)
         self.assertTrue((uvs >= 0).all() and (uvs <= 1).all())
 
-    def test_what_lite_does_not_draw_is_refused(self):
+    def test_what_standard_cannot_play_is_refused_with_its_reason(self):
         data, rest = refine.read_puppet(self.inp)
 
-        def first_part(node):
-            if node.get("type") == "Part":
+        def first(node, kind):
+            if node.get("type") == kind:
                 return node
             for child in node.get("children") or []:
-                found = first_part(child)
+                found = first(child, kind)
                 if found:
                     return found
-        for change, words in ((lambda p: p.update(masks=[{"source": 3, "mode": "Mask"}]), "mask"),
-                              (lambda p: p.update(blend_mode="Multiply"), "blends"),
-                              (lambda p: p.update(tint=[1.0, 0.5, 0.5]), "tinted"),
-                              (lambda p: p.update(pinToMesh=True), "pinned")):
+
+        def mesh_group(d):
+            first(d["nodes"], "Node")["type"] = "MeshGroup"
+
+        def two_pendulums(d):
+            pendulums = []
+
+            def walk(n):
+                if n.get("type") == "SimplePhysics":
+                    pendulums.append(n)
+                for c in n.get("children") or []:
+                    walk(c)
+            walk(d["nodes"])
+            pendulums[1]["param"] = pendulums[0]["param"]
+
+        def masked_by_a_node(d):
+            first(d["nodes"], "Part")["masks"] = [{"source": d["nodes"]["uuid"], "mode": "Mask"}]
+        for change, words in ((mesh_group, "does not support yet: MeshGroup"),
+                              (two_pendulums, "two physics nodes"),
+                              (masked_by_a_node, "masked by something that is not a part"),
+                              (lambda d: d.pop("physics"), "no physics settings")):
             copy = json.loads(json.dumps(data))
-            change(first_part(copy["nodes"]))
-            with self.assertRaisesRegex(ValueError, words):
+            change(copy)
+            with self.assertRaisesRegex(inochi.PuppetError, words):
                 X.export(refine.write_puppet(copy, rest), check=False)
+
+    def test_what_lite_now_draws_is_kept(self):
+        data, rest = refine.read_puppet(self.inp)
+        copy = json.loads(json.dumps(data))
+        face = next(n for n in copy["nodes"]["children"][0]["children"][3]["children"] if n["name"] == "24_face_base")
+        eye = next(n for n in copy["nodes"]["children"][0]["children"][3]["children"] if n["name"] == "50_eye_l")
+        eye["masks"] = [{"source": face["uuid"], "mode": "Mask"}]
+        face.update(blend_mode="Multiply", tint=[1.0, 0.5, 0.5], screenTint=[0.1, 0.0, 0.0])
+        lite = X.LitePuppet(X.export(refine.write_puppet(copy, rest), check=False)[0])
+        by_name = {p["name"]: p for p in lite.parts}
+        self.assertEqual(by_name["24_face_base"]["blend"], "multiply")
+        self.assertEqual(by_name["24_face_base"]["tint"], [1.0, 0.5, 0.5])
+        self.assertEqual(by_name["24_face_base"]["screen"], [0.1, 0.0, 0.0])
+        masks = by_name["50_eye_l"]["masks"]
+        self.assertEqual(lite.parts[masks["by"][0]["part"]]["name"], "24_face_base")
+        self.assertFalse(masks["by"][0]["dodge"])
 
 
 class FormatTest(unittest.TestCase):
     def test_a_file_reads_back(self):
         index, block = X.read(read("fixture-small.lpup"))
-        self.assertEqual(index["format"], 1)
+        self.assertEqual(index["format"], 2)
         self.assertEqual(len(block) % X.ALIGN, 0)
 
     def test_damaged_files_are_refused(self):
         good = read("fixture-small.lpup")
         for bad, words in ((b"NOPE" + good[4:], "not a Lite puppet"), (good[:-16], "do not add up"),
-                           (good[:4] + struct.pack("<I", 2) + good[8:], "format 2"), (good[:10], "too short")):
+                           (good[:4] + struct.pack("<I", 3) + good[8:], "format 3"), (good[:10], "too short")):
             with self.assertRaisesRegex(ValueError, words):
                 X.read(bad)
 

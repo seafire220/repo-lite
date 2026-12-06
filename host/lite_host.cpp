@@ -1,7 +1,7 @@
 // Lite's stage on a computer: draws a puppet the way the board will, for checks and for looking at.
 //
 //   lite-host render PUPPET.lpup OUT.png [--size WxH] [--view X0,Y0,X1,Y1] [--background RRGGBB]
-//                    [--set NAME=VALUE]... [--nearest] [--strip ROWS]
+//                    [--set NAME=X[,Y]]... [--nearest] [--strip ROWS]
 //   lite-host frames FIXTURE_DIR OUT_DIR      the test character's poses, as Standard's stage drew them
 //                                             (fixtures/), each beside Standard's picture
 //   lite-host bench PUPPET.lpup [--size WxH] [--frames N] [--strip ROWS] [--nearest]
@@ -39,7 +39,7 @@ int usage() {
     std::fputs(
         "usage:\n"
         "  lite-host render PUPPET.lpup OUT.png [--size WxH] [--view X0,Y0,X1,Y1] [--background RRGGBB]\n"
-        "                   [--set NAME=VALUE]... [--nearest] [--strip ROWS]\n"
+        "                   [--set NAME=X[,Y]]... [--nearest] [--strip ROWS]\n"
         "  lite-host frames FIXTURE_DIR OUT_DIR\n"
         "  lite-host bench PUPPET.lpup [--size WxH] [--frames N] [--strip ROWS] [--nearest]\n"
         "  lite-host play PUPPET.lpup LIBRARY.json SCRIPT.jsonl OUT_DIR [--size WxH] [--frames N] [--every K]\n"
@@ -68,7 +68,7 @@ struct Options {
     std::vector<float> capture_at;
     std::array<float, 4> view{};
     uint32_t background = rgba(32, 32, 40);
-    std::vector<std::pair<std::string, float>> set;
+    std::vector<std::pair<std::string, std::string>> set;
 };
 
 bool parse_options(int argc, char** argv, int first, Options& o) {
@@ -89,7 +89,7 @@ bool parse_options(int argc, char** argv, int first, Options& o) {
             const char* v = value();
             const char* eq = v ? std::strchr(v, '=') : nullptr;
             if (!eq) return false;
-            o.set.emplace_back(std::string(v, eq), std::strtof(eq + 1, nullptr));
+            o.set.emplace_back(std::string(v, eq), std::string(eq + 1));
         } else if (a == "--nearest") {
             o.nearest = true;
         } else if (a == "--strip") {
@@ -133,14 +133,16 @@ int render(int argc, char** argv) {
     if (argc < 4 || !parse_options(argc, argv, 4, o)) return usage();
     auto puppet = load(argv[2]);
     if (!puppet) return 1;
-    std::vector<float> values = puppet->defaults();
+    Values values = puppet->defaults();
     for (const auto& [name, v] : o.set) {
         int i = puppet->param_index(name);
         if (i < 0) {
             std::fprintf(stderr, "the puppet has no setting %s\n", name.c_str());
             return 1;
         }
-        values[i] = v;
+        char* end = nullptr;
+        values[i].x = std::strtof(v.c_str(), &end);
+        if (end && *end == ',') values[i].y = std::strtof(end + 1, nullptr);
     }
     Camera camera = Camera::fit(o.have_view ? o.view : puppet->bounds, o.width, o.height);
     auto picture = host::render(*puppet, values, o.width, o.height, camera, o.background,
@@ -213,14 +215,18 @@ int bench(int argc, char** argv) {
     int rows = o.strip > 0 ? o.strip : o.height;
     std::vector<uint32_t> strip(static_cast<size_t>(o.width) * rows);
     int angle = puppet->param_index("ParamAngleX"), eye = puppet->param_index("ParamEyeLOpen");
-    std::vector<float> values = puppet->defaults();
+    if (angle < 0) angle = puppet->param_index("Head:: Yaw-Pitch");
+    Values values = puppet->defaults();
     using clock = std::chrono::steady_clock;
     double place = 0, draw = 0;
     size_t triangles = 0;
     for (int f = 0; f < o.frames; ++f) {
         float t = f / 30.0f;
-        if (angle >= 0) values[angle] = 30.0f * std::sin(t);
-        if (eye >= 0) values[eye] = std::fmod(t, 3.0f) < 0.15f ? 0.0f : 1.0f;
+        if (angle >= 0) {
+            const Param& p = puppet->params[angle];
+            values[angle].x = p.def + 0.5f * (p.max - p.min) * std::sin(t);
+        }
+        if (eye >= 0) values[eye].x = std::fmod(t, 3.0f) < 0.15f ? 0.0f : 1.0f;
         auto a = clock::now();
         pose.update_nodes(values);
         physics.step(pose, values, 1.0f / 30.0f);

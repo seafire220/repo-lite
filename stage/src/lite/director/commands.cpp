@@ -87,12 +87,14 @@ bool parse_command_line(std::string_view line, std::optional<float>& at, std::ve
                 if (item->second.is_null()) {
                     s.kind = Command::Kind::Unset;
                 } else if (item->second.is_number()) {
-                    s.kind = Command::Kind::Set;
+                    s.kind = Command::Kind::Set;   // as Standard: a number is x, with y at 0
                     s.a = static_cast<float>(item->second.number());
+                    s.b = 0.0f;
                 } else if (item->second.is_array() && item->second.size() == 2 && item->second[0].is_number() &&
                            item->second[1].is_number()) {
-                    s.kind = Command::Kind::Set;   // Lite's settings have one axis: the first number
+                    s.kind = Command::Kind::Set;   // [x, y]
                     s.a = static_cast<float>(item->second[0].number());
+                    s.b = static_cast<float>(item->second[1].number());
                 } else {
                     return error = "a \"set\" value must be a number, [x, y] or null", false;
                 }

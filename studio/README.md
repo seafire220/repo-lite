@@ -13,7 +13,11 @@ The input may be:
   Standard (parts found with the See-through model, or labels saved earlier with `--labels`; layers cut; rigged;
   head and mouth refined), then Lite's exporter stores it for the chip. Needs what Standard's Character Studio needs
   (`shared/studio/requirements.txt`, the rigger and, without `--labels`, the part-finding model);
-- **an Inochi2D puppet** (`.inp` or `.inx`) someone rigged themselves;
+- **an Inochi2D puppet** (`.inp` or `.inx`) someone rigged themselves (in Inochi Creator, for instance): settings
+  with one axis or two, masks, blend modes, tints, composites and settings that change the drawing order are
+  kept, and played as Standard plays them. What Standard cannot play (mesh groups, for instance) is refused with
+  Standard's own reason; what Standard leaves out (cubic interpolation, masks on a composite's own parts) is left
+  out and listed as a note;
 - **a character Standard's Character Studio made** (`.char`): its puppet, personality and choices are kept.
 
 It writes `aria-lite.char`, Lite's character file (`docs/03-character-file.md`), with the puppet in Lite's format
@@ -23,7 +27,9 @@ a pixel (checked every time). `--exact` keeps every picture in 32 bits instead o
 | File | What |
 |---|---|
 | `make_lite_character.py` | The command: picture, puppet or character in, Lite's character file out |
+| `inochi.py` | Lite's reader of any Inochi2D puppet: Standard's renderer's rules, written out, and what it refuses or leaves out |
 | `lite_export.py` | Lite's puppet exporter, and the reference for how Lite works a puppet out (`LitePuppet`, `Physics`) |
 | `lite_package.py` | Lite's character file: written and checked |
 | `lite_fixture.py` | The made-up test character in `fixtures/` (drawn from plain shapes: nobody's art) |
+| `lite_fixture_rig.py` | The made-up hand-rigged test character in `fixtures/rig/`: everything people's own puppets use |
 | `test_*.py` | The tests, run on every push by the **Character Studio Lite** check |

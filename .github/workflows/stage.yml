@@ -1,8 +1,8 @@
 name: Stage
 
 # Builds Lite's stage and its Linux runner with warnings as errors, and runs the tests: the puppet loader, the
-# pose maths and hair physics against the main project's reference, and the renderer against Standard's stage's
-# own pictures of the test character (shared/studio/fixtures/lite).
+# pose maths and hair physics against Character Studio Lite's reference (Standard's rules), and the renderer
+# against Standard's stage's own pictures of the two test characters (fixtures/, fixtures/rig/).
 
 on:
   workflow_dispatch:

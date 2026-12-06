@@ -368,7 +368,7 @@ def expected(inp_bytes, lite_bytes):
         values = dict(lite.defaults(), ParamAngleX=value)
         result = physics.step(values, PHYSICS_DT)
         outputs.append({k: round(v, 6) for k, v in sorted(result.items())})
-    return {"note": "Made by studio/lite_fixture.py in the main project; do not edit.", "poses": poses,
+    return {"note": "Made by Lite's studio/lite_fixture.py; do not edit.", "poses": poses,
             "physics": {"dt": PHYSICS_DT, "ParamAngleX": turns, "outputs": outputs}}
 
 

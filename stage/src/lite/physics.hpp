@@ -1,6 +1,6 @@
 // The hair physics: the puppet's pendulums, swinging from the joints they hang on, each setting its own setting
 // (the hair's sway) every frame. The same model, steps and output as Standard's renderer (Inox2D's simple
-// physics), so hair moves alike on both: shared/docs/40-lite-puppet-format.md, "The hair physics".
+// physics), so hair moves alike on both: docs/02-puppet-format.md, "The hair physics".
 #pragma once
 
 #include <span>
@@ -15,8 +15,9 @@ public:
     explicit Physics(const Puppet& puppet);
 
     // Advance dt seconds with the anchors where `pose` puts them (its nodes worked out at `values`), and write
-    // each pendulum's output into its setting in `values`. dt of zero or less does nothing.
-    void step(const Pose& pose, std::span<float> values, float dt);
+    // each pendulum's output into its setting in `values` (both numbers; a one-axis setting uses the first).
+    // dt of zero or less does nothing.
+    void step(const Pose& pose, std::span<Vec2> values, float dt);
     // Every pendulum back to its start (bob at the canvas origin, still).
     void reset();
 

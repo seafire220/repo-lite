@@ -104,7 +104,7 @@ void Stage::handle(const Command& c) {
         case Command::Kind::Look: behaviour_.set_look(c.a, c.b); break;
         case Command::Kind::Blink: behaviour_.blink_now(); break;
         case Command::Kind::Set:
-            if (!overrides_.set(c.name, c.a, c.ease))
+            if (!overrides_.set(c.name, {c.a, c.b}, c.ease))
                 emit("{\"event\":\"error\",\"message\":" + json::quote("this puppet has no parameter '" + c.name + "'") + "}");
             break;
         case Command::Kind::Unset: overrides_.clear(c.name, c.ease); break;

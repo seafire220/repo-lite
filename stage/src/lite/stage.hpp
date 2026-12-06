@@ -41,8 +41,8 @@ public:
     void tick(float dt);
     bool quit() const { return quit_; }
 
-    std::span<const float> animated() const { return animated_; }   // what the animation sets (before the physics)
-    std::span<const float> values() const { return values_; }       // after the physics
+    std::span<const Vec2> animated() const { return animated_; }   // what the animation sets (before the physics)
+    std::span<const Vec2> values() const { return values_; }       // after the physics
     const Pose& pose() const { return pose_; }
     const Controls& controls() const { return controls_; }
     const Behaviour& behaviour() const { return behaviour_; }
@@ -62,7 +62,7 @@ private:
     Physics physics_;
     Pose pose_;
     Controls controls_;
-    std::vector<float> animated_, values_;
+    Values animated_, values_;
     float heard_ = 0;
     bool quit_ = false;
 
