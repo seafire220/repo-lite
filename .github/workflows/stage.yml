@@ -2,7 +2,9 @@ name: Stage
 
 # Builds Lite's stage and its Linux runner with warnings as errors, and runs the tests: the puppet loader, the
 # pose maths and hair physics against Character Studio Lite's reference (Standard's rules), and the renderer
-# against Standard's stage's own pictures of the two test characters (fixtures/, fixtures/rig/).
+# against Standard's stage's own pictures of the two test characters (fixtures/, fixtures/rig/). Again as a 32-bit
+# program, as the chip is (sizes that wrap round at 4 GB, memory handed back at once), and again with the address
+# and undefined-behaviour checkers on all the code, BabyTalk's C included.
 
 on:
   workflow_dispatch:
@@ -55,10 +57,23 @@ jobs:
           LITE_REQUIRE_SPEECH_MODEL: "1"
         run: ./build/tests/lite-tests
 
-      - name: Tests with the address and undefined-behaviour checkers
+      - name: Tests as a 32-bit program, as on the chip
         if: matrix.compiler == 'gcc'
         run: |
+          sudo apt-get install -y -q g++-multilib
+          cmake -S . -B build-32 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS="-m32" \
+            -DCMAKE_CXX_FLAGS="-m32 -Werror"
+          cmake --build build-32
+          LITE_REQUIRE_SPEECH_MODEL=1 ./build-32/tests/lite-tests
+
+      # The C code is checked too, but for one check: BabyTalk's reference kernels shift negative numbers left
+      # (third_party/babytalk/PINNED.md), which C leaves undefined and GCC, the chip's compiler, defines.
+      - name: Tests with the address and undefined-behaviour checkers
+        if: matrix.compiler == 'gcc'
+        env:
+          CHECKERS: -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all
+        run: |
           cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+            -DCMAKE_C_FLAGS="$CHECKERS -fno-sanitize=shift-base" -DCMAKE_CXX_FLAGS="$CHECKERS"
           cmake --build build-asan
           LITE_REQUIRE_SPEECH_MODEL=1 ./build-asan/tests/lite-tests

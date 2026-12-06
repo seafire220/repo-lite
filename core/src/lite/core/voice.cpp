@@ -650,8 +650,8 @@ bool wav_samples(std::string_view wav, int rate, std::string& pcm, std::string& 
     for (size_t at = 12; at + 8 <= wav.size();) {
         std::string_view id = wav.substr(at, 4);
         uint32_t size = le32(at + 4);
-        size_t body = at + 8;
-        if (id == "fmt " && body + 16 <= wav.size()) {
+        size_t body = at + 8, left = wav.size() - body;
+        if (id == "fmt " && left >= 16) {
             channels = le16(body + 2);
             sample_rate = le32(body + 4);
             bits = le16(body + 14);
@@ -662,10 +662,12 @@ bool wav_samples(std::string_view wav, int rate, std::string& pcm, std::string& 
                 return why = "the voice service sent " + std::to_string(channels) + "-channel " + std::to_string(bits) +
                              "-bit audio at " + std::to_string(sample_rate) + " Hz, not 16-bit mono at " +
                              std::to_string(rate) + " Hz", false;
-            size_t end = std::min(wav.size(), body + size);
-            pcm.assign(wav.substr(body, end - body));
+            pcm.assign(wav.substr(body, std::min<size_t>(left, size)));  // a size past the end: the rest
             return true;
         }
+        // Sizes are compared with what is left, never added first: on the 32-bit chip a garbled size near 4 GB
+        // would wrap the sum round to an earlier chunk, and the search would never end.
+        if (size >= left) break;
         at = body + size + (size & 1);
     }
     return why = "the voice service's audio could not be read", false;

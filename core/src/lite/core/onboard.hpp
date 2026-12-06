@@ -10,6 +10,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace lite::core {
 
@@ -23,8 +24,11 @@ public:
     OnBoardListener(const OnBoardListener&) = delete;
     OnBoardListener& operator=(const OnBoardListener&) = delete;
 
-    // Use a model (the .mmrt image: on the board, its flash partition mapped into memory; on a computer, the file's
-    // bytes), which must stay where it is while in use. False, with why, if it is not one.
+    // Use a model: the .mmrt file's bytes (on the board, read from the microSD card into memory), kept by the
+    // listener for as long as it needs them. False, with why, if it is not one.
+    bool open(std::vector<uint8_t> model, std::string& why);
+    // The same, with bytes the listener does not keep (flash mapped into memory, say): they must stay where they are
+    // until the listener opens another model or is destroyed, as closing a model reads them too.
     bool open(const void* model, size_t size, std::string& why);
     bool is_open() const;
 
@@ -36,6 +40,7 @@ public:
 
 private:
     struct Model;
+    bool use(std::unique_ptr<Model> model, const void* image, size_t size, std::string& why);
     std::unique_ptr<Model> model_;
 };
 

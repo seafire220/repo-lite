@@ -24,30 +24,41 @@ float since(std::chrono::steady_clock::time_point t) {
 
 struct OnBoardListener::Model {
     mmrt_model_t model{};
+    bool opened = false;
+    std::vector<uint8_t> bytes;   // the image, when the listener keeps it
+    // Closed before the bytes go (a destructor's body runs before its members' destructors): closing reads them.
+    ~Model() {
+        if (opened) mmrt_close(&model, release);
+    }
 };
 
 OnBoardListener::OnBoardListener() = default;
-
-OnBoardListener::~OnBoardListener() {
-    if (model_) mmrt_close(&model_->model, release);
-}
+OnBoardListener::~OnBoardListener() = default;
 
 bool OnBoardListener::is_open() const { return model_ != nullptr; }
 
 bool OnBoardListener::open(const void* image, size_t size, std::string& why) {
-    if (model_) {
-        mmrt_close(&model_->model, release);
-        model_.reset();
-    }
+    return use(std::make_unique<Model>(), image, size, why);
+}
+
+bool OnBoardListener::open(std::vector<uint8_t> image, std::string& why) {
     auto m = std::make_unique<Model>();
-    if (!image || size < 64 || mmrt_open(&m->model, image, size) != 0)
-        return why = "this is not a speech model the board can use", false;
+    m->bytes = std::move(image);
+    const void* data = m->bytes.data();
+    const size_t size = m->bytes.size();
+    return use(std::move(m), data, size, why);
+}
+
+bool OnBoardListener::use(std::unique_ptr<Model> m, const void* image, size_t size, std::string& why) {
+    model_.reset();
+    const int opened = image && size >= 64 ? mmrt_open(&m->model, image, size) : -1;
+    m->opened = m->model.hdr != nullptr;   // bound to the image, even if then short of memory: closed either way
+    if (opened == -3) return why = "the board ran out of memory while opening its speech model", false;
+    if (opened != 0) return why = "this is not a speech model the board can use", false;
     const mmrt_header_t* hdr = m->model.hdr;
     if (m->model.tensors[hdr->input].channels != babytalk_mel_bins() ||
-        static_cast<int>(hdr->out_valid) != babytalk_vocab_size() + 1) {
-        mmrt_close(&m->model, release);
+        static_cast<int>(hdr->out_valid) != babytalk_vocab_size() + 1)
         return why = "this speech model does not match the board's listening (its sizes differ)", false;
-    }
     model_ = std::move(m);
     return true;
 }

@@ -109,7 +109,12 @@ TEST(onboard_refuses_what_it_cannot_hear) {
     CHECK(!listener.is_open());
     std::vector<uint8_t> model;
     if (!model_bytes(model)) return;
-    REQUIRE(listener.open(model.data(), model.size(), why));
+    CHECK(!listener.open(model.data(), model.size() / 2, why));   // cut short, as a half-written file on the card
+    CHECK(!listener.is_open());
+    // Declared after the listener, `model` would be freed before it, and closing a model reads its bytes (on a
+    // 32-bit computer, which hands such a large block straight back to the system, that crashed): so the listener
+    // keeps them.
+    REQUIRE(listener.open(std::move(model), why));
     std::vector<int16_t> blip(100, 0);
     CHECK(!listener.transcribe(blip, words, why));             // too short
     std::vector<int16_t> hours(static_cast<size_t>(OnBoardListener::rate * (OnBoardListener::longest + 1)), 0);

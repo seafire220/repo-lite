@@ -29,10 +29,16 @@ The buyer's keys go only into a request's headers; nothing meant for logs ever h
 - Listening on the board, on four test recordings (`fixtures/speech/`), with the model it uses: what it hears,
   word by word (`tests/test_onboard.cpp`; the model comes from `tools/fetch_speech_model.sh`). `lite-host listen
   MODEL RECORDING.wav` hears any recording.
+- Everything again as a 32-bit program, as the chip is: a size near 4 GB wraps round there, and a large block of
+  memory goes back to the system the moment it is freed. That run shows two faults a 64-bit computer hides (a
+  garbled size in a voice service's WAV that sent its reader round in circles for ever, and a test that freed the
+  speech model before the listener had closed it), now fixed and tested. Again with the address and
+  undefined-behaviour checkers, on the C code as well (the Stage check).
 
 ## Still to come (step 3 of the plan)
 
-The board's side of listening (its microphones, echo cancellation, and the model loaded from the microSD card),
+The board's side of listening (its microphones, echo cancellation, and the model loaded from the microSD card, its
+SHA-256 checked first, as `third_party/babytalk/PINNED.md` says),
 voice cloning from the settings page, where each syllable is heard in the voice's sound (`performance.py`'s
 syllable marks), the conversation itself
 (listening, the reply streamed sentence by sentence to the voice and the stage), memory on the microSD card, the

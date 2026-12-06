@@ -297,6 +297,18 @@ TEST(voice_codecs_read_what_the_services_send) {
     CHECK(wav_samples(wav_file(samples, 24000), 24000, out, why) && out == bytes_of(samples));
     CHECK(!wav_samples("RIFF0000WAVE", 24000, out, why));
     CHECK(!wav_samples("not a wav file", 24000, out, why));
+    // A sound sent as it is made gives no length (0xFFFFFFFF): the rest of the reply is the sound.
+    std::string streamed = wav_file(samples, 24000);
+    streamed.replace(40, 4, "\xff\xff\xff\xff");
+    CHECK(wav_samples(streamed, 24000, out, why) && out == bytes_of(samples));
+    // A chunk before the sound whose size is garbled (0xFFFFFFF8, which on the 32-bit chip would add round to the
+    // chunk's own start, so the search would never end): not readable, and the search ends.
+    std::string garbled = wav_file(samples, 24000);
+    garbled.insert(36, std::string("LIST\xf8\xff\xff\xff", 8) + "padding!");
+    CHECK(!wav_samples(garbled, 24000, out, why) && why == "the voice service's audio could not be read");
+    garbled = wav_file(samples, 24000);
+    garbled.insert(36, std::string("LIST\x08\x00\x00\x00", 8) + "padding!");   // the same chunk, sized right
+    CHECK(wav_samples(garbled, 24000, out, why) && out == bytes_of(samples));
 }
 
 TEST(listen_sends_a_wav_recording_as_standard_does) {
