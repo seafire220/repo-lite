@@ -12,7 +12,9 @@ keys, the same memory, and the same character files from Character Studio.
 **Status:** being built, on a computer first (no board yet). Done: Lite's puppet file, made by Character Studio
 in the main project; the stage's puppet, hair physics and renderer, which draw the test character the same as
 Standard's stage, pose for pose; and Standard's animation director rewritten for the chip, which moves the test
-character exactly as Standard's does, frame for frame. The plan: [`docs/01-plan.md`](docs/01-plan.md). Decisions:
+character exactly as Standard's does, frame for frame. Started: the core (the speech planner, which plans as
+Standard's does, and the language models' client) and the firmware, which shows the test character on the board's
+screen and is built for the chip on GitHub. The plan: [`docs/01-plan.md`](docs/01-plan.md). Decisions:
 [`docs/decisions.md`](docs/decisions.md). The research handoff it started from:
 [`docs/handoff-2026-11-28-esp32p4.md`](docs/handoff-2026-11-28-esp32p4.md).
 
@@ -39,6 +41,8 @@ animation director, frame by frame (`play`); run it with no arguments for how.
 | Folder | What |
 |---|---|
 | [`stage/`](stage/README.md) | The stage: the puppet file, its pose maths and hair physics, the renderer, and the animation director. C++20, nothing board-specific |
+| [`core/`](core/README.md) | The conversation: the speech planner and the language models' client so far. C++20, nothing board-specific |
+| `firmware/` | The ESP-IDF project for the board: its screen from the board maker's package, the stage and core built in |
 | `host/` | The Linux runner, and reading and writing pictures for it and the tests (stb, never in the firmware) |
 | `tests/` | The tests, run on every push by the **Stage** check |
 
