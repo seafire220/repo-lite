@@ -276,6 +276,7 @@ int play(int argc, char** argv) {
     stage_options.still = o.still;
     Stage stage(*puppet, std::move(library), stage_options);
     stage.on_event = [](const std::string& line) { std::printf("%s\n", line.c_str()); };
+    stage.ready(o.width, o.height);
     Renderer renderer(*puppet);
     Camera camera = Camera::fit(o.have_view ? o.view : puppet->bounds, o.width, o.height);
     host::Picture picture;

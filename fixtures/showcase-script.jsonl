@@ -1,0 +1,57 @@
+# A short conversation to watch a character live through (tools/movie.py): listening while a person speaks,
+# thinking, answering happily with a wave, glancing round, a surprised answer with a shrug, then thinking, a nod,
+# a sad moment and hands on hips, with the stage's own life (breathing, blinking, gaze, idle actions) throughout.
+# One command a line, as the core sends them, each with its time in seconds ("at").
+{"at": 0.0, "clock": 14.0}
+{"at": 0.1, "state": "idle"}
+{"at": 2.0, "state": "listening"}
+{"at": 2.2, "heard": 0.45}
+{"at": 2.4, "heard": 0.55}
+{"at": 2.6, "heard": 0.3}
+{"at": 2.8, "heard": 0.6}
+{"at": 3.0, "heard": 0.4}
+{"at": 3.2, "heard": 0.02}
+{"at": 3.4, "heard": 0.01}
+{"at": 3.6, "heard": 0.0}
+{"at": 3.8, "heard": 0.5}
+{"at": 4.0, "heard": 0.6}
+{"at": 4.2, "heard": 0.35}
+{"at": 4.4, "heard": 0.5}
+{"at": 4.6, "heard": 0.02}
+{"at": 4.8, "heard": 0.0}
+{"at": 5.4, "state": "thinking"}
+{"at": 6.6, "state": "speaking", "emotion": "happy", "intensity": 0.8}
+{"at": 6.6, "perform": {"syllables": "aeoiaeoaiuea", "events": [[1, "nod", 0.7], [7, "brow_flash", 0.6]]}}
+{"at": 6.7, "syllable": 0, "mouth": 0.7}
+{"at": 6.9, "syllable": 1, "mouth": 0.3}
+{"at": 7.1, "syllable": 2, "mouth": 0.8}
+{"at": 7.3, "syllable": 3, "mouth": 0.2}
+{"at": 7.5, "syllable": 4, "mouth": 0.9}
+{"at": 7.7, "syllable": 5, "mouth": 0.4}
+{"at": 7.9, "syllable": 6, "mouth": 0.6}
+{"at": 8.1, "syllable": 7, "mouth": 0.1}
+{"at": 8.3, "syllable": 8, "mouth": 0.8}
+{"at": 8.5, "syllable": 9, "mouth": 0.5}
+{"at": 8.7, "syllable": 10, "mouth": 0.7}
+{"at": 8.9, "syllable": 11, "mouth": 0.0}
+{"at": 9.2, "gesture": "wave"}
+{"at": 11.6, "state": "idle", "mouth": 0.0}
+{"at": 12.0, "look": [-0.9, 0.1]}
+{"at": 13.4, "look": [0.9, -0.1]}
+{"at": 14.8, "look": [0.0, 0.0]}
+{"at": 15.4, "state": "speaking", "emotion": "surprised", "intensity": 1.0}
+{"at": 15.4, "perform": {"syllables": "oaieoau", "events": [[2, "tilt", 0.8]]}}
+{"at": 15.5, "syllable": 0, "mouth": 0.9}
+{"at": 15.7, "syllable": 1, "mouth": 0.6}
+{"at": 15.9, "syllable": 2, "mouth": 0.3}
+{"at": 16.1, "syllable": 3, "mouth": 0.8}
+{"at": 16.3, "syllable": 4, "mouth": 0.5}
+{"at": 16.5, "syllable": 5, "mouth": 0.7}
+{"at": 16.7, "syllable": 6, "mouth": 0.0}
+{"at": 17.0, "gesture": "shrug"}
+{"at": 18.8, "state": "idle", "mouth": 0.0}
+{"at": 18.8, "emotion": "thinking"}
+{"at": 20.0, "gesture": "nod"}
+{"at": 21.2, "emotion": "sad", "intensity": 0.9}
+{"at": 23.0, "emotion": "neutral"}
+{"at": 23.4, "gesture": "hands_on_hips"}

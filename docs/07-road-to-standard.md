@@ -1,0 +1,84 @@
+# Lite at Standard's level: the plan
+
+Status: 2026-12-06. What Standard does (its buyer's guide, `docs/28-user-guide.md` in the main project), what Lite
+does of it today, and the order for the rest. As with Standard, nearly all of it is built and checked on a
+computer first: Lite's stage and core are portable C++ with nothing board-specific, and run in the tests.
+
+## Where Lite stands
+
+- **Characters.** Character Studio Lite makes Lite's characters from a picture (Standard's own steps, unchanged,
+  from the pinned copy), from a person's own Inochi2D puppet, or from a Standard character. All eleven test
+  characters: built in 3 to 26 seconds each, 0.3 to 1.1 MB, the same arms moving as on Standard
+  (`docs/06-real-characters.md`).
+- **Animation.** Standard's animation director, rewritten line for line and checked against Standard's recording
+  of its own. Every gesture, idle action, mood and state, played on all eleven: no errors, the same stand-ins as
+  Standard for gestures a character cannot make, the same list of what each can make, and pictures under one
+  colour level (of 255) apart on average (`tools/clip_sheets.py`; results in `docs/06-real-characters.md`). The
+  stage announces what a character can do as Standard's does (its `ready` event), for the core to plan with.
+- **AI services.** The language models (OpenAI-compatible services and Claude), every voice service Standard has,
+  and listening through a service or on the board itself (L-010).
+- **The board.** The firmware shows the test character on the screen; it is built for the chip on every push.
+
+## Every Standard feature, and Lite's
+
+Phase 1 is built and checked on a computer now; phase 2 needs the board; phase 3 comes once the device works end to
+end. "Not on Lite" says why.
+
+| Area | Standard | Lite now | Lite's plan |
+|---|---|---|---|
+| **Setting up** | Wi-Fi from a hotspot and a QR card on the screen; the settings page at companion.local | – | 2: the board's hotspot, QR codes drawn on its screen, Wi-Fi also typed on the touch screen |
+| **Settings page** | Characters, voices, AI services, memory, your day, updates, backups, licences | – | 1: the same API routes (so Character Studio's "Send to device" works with both), the page served from flash |
+| **Talking** | Listen button, tap, its name (wake word) | Listening ready (services and on the board) | 1: the conversation loop; 2: the microphones, echo cancellation, the button and taps; 3: its name as wake word, by BabyTalk's phrase scorer on the same model (any name, no training, no fee) |
+| **Captions, microphone off shown** | Text and icons over the character | – | 1: the stage's overlays; 2: the microphone switch |
+| **Asking for things** | Timers, alarms, weather, the time, what it remembers | – | 1 |
+| **Touch** | Reactions where it is touched, effects (touch edition) | The director's touch reactions | 1: where a touch lands on the puppet, the reactions and effects, as Standard's touch edition; 2: the touch chip |
+| **Characters from a picture, own Inochi2D puppets** | Yes | Yes | Done |
+| **Live2D-format models, 3D avatars (VRM)** | Yes | – | Not on Lite: both need a graphics chip (Standard draws them with OpenGL), and the board has none |
+| **Who the character is** | Persona, character cards | In the character file | 1: used by the conversation; cards imported by Character Studio Lite |
+| **Its voice** | Eight services, voice cloning | The eight services | 1: cloning from the settings page (the services' own APIs, the buyer's key) |
+| **Backgrounds** | A colour, built-in day and night skies, the owner's own picture, drifting a little as the character turns | A colour | 1: pictures behind the character as Standard draws them (the same cover, drift, darkening and fade), the owner's own from the settings page or the character file |
+| **Framing** | The whole figure, waist up, or head and shoulders, the camera easing between them | The whole figure (small on the 1024 x 600 screen held sideways) | 1: Standard's three shots, chosen on the settings page; 2: the screen held upright as well |
+| **Movement settings** | Per character, on the settings page | The stage takes them | 1: carried in the character file and set on the settings page |
+| **Gestures** | The library, recorded with a phone, from video in Character Studio | The library; the stage plays gestures sent to it | 3: the phone page from the device (tracking runs in the phone's browser), video gestures carried by Character Studio Lite |
+| **Copy me, live camera** | From a phone app or the phone's camera | – | 3: phone apps over the network; the camera page over the board's own HTTPS |
+| **Animation tab** | Watch the controls, edit gestures | – | 3 |
+| **Memory** | Conversations kept, memories, recall by keyword and by meaning; speaking first | – | 1: on the microSD card, recall by keyword (Standard's meaning model is 32 MB, too large; the buyer's AI service can give meaning instead) |
+| **Your day** | About you, weather (own key), good morning, alarms and wake-ups, timers, special days | – | 1: with the time from the internet, kept by the chip's clock |
+| **Clock, photo frame** | While nobody is talking | – | 1: scenes on the stage; photos from the microSD card |
+| **Screen at night, family-safe mode** | Yes | – | 1; 2: the backlight |
+| **Privacy and keys** | Keys only on the device, never shown again | The clients keep keys out of logs (tested) | 2: flash and settings encryption on the chip |
+| **Software updates** | Signed, with rollback | – | 2: two firmware slots, the same Ed25519 signatures, from the owner's update repository |
+| **Backup** | Download and restore | – | 1 |
+| **Licences** | A tab listing everything shipped | `docs/05-licences.md` | 1: the same tab |
+| **USB to a laptop** | A network over USB | – | 3 |
+| **Free voice on the device** | Piper | – | Open: Piper needs espeak-ng (GPL); a permissive voice small enough for the chip is still to be found (L-010) |
+
+## The order
+
+**Phase 1, on a computer (now).**
+
+1. *The stage:* what a character can do (`ready`, done); pictures behind the character; the camera's shots
+   (whole figure, waist up, head and shoulders); captions and status icons; touch reactions and effects; the
+   clock and photo-frame scenes; the screen dimmed at night. Each checked against Standard's stage picture by
+   picture where Standard draws it.
+2. *The core:* the conversation loop (hear, think, speak with the stage, as Standard's `device.py` and
+   `conversation.py` do), speech text (tags, emoji, what is said and what is shown), the persona, temperament and
+   meaning-based gestures, reading Lite's character file on the device, the settings store, memory on the microSD
+   card, your day, family-safe mode, backups. Checked against stand-in services, as Standard's core is.
+3. *The settings page:* the API (Standard's routes, so Character Studio's "Send to device" works), then the page.
+
+**Phase 2, on the board.** The screen (portrait as well as landscape, turned by the chip's picture processor),
+touch, sound in and out with echo cancellation, Wi-Fi and its setup, the microSD card, encrypted settings, signed
+updates, the free listening model loaded from the card (its SHA-256 checked first). Then measured: frames per
+second, memory, how well it hears over its own voice, start-up time and power.
+
+**Phase 3, once it works end to end.** Gestures recorded with a phone, copy me, the live camera, its name as wake
+word, the animation tab, USB.
+
+## Faults in the picture steps, carried from Standard
+
+Lite plays the rigs Standard's Character Studio makes, so it shows the same known faults (the main project's
+`docs/27-character-tests.md`): two arms that move though they should not (t4, f1), a soft smear where a moving arm
+was, the blush a soft rectangle on some faces, a faint mouth on a half-turned face (f4), and stray wisps of hair at
+a full head turn. They are fixed in the main project's Character Studio; Lite takes the fixes with its next copy of
+those files (`tools/sync_shared.py`).

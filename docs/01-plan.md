@@ -1,13 +1,13 @@
 # The plan
 
-From the research handoff (`handoff-2026-11-28-esp32p4.md`) and the owner's decisions (`decisions.md`). As with
+From the research handoff (`handoff-2026-11-28-esp32p4.md`) and the owner's decisions (`decisions.md`). `07-road-to-standard.md` takes every feature Standard has and says what Lite does of it, and in what order the rest comes. As with
 Standard, almost all of it is built and tested on a computer before a board arrives: the code for the puppet and
 the conversation has no board-specific parts, and runs on Linux in tests.
 
 | Step | What | Where | Needs the board | Status (2026-12-06) |
 |---|---|---|---|---|
 | 1 | **Lite's puppet file** (`.lpup`) and **Character Studio Lite**, which makes Lite's characters from a picture, a person's own Inochi2D puppet or a Standard character | Here: `studio/`, `docs/02-puppet-format.md` | No | Done (L-008); format 2 plays people's own Inochi2D puppets as Standard does (L-009) |
-| 2 | **The stage**: the animation director rewritten in C++ (the same library and behaviour as Standard) and a renderer that draws the puppet in strips, checked against Standard's stage frame by frame on the test characters | Here: `stage/`, `host/` | No | Done: puppet, physics, renderer and director, matching Standard's frame for frame, on the test characters and on real ones (`docs/06-real-characters.md`) |
+| 2 | **The stage**: the animation director rewritten in C++ (the same library and behaviour as Standard) and a renderer that draws the puppet in strips, checked against Standard's stage frame by frame on the test characters | Here: `stage/`, `host/` | No | Done: puppet, physics, renderer and director, matching Standard's frame for frame, on the test characters and on real ones; every clip on all eleven test characters as Standard plays it (`docs/06-real-characters.md`). Still to come: Standard's stage features (pictures behind, shots, captions, touch, scenes: `docs/07-road-to-standard.md`) |
 | 3 | **The core**: the conversation (the buyer's AI services, streamed), the speech planner (feelings, gestures, lip sync), memory on the microSD card, the settings page's API (so Character Studio's "Send to device" works as with Standard), tested against stand-in services | Here: `core/` | No | Started: the speech planner (matches Standard's), the language models' client, every voice service Standard has, and listening through a service or on the board itself (L-010) |
 | 4 | **The firmware**: the board's screen, touch, sound (with echo cancellation), Wi-Fi, signed updates; built on GitHub, with a page that flashes a board from Chrome or Edge | Here: `firmware/` | Partly | Started: shows the test character on the screen; built for the chip on GitHub |
 | 5 | **On the board**: frame rates, memory, talking over it, start-up time and power, measured | Here: `docs/` | Yes | Waiting for the board |

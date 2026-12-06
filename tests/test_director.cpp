@@ -128,6 +128,52 @@ TEST(director_library_reads_and_refuses_bad_entries) {
     CHECK(!parse_clip("x", bad, Kind::Gesture, clip, error));
 }
 
+TEST(director_ready_says_what_the_character_can_do) {
+    std::vector<uint8_t> bytes;
+    std::string error, text;
+    REQUIRE(host::read_file(check::fixture("fixture.lpup"), bytes));
+    auto puppet = Puppet::load(bytes, error);
+    REQUIRE(puppet);
+    REQUIRE(host::read_text(check::shared("stage/motions/library.json"), text));
+    Library library;
+    REQUIRE(Library::parse(text, library, error));
+    json::Value lib;
+    REQUIRE(json::parse(text, lib));
+    Stage stage(*puppet, library);
+    std::vector<std::string> events;
+    stage.on_event = [&](const std::string& line) { events.push_back(line); };
+    stage.ready(1024, 600);
+    REQUIRE(events.size() == 1);
+    json::Value e;
+    REQUIRE(json::parse(events[0], e));
+    // Standard's fields (its stage/src/main.rs, when its window opens); tools/clip_sheets.py checks the lists
+    // against Standard's own on the eleven test characters.
+    CHECK(e["event"].string() == "ready" && e["format"].string() == "lpup" && e["renderer"].string() == "lite");
+    CHECK(e["width"].number() == 1024 && e["height"].number() == 600);
+    CHECK(e["parts"].number() == static_cast<double>(puppet->parts.size()));
+    CHECK(e["params"].number() == static_cast<double>(puppet->params.size()));
+    CHECK(e["param_names"].size() == puppet->params.size() && e["param_info"].size() == puppet->params.size());
+    CHECK(e["param_info"][0]["min"].size() == 2 && e["param_info"][0]["default"].size() == 2);
+    CHECK(e["controls"].size() > 0);
+    bool mouth = false;
+    for (const auto& c : e["controls"].items()) {
+        CHECK(puppet->param_index(c["param"].string()) >= 0);
+        CHECK(c["axis"].string() == "x" || c["axis"].string() == "y");
+        mouth = mouth || (c["control"].string() == "mouth_open" && c["param"].string() == "ParamMouthOpenY");
+    }
+    CHECK(mouth);
+    CHECK(e["emotions"].size() == lib["moods"].size());
+    // Gestures it can make: from the library, never one made only for 3D avatars, each with the moment it lands.
+    CHECK(e["gestures"].size() > 10 && e["actions"].size() > 0);
+    for (const auto& g : e["gestures"].items()) {
+        const json::Value* clip = lib["gestures"].find(g.string());
+        CHECK(clip != nullptr);
+        CHECK(!(clip && clip->is_object() && clip->find("clip_only")));
+        CHECK(e["strokes"].find(g.string()) != nullptr);
+    }
+    CHECK(e["strokes"].size() == e["gestures"].size());
+}
+
 TEST(director_commands_read_as_standards) {
     std::optional<float> at;
     std::vector<Command> out;

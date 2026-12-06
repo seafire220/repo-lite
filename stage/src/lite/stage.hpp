@@ -34,6 +34,11 @@ public:
     // Where events go: one JSON object per call ({"event": "gesture", "name": "nod", "cause": "speech"}...).
     std::function<void(const std::string&)> on_event;
 
+    // Say what the character is and can do, as Standard's stage does when its window opens ({"event": "ready", ...}
+    // with its settings, controls, moods, the gestures and idle actions it can make, and when each gesture lands):
+    // the core plans gestures and their timing from it, and the settings page shows it. Once the screen is ready.
+    void ready(int width, int height);
+
     // Use the owner's movement settings for this character (false, with why, if they do not fit it).
     bool set_mapping(const json::Value& spec, std::string& error);
     void handle(const Command& command);

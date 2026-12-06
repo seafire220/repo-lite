@@ -43,6 +43,37 @@ The average difference is the cost of storing the pictures in 256 colours or 16 
 the few pixels far apart lie along edges. During the lively run the character moved (half a percent of its pixels
 changed between pictures half a second apart, up to 4%), and Lite matched Standard at every one of the 88 moments.
 
+### Every clip, on all eleven (2026-12-06)
+
+The test the main project ran on Standard (its `docs/27-character-tests.md`), run on Lite: each test picture made
+into a Lite character by Character Studio Lite (Standard's steps from the copy pinned at `b95f8e7`), then every
+gesture, idle action, mood and state played on Lite's stage, with the face close up through a blink, the mouth,
+each mood, head turns, nods and glances (`tools/clip_sheets.py`), and the same played on Standard's stage and
+compared picture by picture. Labelled as in the main project's test:
+
+| Character | Made in | File | Parts, triangles | Arms that move | Gestures and idle actions it can make | Stand-ins | Mean difference from Standard (of 255), per sheet | Most pixels far apart |
+|---|---|---|---|---|---|---|---|---|
+| Alice | 12 s | 0.3 MB | 15, 3822 | Left | 20 and 8 | 2 | 0.54 to 0.64 | 0.068% |
+| t1 | 5 s | 0.3 MB | 16, 3834 | Right | 20 and 8 | 2 | 0.27 to 0.47 | 0.035% |
+| t2 | 7 s | 0.5 MB | 14, 3056 | None | 20 and 8 | 5 | 0.48 to 0.64 | 0.020% |
+| t3 | 14 s | 0.5 MB | 12, 3030 | None | 20 and 8 | 5 | 0.36 to 0.66 | 0.014% |
+| t4 | 8 s | 0.5 MB | 14, 3690 | Right | 20 and 8 | 2 | 0.46 to 0.65 | 0.033% |
+| t5 | 21 s | 0.8 MB | 13, 3452 | None | 20 and 8 | 5 | 0.47 to 0.88 | 0.019% |
+| f1 | 10 s | 0.4 MB | 17, 3926 | Both | 20 and 8 | 2 | 0.39 to 0.64 | 0.007% |
+| f2 | 4 s | 0.3 MB | 17, 3858 | Both | 20 and 8 | 2 | 0.47 to 0.73 | 0.029% |
+| f3 | 3 s | 0.3 MB | 13, 3400 | None | 20 and 8 | 5 | 0.71 to 0.87 | 0.024% |
+| f4 | 26 s | 1.1 MB | 12, 2814 | None | 20 and 8 | 5 | 0.25 to 0.56 | 0.017% |
+| f5 | 3 s | 0.3 MB | 13, 3462 | None | 20 and 8 | 5 | 0.39 to 0.54 | 0.050% |
+
+On all eleven: no errors and nothing skipped; the arms that move are the same as on Standard (including t4's and
+f1's, which should not, as the main project's test notes); Lite's stage lists exactly what Standard's lists
+(gestures, idle actions, moods, controls, and when each gesture lands); and it plays the same stand-ins for what a
+character cannot make: a look away for looking back and a nod for the brow flash on every one (no eyebrows yet),
+and, where no arm moves, a greeting for the wave, leaning back for hands on hips and a tilt for the shrug. Looked at
+by eye: the same faces and movement as Standard's, the known faults included (`docs/07-road-to-standard.md`).
+`tools/movie.py` makes a video of a character living through a short conversation
+(`fixtures/showcase-script.jsonl`), as the owner was sent for all eleven.
+
 ## Rigged by a person (Inochi2D)
 
 **Aka**, Inochi2D's own example model (design and rigging by seagetch, Creative Commons Attribution 4.0; used here

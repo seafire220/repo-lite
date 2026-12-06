@@ -45,6 +45,43 @@ void Stage::emit(const std::string& json) {
     if (on_event) on_event(json);
 }
 
+void Stage::ready(int width, int height) {
+    auto list = [](const std::vector<std::string>& names) {
+        std::string out = "[";
+        for (size_t i = 0; i < names.size(); ++i) out += (i ? "," : "") + json::quote(names[i]);
+        return out + "]";
+    };
+    auto pair = [](float x, float y) { return "[" + number(x) + "," + number(y) + "]"; };
+    std::vector<std::string> names;
+    for (const Param& p : puppet_.params) names.push_back(p.name);
+    std::string out = "{\"event\":\"ready\",\"puppet\":" + json::quote(puppet_.name) + ",\"format\":\"lpup\",\"parts\":" +
+                      std::to_string(puppet_.parts.size()) + ",\"params\":" + std::to_string(puppet_.params.size()) +
+                      ",\"param_names\":" + list(names) + ",\"param_info\":[";
+    for (size_t i = 0; i < puppet_.params.size(); ++i) {
+        const Param& p = puppet_.params[i];
+        out += std::string(i ? "," : "") + "{\"name\":" + json::quote(p.name) + ",\"vec2\":" + (p.two_axes ? "true" : "false") +
+               ",\"min\":" + pair(p.min, p.y.min) + ",\"max\":" + pair(p.max, p.y.max) + ",\"default\":" + pair(p.def, p.y.def) + "}";
+    }
+    out += "],\"controls\":[";
+    bool first = true;
+    for (const auto& [control, target] : mapper_.targets()) {
+        out += std::string(first ? "" : ",") + "{\"control\":\"" + control_key(control) + "\",\"param\":" +
+               json::quote(puppet_.params[target.param].name) + ",\"axis\":\"" + (target.axis ? "y" : "x") + "\",\"min\":" +
+               number(target.lo) + ",\"max\":" + number(target.hi) + ",\"rest\":" + number(target.mid) + "}";
+        first = false;
+    }
+    out += "],\"emotions\":" + list(motion_.emotions()) + ",\"gestures\":" + list(motion_.gestures()) +
+           ",\"actions\":" + list(motion_.actions()) + ",\"strokes\":{";
+    first = true;
+    for (const auto& [name, at] : motion_.strokes()) {
+        out += std::string(first ? "" : ",") + json::quote(name) + ":" + number(at);
+        first = false;
+    }
+    out += "},\"expressions\":[],\"width\":" + std::to_string(width) + ",\"height\":" + std::to_string(height) +
+           ",\"renderer\":\"lite\"}";
+    emit(out);
+}
+
 void Stage::react(std::span<const char* const> reactions) {
     for (const char* name : reactions)
         if (motion_.react(name)) emit("{\"event\":\"gesture\",\"name\":" + json::quote(name) + ",\"cause\":\"reaction\"}");
