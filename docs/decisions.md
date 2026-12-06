@@ -138,10 +138,15 @@ those still hold here unless one of these says otherwise.
   until their author says otherwise; CMU Flite (BSD-style) fits and is free but sounds robotic. To decide with the
   owner once the board is here.
 - Decision, listening: two ways, the buyer's choice. On the board, free and private, with no key: BabyTalk's
-  speech-to-text (github.com/tlack/babytalk, MIT; its model is NVIDIA's Citrinet-256, CC-BY-4.0, which needs only
-  credit), English only and of basic accuracy (6 to 8 words wrong in 100 on clean read speech, many more in a noisy
-  room, by its author's measurements), a 6 MB model read in place from flash, about half a second for a 4-second
-  sentence on the P4. It also scores any phrase given as text, so it is a candidate for the wake word too (L-005).
+  speech-to-text (github.com/tlack/babytalk, MIT, pinned in `third_party/babytalk/`; its model is NVIDIA's
+  Citrinet-256, CC-BY-4.0, which needs only credit), English only and of basic accuracy. Lite runs it through its
+  own wrapper (`core/src/lite/core/onboard.*`), the same code on the board and in the tests. Of BabyTalk's four
+  models, the 8-bit one fine-tuned for real rooms (9.8 MB) is Lite's: on the four test sentences
+  (`fixtures/speech/`) it gets 23 words in 100 wrong, against 35 for the plain 8-bit model and 47 for the 4-bit one
+  (two of the four sentences heard exactly). It is kept on the microSD card and loaded into memory when the board
+  starts (too large for the flash beside two firmware slots). Its author measures about 0.3 s for 2 seconds of
+  speech on the P4; here, on a computer, 0.1 to 0.35 s a sentence. It also scores any phrase given as text, so it
+  is a candidate for the wake word too (L-005).
   Through a service, any OpenAI-compatible transcription service (`core/src/lite/core/listen.*`, as Standard's):
   Groq's Whisper, free with the buyer's own free key (the best free choice: a free Groq account allows about two
   hours of speech an hour, by third-party reports), OpenAI's, or a Whisper server on the buyer's own computer.

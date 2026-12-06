@@ -1,0 +1,21 @@
+{
+ "note": "Spoken by the Kokoro voice (Apache-2.0) through sherpa-onnx, 16-bit mono at 16 kHz; see README.md.",
+ "recordings": [
+  {
+   "file": "00.wav",
+   "said": "What is the weather like today?"
+  },
+  {
+   "file": "01.wav",
+   "said": "Please set an alarm for seven thirty tomorrow morning."
+  },
+  {
+   "file": "02.wav",
+   "said": "Tell me a story about a dragon who loves to bake bread."
+  },
+  {
+   "file": "03.wav",
+   "said": "Hello there, how are you feeling this evening?"
+  }
+ ]
+}

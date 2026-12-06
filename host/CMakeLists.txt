@@ -4,4 +4,4 @@ target_include_directories(lite_host_support PUBLIC .)
 target_link_libraries(lite_host_support PUBLIC lite_stage)
 
 add_executable(lite-host lite_host.cpp)
-target_link_libraries(lite-host PRIVATE lite_host_support)
+target_link_libraries(lite-host PRIVATE lite_host_support lite_core)

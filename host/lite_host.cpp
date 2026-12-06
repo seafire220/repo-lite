@@ -13,6 +13,9 @@
 //                                             with the animation director: every K-th frame as a picture, or
 //                                             (--capture-at) the frames at those times, as Standard's stage
 //                                             saves them (frame_000.png...), for comparing the two
+//   lite-host listen MODEL.mmrt RECORDING.wav...
+//                                             the words the board's own listening hears in each recording (16-bit
+//                                             mono WAV at 16 kHz), and how long it took on this computer
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -24,6 +27,8 @@
 #include <vector>
 
 #include "image.hpp"
+#include "lite/core/onboard.hpp"
+#include "lite/core/voice.hpp"
 #include "lite/json.hpp"
 #include "lite/physics.hpp"
 #include "lite/puppet.hpp"
@@ -44,7 +49,8 @@ int usage() {
         "  lite-host bench PUPPET.lpup [--size WxH] [--frames N] [--strip ROWS] [--nearest]\n"
         "  lite-host play PUPPET.lpup LIBRARY.json SCRIPT.jsonl OUT_DIR [--size WxH] [--frames N] [--every K]\n"
         "                 [--view X0,Y0,X1,Y1] [--background RRGGBB] [--still] [--fixed-dt S] [--capture-at T1,T2,...]\n"
-        "                 [--exit-after S]\n",
+        "                 [--exit-after S]\n"
+        "  lite-host listen MODEL.mmrt RECORDING.wav...\n",
         stderr);
     return 2;
 }
@@ -308,6 +314,40 @@ int play(int argc, char** argv) {
     return 0;
 }
 
+int listen(int argc, char** argv) {
+    if (argc < 4) return usage();
+    std::vector<uint8_t> model;
+    if (!host::read_file(argv[2], model)) {
+        std::fprintf(stderr, "cannot read %s\n", argv[2]);
+        return 1;
+    }
+    core::OnBoardListener listener;
+    std::string why;
+    if (!listener.open(model.data(), model.size(), why)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], why.c_str());
+        return 1;
+    }
+    for (int i = 3; i < argc; ++i) {
+        std::string wav, pcm;
+        if (!host::read_text(argv[i], wav) || !core::wav_samples(wav, core::OnBoardListener::rate, pcm, why)) {
+            std::fprintf(stderr, "%s: %s\n", argv[i], why.empty() ? "cannot read it" : why.c_str());
+            return 1;
+        }
+        std::vector<int16_t> samples(pcm.size() / 2);
+        std::memcpy(samples.data(), pcm.data(), samples.size() * 2);
+        std::string words;
+        core::OnBoardListener::Timing t;
+        if (!listener.transcribe(samples, words, why, &t)) {
+            std::fprintf(stderr, "%s: %s\n", argv[i], why.c_str());
+            return 1;
+        }
+        std::printf("%s (%.1f s of speech; %.0f ms: features %.0f, model %.0f, words %.0f)\n  %s\n", argv[i],
+                    samples.size() / 16000.0, t.features_ms + t.model_ms + t.decode_ms, t.features_ms, t.model_ms,
+                    t.decode_ms, words.c_str());
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -317,5 +357,6 @@ int main(int argc, char** argv) {
     if (command == "frames") return frames(argc, argv);
     if (command == "bench") return bench(argc, argv);
     if (command == "play") return play(argc, argv);
+    if (command == "listen") return listen(argc, argv);
     return usage();
 }

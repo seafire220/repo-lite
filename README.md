@@ -16,7 +16,8 @@ makes it; the stage's puppet, hair physics and renderer, which draw characters t
 those made from a picture and people's own Inochi2D puppets, masks, blend modes and composites included
 ([`docs/06-real-characters.md`](docs/06-real-characters.md)); and Standard's animation director rewritten for the
 chip, which moves a character exactly as Standard's does, frame for frame. Started: the core (the speech planner, which plans as
-Standard's does, and the language models' client) and the firmware, which shows the test character on the board's
+Standard's does; the language models' client; every voice service Standard has; listening through Groq, OpenAI or
+the buyer's own computer, and on the board itself, free, with BabyTalk's speech-to-text) and the firmware, which shows the test character on the board's
 screen and is built for the chip on GitHub. The plan: [`docs/01-plan.md`](docs/01-plan.md). Decisions:
 [`docs/decisions.md`](docs/decisions.md). The research handoff it started from:
 [`docs/handoff-2026-11-28-esp32p4.md`](docs/handoff-2026-11-28-esp32p4.md).
@@ -50,7 +51,8 @@ animation director, frame by frame (`play`); run it with no arguments for how.
 | `host/` | The Linux runner, and reading and writing pictures for it and the tests (stb, never in the firmware) |
 | `tests/` | The tests, run on every push by the **Stage** check |
 | `fixtures/` | Two made-up test characters (one studio-style, one hand-rigged in `rig/`), and recordings of Standard's director, planner and drawings that Lite is checked against |
-| `tools/` | Refreshing `shared/` (`sync_shared.py`), and recording Standard's behaviour from a checkout of the main project (`record_standard/`, [`docs/04-following-standard.md`](docs/04-following-standard.md)) |
+| `tools/` | Refreshing `shared/` (`sync_shared.py`), recording Standard's behaviour from a checkout of the main project (`record_standard/`, [`docs/04-following-standard.md`](docs/04-following-standard.md)), and fetching the on-board speech model (`fetch_speech_model.sh`) |
+| `third_party/` | Others' code Lite builds in, pinned and unchanged: BabyTalk's speech-to-text engine (MIT), for listening on the board |
 
 ## What lives where
 

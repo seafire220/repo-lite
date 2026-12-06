@@ -11,6 +11,8 @@
   the main project, then run `python3 tools/sync_shared.py PATH/TO/seafire220/repo`. The **Shared files** check
   fails on a hand edit. After refreshing it, record Standard again (`tools/record_standard/`,
   `docs/04-following-standard.md`): the **Standard's recordings** check fails until the recordings match.
+- `third_party/` holds others' code, pinned and unchanged (each folder's `PINNED.md` says from where, and how to
+  refresh it); Lite's own additions there are named as such. Never edit their files in place.
 - Before changing how Lite draws or stores a puppet, compare it with Standard on real characters
   (`tools/record_standard/compare_with_standard.py`, `docs/04-following-standard.md`; results in
   `docs/06-real-characters.md`). Lite follows Standard's renderer's rules, quirks included, except the one fault

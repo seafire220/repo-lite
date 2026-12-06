@@ -3,5 +3,6 @@ set(ROOT ${CMAKE_CURRENT_LIST_DIR}/../../..)
 file(GLOB STAGE_SOURCES ${ROOT}/stage/src/lite/*.cpp ${ROOT}/stage/src/lite/director/*.cpp)
 file(GLOB CORE_SOURCES ${ROOT}/core/src/lite/core/*.cpp)
 idf_component_register(SRCS ${STAGE_SOURCES} ${CORE_SOURCES}
-                       INCLUDE_DIRS ${ROOT}/stage/src ${ROOT}/core/src)
+                       INCLUDE_DIRS ${ROOT}/stage/src ${ROOT}/core/src
+                       PRIV_REQUIRES babytalk)
 target_compile_options(${COMPONENT_LIB} PRIVATE -std=gnu++20 -O2)

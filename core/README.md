@@ -10,6 +10,7 @@ C++20 with nothing board-specific: the same code runs in the tests on a computer
 | `src/lite/core/llm.*` | The language model's client: requests for OpenAI-compatible services (OpenAI, Groq, OpenRouter, Gemini, a server on the owner's computer) and for Claude (Anthropic's Messages API), and their replies streamed in as server-sent events; reasoning models' thinking left unsaid; errors in the owner's words. No network inside: the board's HTTP client carries the requests | `providers.py`, `anthropic_llm.py` |
 | `src/lite/core/voice.*` | The character's voice: every voice service Standard has (ElevenLabs, Cartesia, Fish Audio, Inworld AI, MiniMax, Deepgram, Google Cloud, and OpenAI's speech API with any service or computer that speaks it), each asked for 16-bit sound at 24 kHz and streamed as it comes (raw, base64 lines, hex events or a WAV, as each sends it), and each service's list of voices to choose from | `providers.py` (the `*TTS` classes) |
 | `src/lite/core/listen.*` | Listening through a service: a recording sent as a WAV file to any OpenAI-compatible transcription service (Groq's, free with the buyer's own free key; OpenAI's; a Whisper server on the buyer's computer), its words read back | `providers.py` (`OpenAICompatibleSTT`) |
+| `src/lite/core/onboard.*` | Listening on the board itself, free and private: BabyTalk's speech-to-text (`third_party/babytalk/`), its model mapped wherever it lies (on the board, loaded from the microSD card), the same steps on the board and in the tests | Standard's on-device recogniser (Moonshine) is too large for the chip; L-010 |
 
 The buyer's keys go only into a request's headers; nothing meant for logs ever holds them (tested).
 
@@ -25,10 +26,13 @@ The buyer's keys go only into a request's headers; nothing meant for logs ever h
   (a sample split between pieces, base64 and hex split mid-character, MiniMax's repeated last event, refusals
   inside a 200 reply), each service's request as Standard sends it, and the key kept out of anything meant for
   logs (`tests/test_voice.cpp`).
+- Listening on the board, on four test recordings (`fixtures/speech/`), with the model it uses: what it hears,
+  word by word (`tests/test_onboard.cpp`; the model comes from `tools/fetch_speech_model.sh`). `lite-host listen
+  MODEL RECORDING.wav` hears any recording.
 
 ## Still to come (step 3 of the plan)
 
-Listening on the board itself, free (decision L-010: BabyTalk's speech-to-text, to be built into the firmware),
+The board's side of listening (its microphones, echo cancellation, and the model loaded from the microSD card),
 voice cloning from the settings page, where each syllable is heard in the voice's sound (`performance.py`'s
 syllable marks), the conversation itself
 (listening, the reply streamed sentence by sentence to the voice and the stage), memory on the microSD card, the

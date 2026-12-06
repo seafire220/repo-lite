@@ -33,6 +33,16 @@ jobs:
       - name: Tools
         run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build
 
+      # The board's listening model (9.8 MB, not kept in the repository), for its tests.
+      - name: Speech model, cached
+        uses: actions/cache@v4
+        with:
+          path: build/speech
+          key: speech-model-ddc3780ebabd4aae
+
+      - name: Speech model
+        run: tools/fetch_speech_model.sh
+
       - name: Build
         env:
           CXX: ${{ matrix.compiler == 'gcc' && 'g++' || 'clang++' }}
@@ -41,6 +51,8 @@ jobs:
           cmake --build build
 
       - name: Tests
+        env:
+          LITE_REQUIRE_SPEECH_MODEL: "1"
         run: ./build/tests/lite-tests
 
       - name: Tests with the address and undefined-behaviour checkers
@@ -49,4 +61,4 @@ jobs:
           cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
           cmake --build build-asan
-          ./build-asan/tests/lite-tests
+          LITE_REQUIRE_SPEECH_MODEL=1 ./build-asan/tests/lite-tests
