@@ -84,8 +84,9 @@ order.
 - **Standard loses its background colour after drawing a composite**: Inox2D's renderer sets the screen's clear
   colour to transparent black for a composite's layer and never sets it back, so every later frame is cleared to
   black whatever background was chosen. Characters made from a picture have no composites; hand-rigged ones often
-  do (Aka has three). Lite draws the background it is given; the comparisons use black for puppets with
-  composites. This is for the main project to fix.
+  do (Aka has three). Lite always drew the background it is given. The main project has since fixed it (commit
+  `b95f8e7`, the stage setting its background colour before every frame); the comparisons above were made on
+  black, and from that commit on Lite records and compares every puppet on the usual background.
 - **Standard draws parts that are switched off** ("enabled": false), and **leaves out bindings it cannot read**
   (cubic interpolation, depth moves) and **masks on a composite's own parts**: Lite does the same, and Character
   Studio Lite lists what is left out, so a person knows why their character looks as it does.

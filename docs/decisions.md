@@ -120,8 +120,8 @@ those still hold here unless one of these says otherwise.
 - Why: the owner asked for the animation to be tested with real characters, including ones people rigged
   themselves; format 1 refused nearly every hand-made puppet (two-axis settings and masks are everywhere in
   Inochi2D's rigs). Following Standard's rules, quirks included, keeps a character looking the same on both
-  tiers; the one fault of Standard's not followed (the background lost after a composite) is described in
-  `docs/04-following-standard.md`.
+  tiers. The one fault of Standard's once not followed (the background lost after a composite) has been fixed in
+  the main project (`docs/04-following-standard.md`).
 - Checked: `docs/06-real-characters.md`: the eleven picture-made test characters and Inochi2D's example model Aka,
   still and through a whole conversation, side by side with Standard's stage; and a made-up hand-rigged character
   (`fixtures/rig/`) in Lite's tests against Standard's own pictures of it.

@@ -18,10 +18,6 @@ speaking, moods, gestures; fixtures/director-script.jsonl is one), with all thei
 blinking, breathing, gestures, the same random choices from the same seed), saving a picture every --every
 seconds (0.5) until two seconds after its last line: the whole animation system, side by side.
 
-A puppet with a composite is compared on black (unless --background says otherwise): Standard's renderer leaves
-its clear colour at transparent black after drawing a composite, so its later frames show black wherever nothing
-is drawn, whatever background it was given.
-
 Writes OUT_DIR/report.json (per pose: the mean difference, the share of pixels far apart, the largest difference)
 and OUT_DIR/pairs/NN.png (Lite's picture beside Standard's). The pictures can show the owner's test characters:
 OUT_DIR belongs outside the repository, and nothing it holds is committed. Needs Xvfb, numpy and Pillow.
@@ -141,7 +137,7 @@ def main(argv):
     parser.add_argument("--gl", default="auto")
     parser.add_argument("--lively", help="a script of the core's commands to play with all movement")
     parser.add_argument("--every", type=float, default=0.5, help="--lively: seconds between pictures")
-    parser.add_argument("--background", help="the colour behind the character (default 202028; black with a composite)")
+    parser.add_argument("--background", default=BACKGROUND, help="the colour behind the character (default 202028)")
     args = parser.parse_args(argv[1:])
     size = tuple(int(v) for v in args.size.split("x"))
     out = os.path.abspath(args.out)
@@ -170,7 +166,7 @@ def main(argv):
     with open(script, "w", encoding="utf-8") as f:
         f.write("\n".join(json.dumps(line) for line in lines) + "\n")
     view = ",".join("%.3f" % v for v in view_of(index["bounds"], size))
-    background = args.background or ("000000" if index.get("composites") else BACKGROUND)
+    background = args.background
     timing = ["--size", "%dx%d" % size, "--background", background, "--view", view,
               "--fixed-dt", str(DT), "--capture-at", ",".join("%.3f" % c for c in captures),
               "--exit-after", "%.3f" % (captures[-1] + DT)] + ([] if args.lively else ["--still"])

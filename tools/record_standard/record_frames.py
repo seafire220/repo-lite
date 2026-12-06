@@ -11,9 +11,6 @@ Reads its fixture.inp and the poses in its expected.json, draws each pose still 
 have settled by the end of each hold) at a fixed size and view, and writes FIXTURE_DIR/frames/NN.png and
 FIXTURE_DIR/frames.json (the size, view and background, and each picture's pose). Lite's tests compare their own
 drawings with them. Needs Xvfb and Pillow.
-
-A puppet with a composite needs --background 000000: Standard's renderer leaves its clear colour at transparent
-black after drawing a composite, so its later frames show black wherever nothing is drawn.
 """
 import json
 import os

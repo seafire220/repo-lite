@@ -36,8 +36,8 @@ binding Standard cannot read (cubic interpolation, a depth move) is left out; ma
 not drawn; parts switched off are drawn; a setting given no number (a pendulum that never starts) counts as its
 minimum; mesh groups are refused. Character Studio Lite says which of these a character meets.
 
-One quirk is not followed, because it is a fault rather than a way of drawing: after drawing a composite,
-Standard's renderer leaves the screen's clear colour at transparent black, so Standard shows black behind such a
-character whatever background was chosen. Lite draws its background. Comparisons of puppets with composites use a
-black background on both (`compare_with_standard.py` does so by itself). The fault is for the main project to
-fix; when it is fixed there, nothing changes here.
+There is no exception left. Lite's comparisons once found one fault of Standard's, not followed: after drawing
+a composite, Standard's renderer left the screen's clear colour at transparent black, so Standard showed black
+behind such a character whatever background was chosen. The main project fixed it (its commit `b95f8e7`: the stage
+sets the background colour before every frame); Lite follows Standard from that commit on, so puppets with
+composites are recorded and compared on the usual background, like every other.
