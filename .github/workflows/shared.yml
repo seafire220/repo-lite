@@ -1,0 +1,48 @@
+name: Shared files
+
+# shared/ holds Lite's copy of the files it shares with the main project (seafire220/repo), with the commit they
+# came from in shared/SOURCE. This fails if they are not exactly that commit's files (someone edited shared/ by
+# hand), and notes, without failing, which of them the main project has changed since (time to copy them again:
+# python3 tools/sync_shared.py MAIN).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: The commit the shared files came from
+        id: source
+        run: echo "sha=$(cat shared/SOURCE)" >> "$GITHUB_OUTPUT"
+
+      - name: The main project at that commit
+        uses: actions/checkout@v4
+        with:
+          repository: seafire220/repo
+          ref: ${{ steps.source.outputs.sha }}
+          path: main-at-source
+          persist-credentials: false
+
+      - name: shared/ is exactly that commit's files
+        run: python3 tools/sync_shared.py main-at-source --check
+
+      - name: The main project as it is now
+        uses: actions/checkout@v4
+        with:
+          repository: seafire220/repo
+          path: main-now
+          persist-credentials: false
+
+      - name: Shared files the main project has changed since (a note, not a failure)
+        run: python3 tools/sync_shared.py main-now --behind

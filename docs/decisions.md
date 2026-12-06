@@ -1,0 +1,60 @@
+# Decisions (Lite)
+
+Lite's own decisions, numbered L-001 and up. The main project's are in its `docs/decision-log.md` (D-001 and up);
+those still hold here unless one of these says otherwise.
+
+## L-001 — Lite has its own repository; what both tiers share stays in the main project
+
+- Date: 2026-12-06
+- Decision: the Lite firmware lives here (seafire220/repo-lite). Character Studio (with the exporter for Lite's
+  puppet file), the character file format, the animation library and the original animation director, the update
+  signing setup and the release desk stay in the main project (seafire220/repo). Lite keeps a copy of the files it
+  takes from there in `shared/`, with the commit they came from (`shared/SOURCE`); `tools/sync_shared.py` copies
+  them again, and the **Shared files** check fails if they were edited by hand.
+- Why: Lite is C++ firmware for a microcontroller, with its own tools, tests, outputs and update channel; it
+  rewrites Standard's logic rather than sharing its code, so little code is shared, and what is (data and formats)
+  has one home. A copy pinned to a commit, checked on every push, is simpler to keep than a git submodule.
+
+## L-002 — The board: Waveshare ESP32-P4-WIFI6-Touch-LCD-7B
+
+- Date: 2026-12-06
+- Decision: the prototype board is the Waveshare ESP32-P4-WIFI6-Touch-LCD-7B, the option without a camera: 7-inch
+  1024x600 IPS touch screen, ESP32-P4 with 32 MB PSRAM, ESP32-C6 for Wi-Fi 6 and Bluetooth, an ES8311 codec and an
+  ES7210 dual-microphone chip with echo cancellation, and a speaker connector. About US$49 to 58 from Waveshare
+  (2026-12-06), before shipping.
+- Why: the owner's rule is the cheapest board that has a microphone. The Guition JC1060P470C is cheaper (about
+  US$34 to 45 from Chinese marketplaces), but no published specification lists a microphone on it (its detailed
+  page lists only a microSD slot; only community reports describe a single microphone without echo cancellation),
+  so it does not meet the rule until a board in hand shows one. The Waveshare is the cheapest board whose
+  microphones are confirmed, and its echo cancellation keeps Standard's "interrupt it by speaking" (L-005).
+- Sources: https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-7b.htm,
+  https://www.atomic14.com/esp32/boards/guition-jc1060p470/,
+  https://www.cnx-software.com/2025/05/06/7-inch-esp32-p4-wireless-touchscreen-display-supports-guition-designer-for-lvgl-arduino-and-esp-idf-programming/
+- Still to check before ordering: what comes in the box (a speaker or not), and shipping to Australia.
+
+## L-003 — First milestone: the live 2D puppet, with Standard's animation director
+
+- Date: 2026-12-06
+- Decision: the first milestone is the 2D puppet (deforming meshes for face, hair and body; swapped pictures for
+  eyes, mouths and brows), moved by Standard's animation director rewritten for the chip. Video bodies with a live
+  face (for 3D avatars and very heavy 2D models) wait until wanted.
+
+## L-004 — One character file for both tiers; Standard's puppet unchanged
+
+- Date: 2026-12-06
+- Decision: Character Studio makes Lite's puppet (`visual/lite.lpup`, about 2 MB) as an extra, lighter copy in the
+  same run, carried in the same `.char` file. The Standard puppet it makes is exactly as before: any
+  simplification Lite needs (fewer triangles, smaller pictures) is made to Lite's copy only, so no separate
+  Character Studio is needed.
+
+## L-005 — Listening: everything Standard has
+
+- Date: 2026-12-06
+- Decision: Lite keeps every way of listening Standard has: press to listen (the button, or a tap on the screen),
+  with the pause ending the turn or a second press sending it, and the pause setting; the character's name as the
+  wake word, for any name, given as text with no training (Standard uses a keyword spotter that takes words as
+  text); interrupting it by speaking (the board's echo cancellation, L-002); and the microphone switch.
+- For the wake word on the chip, two free candidates are to be tried on the board, for accuracy, speed and licence:
+  a port of the model family Standard's spotter uses, and Espressif's speech-command recogniser (MultiNet), which
+  also takes phrases as text. Not Espressif's custom wake words (a paid service), and not microWakeWord for names
+  (it needs a model trained for each phrase).
