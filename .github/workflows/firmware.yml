@@ -1,13 +1,14 @@
 name: Firmware
 
 # Builds the firmware for the ESP32-P4 with ESP-IDF (the board's package needs 5.5.5 or newer): the stage and
-# core compiled for the chip, with the board's screen. The built firmware is kept on the run's page (Artifacts).
+# core compiled for the chip, with the board's screen and BabyTalk's speech-to-text (third_party/babytalk, its
+# vector kernel for the chip). The built firmware is kept on the run's page (Artifacts).
 
 on:
   workflow_dispatch:
   push:
     branches: ["**"]
-    paths: ["firmware/**", "stage/**", "core/**", "shared/**", ".github/workflows/firmware.yml"]
+    paths: ["firmware/**", "stage/**", "core/**", "shared/**", "third_party/**", ".github/workflows/firmware.yml"]
 
 permissions:
   contents: read
