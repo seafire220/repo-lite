@@ -1,0 +1,31 @@
+# Licences: what Lite's firmware and tools use
+
+Every third-party part, its licence, and what the licence asks of us. The firmware's notices (this list and the
+licence texts) ship with the device, as Standard's do (its docs/34-licences.md); the settings page will show them.
+
+## In the firmware (on the device)
+
+| Part | Licence | What it asks |
+|---|---|---|
+| ESP-IDF (Espressif's framework: FreeRTOS, drivers, networking, TLS) | Apache-2.0 (FreeRTOS: MIT; mbedTLS: Apache-2.0) | Keep the notices; state changes to its files (we make none) |
+| Waveshare's board package for the 7B (`waveshare/esp32_p4_wifi6_touch_lcd_7b`) | Apache-2.0 | Keep the notices |
+| The screen's driver (`espressif/esp_lcd_ek79007`) | Apache-2.0 | Keep the notices |
+| The touch driver (`espressif/esp_lcd_touch_gt911`) | Apache-2.0 | Keep the notices |
+| LVGL, and Espressif's adapter for it (`lvgl/lvgl`, `espressif/esp_lvgl_adapter`) | MIT, Apache-2.0 | Keep the notices |
+| The sound driver (`espressif/esp_codec_dev`) | Espressif's modified MIT | Use it only with Espressif chips (Lite's board is one); keep its notice |
+| Lite's own code (`stage/`, `core/`, `firmware/`) | The owner's (all rights reserved) | |
+
+The animation library (`shared/stage/motions/library.json`) and everything else from the main project is the
+owner's own work.
+
+## Only on a computer (never in the firmware)
+
+| Part | Licence | Where |
+|---|---|---|
+| stb_image, stb_image_write | MIT (or public domain) | `host/` (the Linux runner and tests) |
+| Character Studio's chain and its dependencies (numpy, Pillow, SciPy, the See-through model, the image2live2d rigger) | As listed in the main project's docs/34-licences.md | `studio/`, Character Studio Lite, on the buyer's computer |
+
+## Never
+
+GPL or LGPL code (espeak-ng among them), the Live2D Cubism SDK, anything from visio-app (EUPL-1.2), or anything
+copied from proprietary firmware, source or character art.

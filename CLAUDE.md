@@ -16,8 +16,9 @@
 - The main project's rules hold here: the buyer's API keys stay on the device only (never in firmware, packages,
   exports, backups, logs or the page after entry); nothing copied from proprietary firmware, source or character
   art; nothing from visio-app (EUPL-1.2); the owner's test pictures and the Live2D samples never committed.
-- The firmware links only permissively licensed code (Apache-2.0, MIT, BSD, CC0, ISC): never GPL or LGPL code
-  (not espeak-ng: use the spelling-based syllable rules of the main project's `performance.py`), and never the
-  Live2D Cubism SDK.
+- The firmware links only permissively licensed code (Apache-2.0, MIT, BSD, CC0, ISC, and Espressif's modified MIT,
+  which allows it only with Espressif chips, as Lite's board is): never GPL or LGPL code (not espeak-ng: use the
+  spelling-based syllable rules of the main project's `performance.py`), and never the Live2D Cubism SDK. Every
+  third-party part and its licence is listed in `docs/05-licences.md`, whose notices ship with the device.
 - Commit and push to `main` regularly (the owner has not asked for branches); commit messages end with the
   attribution lines the session gives.

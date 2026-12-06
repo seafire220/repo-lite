@@ -83,11 +83,13 @@ those still hold here unless one of these says otherwise.
   Apache-2.0), with its panel driver (EK79007, Apache-2.0), touch driver (GT911, Apache-2.0) and LVGL (MIT). The
   character is drawn by Lite's own renderer, a strip at a time, straight to the screen; LVGL is there for the
   on-screen controls later.
-- Licences: all permissive. One to note: the sound driver the package brings in (`espressif/esp_codec_dev`) is
-  under Espressif's modified MIT licence, which allows use only with Espressif chips. Lite runs on one, so it
-  allows what we do, but it is not one of the licences CLAUDE.md names; to confirm with the lawyer's list (the main
-  project's docs/34-licences.md). If it is not accepted, the codec chips (ES8311, ES7210) are simple enough to
-  drive directly over I2C and I2S.
+- Licences: all permissive. The sound driver the package brings in (`espressif/esp_codec_dev`, 1.5.11 and later)
+  is under Espressif's modified MIT licence. Checked 2026-12-06 (the owner asked): it allows use, copying, changing,
+  distributing and sub-licensing, on two conditions, that the software is used only with Espressif chips (Lite's
+  board is an ESP32-P4) and that its copyright notice is kept; it is added to Lite's list of allowed licences on
+  those conditions (CLAUDE.md, `docs/05-licences.md`). Unlike the ordinary MIT licence it does not name selling
+  copies; shipping it inside a device we sell is distributing it, which it allows. Its earlier versions (1.5.10 and
+  before) are Apache-2.0, should the owner's lawyer prefer that.
 - Why: the maker's package knows the board's wiring (pins, the panel's start-up sequence, the codecs), which
   cannot be checked without the board; using it keeps the first firmware close to working when the board
   arrives. The GitHub build checks that the stage and core compile for the chip on every push.
