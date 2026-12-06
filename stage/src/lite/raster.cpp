@@ -66,7 +66,7 @@ inline uint32_t over(uint32_t src, uint32_t dst) {
     uint32_t out = 0;
     for (int shift = 0; shift < 32; shift += 8) {
         uint32_t v = ((src >> shift) & 255) + div255(((dst >> shift) & 255) * inv);
-        out |= std::min(v, 255u) << shift;
+        out |= std::min<uint32_t>(v, 255u) << shift;
     }
     return out;
 }

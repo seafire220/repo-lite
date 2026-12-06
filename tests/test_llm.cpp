@@ -1,5 +1,7 @@
 // The language model's requests and streamed replies, against canned replies in the services' own formats, cut
 // into pieces at awkward places.
+#include <algorithm>
+
 #include "check.hpp"
 #include "lite/core/llm.hpp"
 #include "lite/json.hpp"
