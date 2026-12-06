@@ -36,9 +36,9 @@ end. "Not on Lite" says why.
 | **Live2D-format models, 3D avatars (VRM)** | Yes | – | Not on Lite: both need a graphics chip (Standard draws them with OpenGL), and the board has none |
 | **Who the character is** | Persona, character cards | In the character file | 1: used by the conversation; cards imported by Character Studio Lite |
 | **Its voice** | Eight services, voice cloning | The eight services | 1: cloning from the settings page (the services' own APIs, the buyer's key) |
-| **Backgrounds** | A colour, built-in day and night skies, the owner's own picture, drifting a little as the character turns | A colour | 1: pictures behind the character as Standard draws them (the same cover, drift, darkening and fade), the owner's own from the settings page or the character file |
+| **Backgrounds** | A colour, built-in day and night skies, the owner's own picture, drifting a little as the character turns | Pictures behind the character drawn as Standard draws them (the same cover, drift, darkening and fades), checked against Standard's frames; carried in the character file (`ui/background.jpg`) | 1: the built-in skies, choosing and uploading on the settings page; 2: read from the microSD card by the chip's JPEG decoder |
 | **Framing** | The whole figure, waist up, or head and shoulders, the camera easing between them | The whole figure (small on the 1024 x 600 screen held sideways) | 1: Standard's three shots, chosen on the settings page; 2: the screen held upright as well |
-| **Movement settings** | Per character, on the settings page | The stage takes them | 1: carried in the character file and set on the settings page |
+| **Movement settings** | Per character, on the settings page | The stage takes them; the character file carries them (`visual/puppet.map.json`, from a Standard character too) | 1: set on the settings page |
 | **Gestures** | The library, recorded with a phone, from video in Character Studio | The library; the stage plays gestures sent to it | 3: the phone page from the device (tracking runs in the phone's browser), video gestures carried by Character Studio Lite |
 | **Copy me, live camera** | From a phone app or the phone's camera | – | 3: phone apps over the network; the camera page over the board's own HTTPS |
 | **Animation tab** | Watch the controls, edit gestures | – | 3 |
@@ -57,7 +57,7 @@ end. "Not on Lite" says why.
 
 **Phase 1, on a computer (now).**
 
-1. *The stage:* what a character can do (`ready`, done); pictures behind the character; the camera's shots
+1. *The stage:* what a character can do (`ready`, done); pictures behind the character (done); the camera's shots
    (whole figure, waist up, head and shoulders); captions and status icons; touch reactions and effects; the
    clock and photo-frame scenes; the screen dimmed at night. Each checked against Standard's stage picture by
    picture where Standard draws it.

@@ -7,6 +7,7 @@
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
 #include "third_party/stb/stb_image.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "third_party/stb/stb_image_write.h"
@@ -41,6 +42,8 @@ bool read_png(const std::string& path, Picture& out) {
     stbi_image_free(data);
     return true;
 }
+
+bool read_picture(const std::string& path, Picture& out) { return read_png(path, out); }   // stb reads both
 
 bool write_png(const std::string& path, const Picture& picture) {
     std::vector<unsigned char> bytes(picture.pixels.size() * 4);

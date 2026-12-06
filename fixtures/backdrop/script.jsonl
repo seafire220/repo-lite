@@ -1,0 +1,10 @@
+# Pictures behind the character, played by tools/record_standard/record_backdrop.py; do not edit.
+{"at": 0.11, "state": "idle"}
+{"at": 0.21, "background": {"path": "near.png"}}
+{"at": 1.21, "look": [1, 0]}
+{"at": 2.41, "look": [-1, 0.6]}
+{"at": 3.61, "look": [0, 0]}
+{"at": 4.41, "background": {"path": "near.png", "dim": 0.5}}
+{"at": 5.01, "background": {"path": "large.png", "dim": 0.2, "parallax": 0.5}}
+{"at": 6.61, "look": [0.8, -0.5]}
+{"at": 7.81, "background": null}

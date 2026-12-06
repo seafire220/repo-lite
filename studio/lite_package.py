@@ -8,6 +8,8 @@ A zip like Standard's `.char`, but for Lite only (its manifest says `"for": "lit
     behaviour.json       its emotions and how lively it is
     preview.png          a picture for menus
     visual/lite.lpup     the puppet (docs/02-puppet-format.md)
+    visual/puppet.map.json  its movement settings (optional; Standard's name and form)
+    ui/background.jpg    the picture behind it (optional; or .png), at most 1280 on its longer side
     studio/report.json   how it was made (optional)
 
 Nothing else. Everything is checked when the file is written and when it is read: names, sizes, that nothing
@@ -33,8 +35,13 @@ ALLOWED = {
     "behaviour.json": MAX_TEXT,
     "preview.png": 4 * 1024 * 1024,
     "visual/lite.lpup": 32 * 1024 * 1024,
+    "visual/puppet.map.json": MAX_TEXT,
+    "ui/background.jpg": 4 * 1024 * 1024,
+    "ui/background.png": 4 * 1024 * 1024,
     "studio/report.json": MAX_TEXT,
 }
+BACKGROUNDS = ("ui/background.jpg", "ui/background.png")
+LARGEST_BACKGROUND = 1280  # pixels on the longer side: the board decodes it whole into its 32 MB of memory
 REQUIRED = ("manifest.json", "persona.md", "visual/lite.lpup")
 MAX_RATIO = 250            # uncompressed / compressed, per file: guards against zip bombs
 ID_PATTERN = re.compile(r"[a-z0-9][a-z0-9\-]{0,47}")
@@ -60,6 +67,57 @@ def _check_lpup(data):
         raise PackageError("the Lite puppet's index is not readable")
     if standard.contains_secret(text):
         raise PackageError("the Lite puppet appears to contain an API key; it was refused")
+
+
+def _picture_size(name, data):
+    """(width, height) of a PNG or JPEG from its header, or PackageError."""
+    if name.endswith(".png"):
+        if data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+            raise PackageError("%s is not a PNG picture" % name)
+        return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+    if data[:3] != b"\xff\xd8\xff":
+        raise PackageError("%s is not a JPEG picture" % name)
+    at = 2
+    while at + 9 < len(data):
+        if data[at] != 0xFF:
+            break
+        marker = data[at + 1]
+        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+            at += 2
+            continue
+        length = int.from_bytes(data[at + 2:at + 4], "big")
+        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            return int.from_bytes(data[at + 7:at + 9], "big"), int.from_bytes(data[at + 5:at + 7], "big")
+        at += 2 + length
+    raise PackageError("%s is not a JPEG picture the board can read" % name)
+
+
+def _check_background(files):
+    present = [n for n in BACKGROUNDS if n in files]
+    if len(present) > 1:
+        raise PackageError("a Lite character has one picture behind it, not two")
+    for name in present:
+        w, h = _picture_size(name, files[name])
+        if not (1 <= w <= LARGEST_BACKGROUND and 1 <= h <= LARGEST_BACKGROUND):
+            raise PackageError("%s is %d x %d pixels; at most %d on a side (Character Studio Lite makes it smaller)"
+                               % (name, w, h, LARGEST_BACKGROUND))
+
+
+def _check_movement(text, lpup):
+    """Movement settings name only the puppet's own settings (the board checks them again against the puppet)."""
+    settings = json.loads(text)
+    if not isinstance(settings, dict):
+        raise PackageError("visual/puppet.map.json must be an object of controls")
+    index_bytes = int.from_bytes(lpup[8:12], "little")
+    names = {p.get("name") for p in json.loads(lpup[16:16 + index_bytes].decode("utf-8")).get("params", [])}
+    for control, target in settings.items():
+        if target is None:
+            continue
+        if not isinstance(target, dict) or not isinstance(target.get("param"), str):
+            raise PackageError("visual/puppet.map.json: %s must name a setting (\"param\") or be null" % control)
+        if target["param"] not in names:
+            raise PackageError("visual/puppet.map.json: %s names a setting the puppet does not have (%s)"
+                               % (control, target["param"]))
 
 
 def _check_manifest(manifest):
@@ -100,6 +158,9 @@ def check(files):
             raise PackageError("a Lite character needs %s" % name)
     _check_manifest(json.loads(files["manifest.json"]))
     _check_lpup(files["visual/lite.lpup"])
+    _check_background(files)
+    if "visual/puppet.map.json" in files:
+        _check_movement(files["visual/puppet.map.json"].decode("utf-8"), files["visual/lite.lpup"])
 
 
 def build(files, manifest):
@@ -112,7 +173,7 @@ def build(files, manifest):
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         for name in ["manifest.json"] + sorted(n for n in files if n != "manifest.json"):
-            stored = name.endswith(".png")
+            stored = name.endswith((".png", ".jpg"))
             archive.writestr(name, files[name], zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED)
     return out.getvalue()
 

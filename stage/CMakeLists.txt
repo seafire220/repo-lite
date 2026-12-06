@@ -1,5 +1,6 @@
 # The stage: the puppet, its physics and the renderer. Nothing here is board-specific.
 add_library(lite_stage STATIC
+  src/lite/backdrop.cpp
   src/lite/json.cpp
   src/lite/puppet.cpp
   src/lite/physics.cpp

@@ -46,6 +46,8 @@ void Stage::emit(const std::string& json) {
 }
 
 void Stage::ready(int width, int height) {
+    screen_width_ = width;
+    screen_height_ = height;
     auto list = [](const std::vector<std::string>& names) {
         std::string out = "[";
         for (size_t i = 0; i < names.size(); ++i) out += (i ? "," : "") + json::quote(names[i]);
@@ -171,8 +173,35 @@ void Stage::handle(const Command& c) {
                 if (s.what != Start::What::Queued) gesture_event(name, "speech", s, true);
             }
             break;
+        case Command::Kind::Background: set_background(c.background); break;
         case Command::Kind::Quit: quit_ = true; break;
     }
+}
+
+void Stage::set_background(const std::optional<BackdropSpec>& spec) {
+    std::shared_ptr<const Image> picture;
+    const bool same_picture = spec && backdrop_.spec() && spec->path == backdrop_.spec()->path;
+    if (spec && !same_picture) {
+        // A picture that cannot be read leaves the one shown, and says why (as Standard's stage).
+        Image image;
+        std::string why;
+        if (!load_picture) {
+            why = "this stage cannot show pictures";
+        } else if (!load_picture(spec->path, image, why)) {
+            if (why.empty()) why = "cannot read the background " + spec->path;
+        } else if (image.width <= 0 || image.height <= 0 || image.width > kLargestPicture || image.height > kLargestPicture ||
+                   image.pixels.size() != static_cast<size_t>(image.width) * static_cast<size_t>(image.height)) {
+            why = "the background is " + std::to_string(image.width) + " x " + std::to_string(image.height) +
+                  " pixels; at most " + std::to_string(kLargestPicture) + " on a side";
+        }
+        if (!why.empty()) {
+            emit("{\"event\":\"error\",\"message\":" + json::quote(why) + "}");
+            return;
+        }
+        picture = std::make_shared<const Image>(fit_for_screen(std::move(image), screen_width_, screen_height_));
+    }
+    backdrop_.set(spec, std::move(picture));
+    emit(std::string("{\"event\":\"background\",\"shown\":") + (backdrop_.spec() ? "true" : "false") + "}");
 }
 
 void Stage::tick(float dt) {
@@ -210,6 +239,8 @@ void Stage::tick(float dt) {
     pose_.update_nodes(values_);
     physics_.step(pose_, values_, dt);
     pose_.update(values_);
+    // The picture behind follows the head's turn and nod, as on Standard.
+    backdrop_.update(dt, controls_.head_yaw, controls_.head_pitch);
 }
 
 }  // namespace lite

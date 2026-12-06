@@ -57,6 +57,21 @@ class FromStandardTest(unittest.TestCase):
         self.assertEqual(json.loads(opened["manifest.json"])["id"], "bea")
         self.assertIn("visual/lite.lpup", out)
 
+    def test_its_movement_settings_and_the_picture_behind_it_come_too(self):
+        from PIL import Image
+        big = io.BytesIO()
+        Image.new("RGB", (3000, 2000), (20, 120, 200)).save(big, "WEBP")
+        movement = {"mouth_open": {"param": "ParamMouthOpenY", "axis": "x", "min": 0, "max": 1}, "cheek": None}
+        files = {"persona.md": "You are Bea.", "visual/puppet.inp": fixture_puppet(),
+                 "visual/puppet.map.json": json.dumps(movement), "ui/background.webp": big.getvalue()}
+        data = standard.build(files, {"id": "bea", "name": "Bea", "kind": "puppet", "author": "a"})
+        opened = lite_package.open_package(lite_package.build(*M.from_standard(data)[:2]))
+        self.assertEqual(json.loads(opened["visual/puppet.map.json"]), movement)
+        picture = opened["ui/background.jpg"]
+        self.assertEqual(picture[:3], b"\xff\xd8\xff")                       # a JPEG, as the board reads best
+        self.assertEqual(lite_package._picture_size("ui/background.jpg", picture), (1280, 853))
+        self.assertNotIn("ui/background.webp", opened)
+
     def test_a_character_without_an_inochi2d_puppet_is_refused(self):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as z:
@@ -78,6 +93,25 @@ class PackageTest(unittest.TestCase):
                               (dict(self.files, **{"visual/lite.lpup": b"NOPE" + b"\0" * 12}), "not a Lite puppet")):
             with self.assertRaisesRegex(lite_package.PackageError, words):
                 lite_package.build(change, self.manifest)
+
+    def test_the_picture_behind_and_the_movement_settings_are_checked(self):
+        from PIL import Image
+
+        def picture(size, kind):
+            out = io.BytesIO()
+            Image.new("RGB", size, (1, 2, 3)).save(out, kind)
+            return out.getvalue()
+        good = dict(self.files, **{"ui/background.png": picture((800, 600), "PNG"),
+                                   "visual/puppet.map.json": json.dumps({"mouth_open": {"param": "ParamMouthOpenY"}})})
+        lite_package.open_package(lite_package.build(good, self.manifest))
+        for change, words in (
+                ({"ui/background.jpg": picture((2000, 900), "JPEG")}, "at most 1280"),
+                ({"ui/background.jpg": b"not a picture at all"}, "not a JPEG"),
+                ({"ui/background.png": picture((8, 8), "PNG"), "ui/background.jpg": picture((8, 8), "JPEG")}, "not two"),
+                ({"visual/puppet.map.json": json.dumps({"mouth_open": {"param": "ParamNoSuch"}})}, "does not have"),
+                ({"visual/puppet.map.json": json.dumps(["mouth_open"])}, "object of controls")):
+            with self.assertRaisesRegex(lite_package.PackageError, words):
+                lite_package.build(dict(self.files, **change), self.manifest)
 
     def test_a_standard_character_is_not_lites(self):
         data = standard.build({"persona.md": "x", "visual/puppet.inp": fixture_puppet()},

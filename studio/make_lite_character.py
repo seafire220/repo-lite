@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Character Studio Lite: make a character for Lite, the budget device.
 
-    make_lite_character.py INPUT --name NAME [--out FILE] [--author TEXT] [--persona FILE.md]
+    make_lite_character.py INPUT --name NAME [--out FILE] [--author TEXT] [--persona FILE.md] [--background PICTURE]
                            [--labels MASKS.npz | --see-through DIR --weights FILE] [--device auto|cpu|mps|cuda]
                            [--keep DIR] [--still-arms left,right] [--exact]
 
@@ -15,7 +15,8 @@ INPUT is one of:
                                          that change the drawing order, as Standard plays them (what Standard
                                          cannot play is refused with its reason, what it leaves out is listed);
   a Standard character (.char)           one Character Studio made for the Raspberry Pi or TV box device: its puppet,
-                                         personality and choices are kept.
+                                         personality and choices are kept, with its movement settings and the
+                                         picture behind it.
 
 Writes NAME-lite.char, Lite's character file (lite_package.py, docs/03-character-file.md), with the puppet as Lite
 stores it (lite_export.py, docs/02-puppet-format.md). Standard's Character Studio and its characters are not
@@ -78,15 +79,36 @@ def from_standard(data, name=None, author="", exact=False):
             raise ValueError("this character has no Inochi2D puppet (Lite plays Inochi2D puppets; a 3D avatar or "
                              "a .model3.json model cannot be made Lite's)")
         manifest = json.loads(archive.read("manifest.json"))
-        files = {k: archive.read(k) for k in ("persona.md", "voice.json", "behaviour.json", "preview.png") if k in names}
+        files = {k: archive.read(k) for k in ("persona.md", "voice.json", "behaviour.json", "preview.png",
+                                              "visual/puppet.map.json") if k in names}
         puppet = archive.read(puppet_name)
+        picture = next((n for n in ("ui/background.webp", "ui/background.png", "ui/background.jpg") if n in names), None)
+        background = archive.read(picture) if picture else None
     lpup, report = lite_export.export(puppet, name=name or manifest.get("name"), exact=exact)
     files["visual/lite.lpup"] = lpup
+    if background:
+        files["ui/background.jpg"] = background_for_board(background)
     lite_manifest = {"id": manifest.get("id") or slug(name or "character"), "name": name or manifest.get("name", ""),
                      "kind": "puppet", "author": author or manifest.get("author", ""),
                      "licence": manifest.get("licence", ""), "created": datetime.date.today().isoformat(),
                      "capabilities": manifest.get("capabilities", {}), "made_from": "a Standard character"}
     return files, lite_manifest, report
+
+
+def background_for_board(data):
+    """A picture behind the character, as the board reads it best: a JPEG, at most 1280 pixels on its longer side
+    (the board decodes it whole into memory; Standard's stage makes larger pictures smaller anyway)."""
+    from PIL import Image
+    try:
+        picture = Image.open(io.BytesIO(data))
+        picture.load()
+    except Exception:
+        raise ValueError("the picture behind the character cannot be read")
+    picture = picture.convert("RGB")      # its transparency is not used, as on Standard
+    picture.thumbnail((lite_package.LARGEST_BACKGROUND, lite_package.LARGEST_BACKGROUND), Image.LANCZOS)
+    out = io.BytesIO()
+    picture.save(out, "JPEG", quality=90, optimize=True)
+    return out.getvalue()
 
 
 def from_puppet(data, name, author="", exact=False):
@@ -134,6 +156,9 @@ def make(path, name, args, work):
     if args.persona:
         with open(args.persona, encoding="utf-8") as f:
             files["persona.md"] = f.read()
+    if getattr(args, "background", None):
+        with open(args.background, "rb") as f:
+            files["ui/background.jpg"] = background_for_board(f.read())
     files["studio/report.json"] = json.dumps(report, indent=1, default=str)
     return lite_package.build(files, manifest), report
 
@@ -145,6 +170,8 @@ def main(argv):
     parser.add_argument("--out")
     parser.add_argument("--author")
     parser.add_argument("--persona")
+    parser.add_argument("--background", help="a picture to show behind the character (made a JPEG of at most 1280 "
+                                              "pixels a side)")
     parser.add_argument("--labels")
     parser.add_argument("--see-through")
     parser.add_argument("--weights")

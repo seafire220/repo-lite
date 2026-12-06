@@ -64,6 +64,7 @@ extern "C" void app_main(void) {
     }
     lite::Stage stage(*puppet, std::move(library));
     stage.on_event = [](const std::string& line) { ESP_LOGI(TAG, "%s", line.c_str()); };
+    stage.ready(WIDTH, HEIGHT);   // what the character can do, for the core (logged here until it runs on the board)
     lite::Renderer renderer(*puppet);
     lite::Camera camera = lite::Camera::fit(puppet->bounds, WIDTH, HEIGHT);
 
@@ -88,6 +89,7 @@ extern "C" void app_main(void) {
             int rows = std::min(ROWS, HEIGHT - y0);
             lite::Surface s{strip, WIDTH, rows, WIDTH};
             lite::clear(s, background);
+            stage.backdrop().draw(s, y0, WIDTH, HEIGHT);   // the picture behind, once the board reads pictures (none yet)
             renderer.draw(s, y0);
             to_rgb565(strip, out, static_cast<size_t>(WIDTH) * rows);
             esp_lcd_panel_draw_bitmap(panel, 0, y0, WIDTH, y0 + rows, out);

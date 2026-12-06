@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "lite/backdrop.hpp"
 #include "lite/director/behaviour.hpp"
 #include "lite/director/commands.hpp"
 #include "lite/director/director.hpp"
@@ -39,12 +40,18 @@ public:
     // the core plans gestures and their timing from it, and the settings page shows it. Once the screen is ready.
     void ready(int width, int height);
 
+    // How the platform reads a picture for {"background": ...}: the file at `path` (on the board, the microSD card),
+    // or false with why. Without it, pictures cannot be shown, and the stage says so.
+    std::function<bool(const std::string& path, Image& out, std::string& why)> load_picture;
+
     // Use the owner's movement settings for this character (false, with why, if they do not fit it).
     bool set_mapping(const json::Value& spec, std::string& error);
     void handle(const Command& command);
     // Advance a frame of dt seconds. Afterwards: the settings, the pose and the controls of this frame.
     void tick(float dt);
     bool quit() const { return quit_; }
+    // The picture behind the character: drawn into each strip before the character (backdrop.hpp).
+    const Backdrop& backdrop() const { return backdrop_; }
 
     std::span<const Vec2> animated() const { return animated_; }   // what the animation sets (before the physics)
     std::span<const Vec2> values() const { return values_; }       // after the physics
@@ -68,10 +75,13 @@ private:
     Pose pose_;
     Controls controls_;
     Values animated_, values_;
+    Backdrop backdrop_;
+    int screen_width_ = 1024, screen_height_ = 600;   // the board's screen, until ready() says otherwise
     float heard_ = 0;
     bool quit_ = false;
 
     void emit(const std::string& json);
+    void set_background(const std::optional<BackdropSpec>& spec);
     void react(std::span<const char* const> reactions);
     void gesture_event(const std::string& name, const char* cause, const Start& s, bool report_skipped);
 };

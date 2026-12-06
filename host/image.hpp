@@ -16,6 +16,8 @@ struct Picture {
 bool read_file(const std::string& path, std::vector<uint8_t>& out);
 bool read_text(const std::string& path, std::string& out);
 bool read_png(const std::string& path, Picture& out);
+// A PNG or JPEG picture (a background, a photo).
+bool read_picture(const std::string& path, Picture& out);
 bool write_png(const std::string& path, const Picture& picture);
 
 // How far two pictures of the same size differ: the mean difference per channel (0 to 255) and the share of

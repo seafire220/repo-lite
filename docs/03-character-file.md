@@ -11,6 +11,8 @@ Character Studio Lite names it `NAME-lite.char`. `studio/lite_package.py` writes
 | `behaviour.json` | Its emotions and how lively it is, as Standard's |
 | `preview.png` | A picture for menus (optional: from a picture or a Standard character) |
 | `visual/lite.lpup` | The puppet (`docs/02-puppet-format.md`) |
+| `visual/puppet.map.json` | Its movement settings, as Standard's (optional): which of its settings each of the stage's controls moves, and how far. Every setting named must be the puppet's |
+| `ui/background.jpg` (or `.png`) | The picture behind it (optional), at most 1280 pixels on its longer side: the board reads it whole into memory. Character Studio Lite makes it so from any picture (`--background`), and from a Standard character's own |
 | `studio/report.json` | How it was made (optional) |
 
 Nothing else may be in it, and everything is checked when it is written and when it is read: names and sizes, a

@@ -18,16 +18,20 @@ it (decision L-008, the main project's D-089). It follows Standard in three ways
    The **Standard's recordings** check makes the first two again from the commit in `shared/SOURCE` and fails if
    they differ: when the copy is refreshed and Standard's director or planner changed, the recording is made again
    and Lite's rewrite is made to match it.
-   - `tools/record_standard/record_frames.py STAGE fixtures/rig --background 000000 --warm-up 4 --hold 3`: the
-     same for the hand-rigged test character (`fixtures/rig/`): masks, blend modes, a composite, two-axis settings
-     and the drawing order changing, as Standard's own renderer draws them.
+   - `tools/record_standard/record_frames.py STAGE fixtures/rig --warm-up 4 --hold 3`: the same for the
+     hand-rigged test character (`fixtures/rig/`): masks, blend modes, a composite, two-axis settings and the
+     drawing order changing, as Standard's own renderer draws them;
+   - `tools/record_standard/record_backdrop.py STAGE`: Standard's stage showing pictures behind the test character
+     (`fixtures/backdrop/`): fading in, drifting as the head turns and nods, darkened, fading to a second picture
+     it makes smaller first, and back to the plain colour.
 3. **Lite's tests** replay the recordings: the director frame by frame, the planner sentence by sentence, the
    drawings pixel by pixel (`tests/`).
 4. **Side by side on any character** (`tools/record_standard/compare_with_standard.py STAGE LITE_HOST CHARACTER
    OUT`): Standard's stage and Lite's play the same script, still poses or a whole conversation (`--lively`), and
-   the pictures are compared. Run on the owner's test characters and Inochi2D's example models before a change to
-   the renderer or the exporter is taken; the results so far are in `docs/06-real-characters.md`. The pictures go
-   in OUT, outside the repository.
+   the pictures are compared; `tools/clip_sheets.py LITE_HOST CHARACTER OUT --standard STAGE` does the same for
+   every gesture, idle action, mood and state, and compares what each stage says the character can make. Run on
+   the owner's test characters and Inochi2D's example models before a change to the renderer or the exporter is
+   taken; the results so far are in `docs/06-real-characters.md`. The pictures go in OUT, outside the repository.
 
 ## Where Lite follows Standard's quirks, and where it does not
 

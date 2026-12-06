@@ -8,7 +8,7 @@
 //                                             time per frame on this computer, the head turning and blinking
 //   lite-host play PUPPET.lpup LIBRARY.json SCRIPT.jsonl OUT_DIR [--size WxH] [--frames N] [--every K]
 //                  [--view X0,Y0,X1,Y1] [--background RRGGBB] [--still] [--fixed-dt S] [--capture-at T1,T2,...]
-//                  [--exit-after S]
+//                  [--exit-after S] [--background-picture FILE]
 //                                             the character living through a script of the core's commands,
 //                                             with the animation director: every K-th frame as a picture, or
 //                                             (--capture-at) the frames at those times, as Standard's stage
@@ -49,7 +49,7 @@ int usage() {
         "  lite-host bench PUPPET.lpup [--size WxH] [--frames N] [--strip ROWS] [--nearest]\n"
         "  lite-host play PUPPET.lpup LIBRARY.json SCRIPT.jsonl OUT_DIR [--size WxH] [--frames N] [--every K]\n"
         "                 [--view X0,Y0,X1,Y1] [--background RRGGBB] [--still] [--fixed-dt S] [--capture-at T1,T2,...]\n"
-        "                 [--exit-after S]\n"
+        "                 [--exit-after S] [--background-picture FILE]\n"
         "  lite-host listen MODEL.mmrt RECORDING.wav...\n",
         stderr);
     return 2;
@@ -74,6 +74,7 @@ struct Options {
     std::vector<float> capture_at;
     std::array<float, 4> view{};
     uint32_t background = rgba(32, 32, 40);
+    std::string background_picture;
     std::vector<std::pair<std::string, std::string>> set;
 };
 
@@ -91,6 +92,10 @@ bool parse_options(int argc, char** argv, int first, Options& o) {
         } else if (a == "--background") {
             const char* v = value();
             if (!v || !host::parse_colour(v, o.background)) return false;
+        } else if (a == "--background-picture") {
+            const char* v = value();
+            if (!v || !*v) return false;
+            o.background_picture = v;
         } else if (a == "--set") {
             const char* v = value();
             const char* eq = v ? std::strchr(v, '=') : nullptr;
@@ -276,7 +281,22 @@ int play(int argc, char** argv) {
     stage_options.still = o.still;
     Stage stage(*puppet, std::move(library), stage_options);
     stage.on_event = [](const std::string& line) { std::printf("%s\n", line.c_str()); };
+    stage.load_picture = [](const std::string& path, Image& out, std::string& why) {
+        host::Picture picture;
+        if (!host::read_picture(path, picture)) return why = "cannot read the background " + path, false;
+        out.width = picture.width;
+        out.height = picture.height;
+        out.pixels = std::move(picture.pixels);
+        return true;
+    };
     stage.ready(o.width, o.height);
+    if (!o.background_picture.empty()) {
+        // As Standard's --background-picture: shown from the start, fading in.
+        Command c;
+        c.kind = Command::Kind::Background;
+        c.background = BackdropSpec{o.background_picture, 0.0f, 1.0f};
+        stage.handle(c);
+    }
     Renderer renderer(*puppet);
     Camera camera = Camera::fit(o.have_view ? o.view : puppet->bounds, o.width, o.height);
     host::Picture picture;
@@ -300,6 +320,7 @@ int play(int argc, char** argv) {
         renderer.prepare(stage.pose(), camera, o.width, o.height);
         Surface s{picture.pixels.data(), o.width, o.height, o.width};
         clear(s, o.background);
+        stage.backdrop().draw(s, 0, o.width, o.height);
         renderer.draw(s, 0);
         char name[32];
         if (capturing) {

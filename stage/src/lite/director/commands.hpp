@@ -3,8 +3,9 @@
 // {"gesture": "nod"}, {"set": {"ParamCheek": 1}, "ease": 0.3}, {"perform": {...}}, {"syllable": 2},
 // {"clock": 21.5}, {"poke": true}, {"heard": 0.4}... A script line also carries "at": seconds.
 //
-// Lite takes the commands about the character's movement; those about Standard's screen and its 3D avatars
-// (overlays, backgrounds, touch, shots, live tracking) are refused here for now.
+// Lite takes the commands about the character's movement and the picture behind it ({"background": {...}});
+// those about Standard's other screen features and its 3D avatars (overlays, touch, shots, live tracking) are
+// refused here for now (docs/07-road-to-standard.md).
 #pragma once
 
 #include <optional>
@@ -12,6 +13,7 @@
 #include <string_view>
 #include <vector>
 
+#include "lite/backdrop.hpp"
 #include "lite/director/behaviour.hpp"
 #include "lite/director/speech.hpp"
 #include "lite/json.hpp"
@@ -21,7 +23,7 @@ namespace lite {
 struct Command {
     enum class Kind : uint8_t {
         Mouth, State, Look, Blink, Set, Unset, ClearAll, Emotion, Gesture, RandomGestures, Perform, Syllable,
-        Clock, Poke, Heard, Temperament, GesturesOff, Define, Undefine, Describe, Quit
+        Clock, Poke, Heard, Temperament, GesturesOff, Define, Undefine, Describe, Background, Quit
     };
     Kind kind = Kind::Blink;
     float a = 0, b = 0, ease = 0.25f;   // numbers: mouth, look x and y, a set value, clock, heard, intensity...
@@ -32,6 +34,7 @@ struct Command {
     std::vector<std::string> names;
     Performance perf;
     json::Value entry;
+    std::optional<BackdropSpec> background;   // a picture behind the character, or none
 };
 
 // One line: its "at" time, if any, and the commands it holds (in the order Standard takes them: by name).

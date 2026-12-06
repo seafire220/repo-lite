@@ -156,6 +156,9 @@ bool parse_command_line(std::string_view line, std::optional<float>& at, std::ve
             c.kind = Command::Kind::Look;
             c.a = static_cast<float>(val[0].number());
             c.b = static_cast<float>(val[1].number());
+        } else if (key == "background") {
+            if (!BackdropSpec::parse(val, c.background, error)) return false;
+            c.kind = Command::Kind::Background;
         } else {
             return error = "unknown field '" + key + "'", false;
         }
