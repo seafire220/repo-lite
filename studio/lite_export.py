@@ -404,6 +404,9 @@ def export(inp_bytes, name=None, exact=False, density=DENSITY, check=True):
     rest = puppet.frame()
     shown = [rest.points(p) for p in puppet.parts if len(p.verts)]
     every = np.vstack(shown) if shown else np.zeros((1, 2))
+    # The face, for framing the head (the stage's shots) as Standard's stage finds it: the part Character Studio
+    # names "face_base" (its stage/src/puppet_info.rs). None on a puppet without one.
+    faces = [rest.points(p) for p in puppet.parts if len(p.verts) and p.name.endswith("face_base")]
     physics = puppet.physics_world
     index = {"format": VERSION, "name": name or puppet.name,
              "bounds": [float(v) for v in np.concatenate([every.min(0), every.max(0)])],
@@ -411,6 +414,9 @@ def export(inp_bytes, name=None, exact=False, density=DENSITY, check=True):
                          "gravity": float(physics.get("gravity", 9.8))},
              "params": params, "nodes": nodes, "parts": parts, "composites": composites, "draw": draw,
              "pendulums": pendulums, "textures": textures}
+    if faces:
+        face = np.vstack(faces)
+        index["face"] = [float(v) for v in np.concatenate([face.min(0), face.max(0)])]
     out = pack(index, blob.bytes())
     report = {"parts": len(parts), "points": int(sum(p["points"] for p in parts)),
               "triangles": int(sum(p["triangles"] for p in parts)), "pendulums": len(pendulums),

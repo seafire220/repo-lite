@@ -1,0 +1,46 @@
+{
+ "note": "Drawn by Standard's stage with Lite's tools/record_standard/record_shots.py; do not edit.",
+ "character": "fixtures/rig",
+ "size": [
+  240,
+  232
+ ],
+ "view": [
+  224.65517241379308,
+  436.0,
+  755.344827586207,
+  949.0
+ ],
+ "background": "202028",
+ "fixed_dt": 0.02,
+ "captures": [
+  0.31,
+  0.51,
+  1.21,
+  1.51,
+  2.41,
+  2.71,
+  2.91,
+  3.61,
+  4.21,
+  5.01
+ ],
+ "frames": [
+  "frames/00.png",
+  "frames/01.png",
+  "frames/02.png",
+  "frames/03.png",
+  "frames/04.png",
+  "frames/05.png",
+  "frames/06.png",
+  "frames/07.png",
+  "frames/08.png",
+  "frames/09.png"
+ ],
+ "shot_events": [
+  "bust",
+  "upper",
+  "full",
+  "bust"
+ ]
+}

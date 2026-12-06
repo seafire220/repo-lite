@@ -298,7 +298,7 @@ int play(int argc, char** argv) {
         stage.handle(c);
     }
     Renderer renderer(*puppet);
-    Camera camera = Camera::fit(o.have_view ? o.view : puppet->bounds, o.width, o.height);
+    if (o.have_view) stage.set_view(o.view);
     host::Picture picture;
     picture.width = o.width;
     picture.height = o.height;
@@ -317,7 +317,8 @@ int play(int argc, char** argv) {
         stage.tick(dt);
         bool due = capturing ? next_capture < o.capture_at.size() && t >= o.capture_at[next_capture] : f % o.every == 0;
         if (!due) continue;
-        renderer.prepare(stage.pose(), camera, o.width, o.height);
+        // Framed by the stage's view: the whole figure, or the shot the core asked for, easing there.
+        renderer.prepare(stage.pose(), Camera::fit(stage.view(), o.width, o.height), o.width, o.height);
         Surface s{picture.pixels.data(), o.width, o.height, o.width};
         clear(s, o.background);
         stage.backdrop().draw(s, 0, o.width, o.height);

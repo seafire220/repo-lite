@@ -8,7 +8,7 @@ on a computer and in the firmware.
 | `src/lite/puppet.*` | Reads Lite's puppet file (`.lpup`, `docs/02-puppet-format.md`), refusing anything damaged or pointing outside the file, and works out a pose: every joint's transform, every part's points and opacity, by Standard's renderer's rule |
 | `src/lite/physics.*` | The hair: Inox2D's rigid and spring pendulums, the same steps and output as Standard |
 | `src/lite/raster.*` | The renderer: parts back to front, a strip of screen rows at a time, triangles filled as a graphics card fills them (1/16-pixel corners, shared edges drawn once), pictures in 256 colours, 16-bit or 32-bit colour sampled bilinearly (or nearest, the cheaper setting), premultiplied blending, an opaque fast path |
-| `src/lite/stage.*` | Each frame as Standard's stage does it: the director, behaviour, mood and gestures, speech, mapping and overrides, then the hair physics and the pose; the core's commands in, events out, and what the character can do (its `ready` event, as Standard's) |
+| `src/lite/stage.*` | Each frame as Standard's stage does it: the director, behaviour, mood and gestures, speech, mapping and overrides, then the hair physics and the pose; the core's commands in, events out, and what the character can do (its `ready` event, as Standard's); where the camera looks (`view()`: the whole figure, from the waist up, or the head and shoulders, easing between them as Standard's camera does) |
 | `src/lite/director/` | Standard's animation director rewritten line for line (its Rust `stage/src`): `director` (attention, boredom, sleepiness, energy; idle actions; dozing), `behaviour` (breathing, blinking, gaze, head and body, beats with speech), `motion` (moods and gestures from `shared/stage/motions/library.json`, channels, the budget), `speech` (mouth shapes per syllable), `mapping` (controls to the puppet's settings, and overrides), `commands` (the core's JSON lines) |
 | `src/lite/backdrop.*` | The picture behind the character, as Standard's stage draws it (its `background.rs`): filling the screen from its middle, drifting the other way as the head turns and nods, darkened if asked, fading from one picture to the next; drawn into each strip before the character. The platform reads the picture (`Stage::load_picture`) |
 | `src/lite/json.*` | A small JSON reader for the puppet's index, the animation library and messages |
@@ -28,6 +28,10 @@ on a computer and in the firmware.
 - **Pictures behind the character:** Standard's stage's frames of a script of pictures fading in, drifting with the
   head, darkened, crossfaded and taken away (`fixtures/backdrop/`, `tools/record_standard/record_backdrop.py`): on
   average under half a level of 255 apart, the same events in the same order (`tests/test_backdrop.cpp`).
+- **The camera's shots:** Standard's stage's frames of the hand-rigged test character through a script of shots,
+  the camera easing between them (`fixtures/shots/`, `tools/record_standard/record_shots.py`): on average under
+  half a level of 255 apart, the same events (`tests/test_shots.cpp`); the head found as Standard finds it, from
+  the face or from the top of the figure.
 - **On real characters:** `tools/clip_sheets.py` plays every gesture, idle action, mood and state on Lite's stage and
   on Standard's for any character, and compares the pictures, what each says the character can make, and the
   stand-ins each plays (all eleven test characters in `docs/06-real-characters.md`); `tools/movie.py` makes a video

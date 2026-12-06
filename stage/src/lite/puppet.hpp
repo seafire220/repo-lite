@@ -7,6 +7,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -181,6 +182,7 @@ public:
 
     std::string name;
     std::array<float, 4> bounds{};        // x0, y0, x1, y1 of the rest pose, in the puppet's units
+    std::optional<std::array<float, 4>> face;   // the face, where Character Studio named one, for framing the head
     float pixels_per_meter = 1000, gravity = 9.8f;
     std::vector<Param> params;
     std::vector<Node> nodes;               // parents before children

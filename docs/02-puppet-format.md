@@ -57,6 +57,7 @@ made again with Character Studio Lite).
   "format": 2,
   "name": "Aria",
   "bounds": [x0, y0, x1, y1],
+  "face": [x0, y0, x1, y1],
   "physics": {"pixels_per_meter": 1000.0, "gravity": 9.8},
   "params": [{"name": "ParamAngleX", "min": -30.0, "max": 30.0, "default": 0.0, "keys": [0.0, 0.5, 1.0]},
              {"name": "Head:: Yaw-Pitch", "min": -1.0, "max": 1.0, "default": 0.0, "keys": [0.0, 0.5, 1.0],
@@ -81,6 +82,7 @@ made again with Character Studio Lite).
 ```
 
 - **bounds**: where the parts are in the rest pose, in the puppet's units (the box a camera frames).
+- **face** (optional): where the part Character Studio names `face_base` is in the rest pose: the stage finds the head from it, as Standard's stage does, to frame the closer shots. Without it, the head is the top fifth of the figure.
 - **params**: the settings, in the puppet's order. A setting's value is a pair (x, y); a one-axis setting has no
   `y` (its y has a single key and moves nothing). Each axis has a range, a default and key positions as shares of
   the range (increasing, from 0 to 1).

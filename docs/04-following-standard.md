@@ -23,7 +23,10 @@ it (decision L-008, the main project's D-089). It follows Standard in three ways
      drawing order changing, as Standard's own renderer draws them;
    - `tools/record_standard/record_backdrop.py STAGE`: Standard's stage showing pictures behind the test character
      (`fixtures/backdrop/`): fading in, drifting as the head turns and nods, darkened, fading to a second picture
-     it makes smaller first, and back to the plain colour.
+     it makes smaller first, and back to the plain colour;
+   - `tools/record_standard/record_shots.py STAGE`: Standard's stage framing the hand-rigged test character in each
+     of its shots (head and shoulders, waist up, the whole figure), the camera easing between them
+     (`fixtures/shots/`).
 3. **Lite's tests** replay the recordings: the director frame by frame, the planner sentence by sentence, the
    drawings pixel by pixel (`tests/`).
 4. **Side by side on any character** (`tools/record_standard/compare_with_standard.py STAGE LITE_HOST CHARACTER

@@ -53,6 +53,16 @@ public:
     // The picture behind the character: drawn into each strip before the character (backdrop.hpp).
     const Backdrop& backdrop() const { return backdrop_; }
 
+    // Where the camera looks, in the puppet's units (x0, y0, x1, y1), for the platform to frame each frame with
+    // (Camera::fit): the whole figure, or the platform's own view (set_view), until the core asks for a shot
+    // ({"shot": "upper"}: from the waist up; "bust": the head and shoulders; "full": all of it); then the camera
+    // eases there, as on Standard (its stage/src/main.rs, view_target and the frame's easing).
+    std::array<float, 4> view() const;
+    void set_view(const std::array<float, 4>& view) { base_view_ = view; }
+    // The head, as Standard's stage finds it for framing and touch: from the face Character Studio named, with
+    // the hair round it; else the top fifth of the figure.
+    std::optional<std::array<float, 4>> head() const;
+
     std::span<const Vec2> animated() const { return animated_; }   // what the animation sets (before the physics)
     std::span<const Vec2> values() const { return values_; }       // after the physics
     const Pose& pose() const { return pose_; }
@@ -77,6 +87,10 @@ private:
     Values animated_, values_;
     Backdrop backdrop_;
     int screen_width_ = 1024, screen_height_ = 600;   // the board's screen, until ready() says otherwise
+    enum class Shot : uint8_t { Full, Upper, Bust };
+    std::optional<Shot> shot_;
+    std::optional<std::array<float, 4>> base_view_, view_now_;
+    std::array<float, 4> view_target() const;
     float heard_ = 0;
     bool quit_ = false;
 

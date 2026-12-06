@@ -1,5 +1,6 @@
 {
  "note": "Drawn by Standard's stage with Lite's tools/record_standard/record_backdrop.py; do not edit.",
+ "character": "fixtures",
  "size": [
   240,
   232
@@ -26,12 +27,6 @@
   8.01,
   8.61
  ],
- "background_events": [
-  true,
-  true,
-  true,
-  false
- ],
  "frames": [
   "frames/00.png",
   "frames/01.png",
@@ -45,5 +40,11 @@
   "frames/09.png",
   "frames/10.png",
   "frames/11.png"
+ ],
+ "background_events": [
+  true,
+  true,
+  true,
+  false
  ]
 }

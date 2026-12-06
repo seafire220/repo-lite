@@ -1,5 +1,7 @@
 #include "lite/stage.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 namespace lite {
@@ -174,6 +176,10 @@ void Stage::handle(const Command& c) {
             }
             break;
         case Command::Kind::Background: set_background(c.background); break;
+        case Command::Kind::Shot:
+            shot_ = static_cast<Shot>(c.index);
+            emit("{\"event\":\"shot\",\"shot\":" + json::quote(c.name) + "}");
+            break;
         case Command::Kind::Quit: quit_ = true; break;
     }
 }
@@ -241,6 +247,51 @@ void Stage::tick(float dt) {
     pose_.update(values_);
     // The picture behind follows the head's turn and nod, as on Standard.
     backdrop_.update(dt, controls_.head_yaw, controls_.head_pitch);
+    // The camera eases to the shot asked for (a fifth of a second to come most of the way), and settles there.
+    const auto target = view_target();
+    const auto now = view();
+    if (now != target) {
+        const float k = 1.0f - std::exp(-dt / 0.2f);
+        std::array<float, 4> next{};
+        bool close = true;
+        for (int i = 0; i < 4; ++i) {
+            next[i] = now[i] + (target[i] - now[i]) * k;
+            close = close && std::fabs(target[i] - next[i]) < 0.5f;
+        }
+        view_now_ = close ? target : next;
+    }
+}
+
+std::array<float, 4> Stage::view() const {
+    if (view_now_) return *view_now_;
+    return base_view_ ? *base_view_ : puppet_.bounds;
+}
+
+std::optional<std::array<float, 4>> Stage::head() const {
+    const auto& b = puppet_.bounds;
+    if (!(b[2] > b[0] && b[3] > b[1])) return std::nullopt;
+    if (puppet_.face) {
+        const auto& f = *puppet_.face;
+        const float w = f[2] - f[0], h = f[3] - f[1];
+        return std::array<float, 4>{f[0] - 0.5f * w, std::max(f[1] - 0.75f * h, b[1]), f[2] + 0.5f * w, f[3] + 0.1f * h};
+    }
+    const float size = (b[3] - b[1]) * 0.2f, cx = (b[0] + b[2]) * 0.5f;
+    return std::array<float, 4>{cx - size * 0.55f, b[1], cx + size * 0.55f, b[1] + size};
+}
+
+std::array<float, 4> Stage::view_target() const {
+    const std::array<float, 4> whole = base_view_ ? *base_view_ : puppet_.bounds;
+    const auto h = head();
+    if (!shot_ || *shot_ == Shot::Full || !h) return whole;
+    const auto& head_box = *h;
+    const auto& b = puppet_.bounds;
+    const float w = head_box[2] - head_box[0], ht = head_box[3] - head_box[1];
+    const float half = *shot_ == Shot::Upper ? 1.5f * w : 0.9f * w, below = *shot_ == Shot::Upper ? 2.6f * ht : 1.15f * ht;
+    const float cx = (head_box[0] + head_box[2]) * 0.5f;
+    const std::array<float, 4> view{std::max(cx - half, b[0]), std::max(head_box[1] - 0.08f * ht, b[1]),
+                                    std::min(cx + half, b[2]), std::min(head_box[3] + below, b[3])};
+    if (view[2] - view[0] < 1.0f || view[3] - view[1] < 1.0f) return whole;
+    return view;
 }
 
 }  // namespace lite

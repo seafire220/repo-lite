@@ -66,7 +66,6 @@ extern "C" void app_main(void) {
     stage.on_event = [](const std::string& line) { ESP_LOGI(TAG, "%s", line.c_str()); };
     stage.ready(WIDTH, HEIGHT);   // what the character can do, for the core (logged here until it runs on the board)
     lite::Renderer renderer(*puppet);
-    lite::Camera camera = lite::Camera::fit(puppet->bounds, WIDTH, HEIGHT);
 
     auto* strip = static_cast<uint32_t*>(heap_caps_malloc(WIDTH * ROWS * 4, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     auto* out = static_cast<uint16_t*>(heap_caps_malloc(WIDTH * ROWS * 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA));
@@ -83,7 +82,7 @@ extern "C" void app_main(void) {
         float dt = std::min(static_cast<float>(now - last) / 1e6f, 0.1f);
         last = now;
         stage.tick(dt);
-        renderer.prepare(stage.pose(), camera, WIDTH, HEIGHT);
+        renderer.prepare(stage.pose(), lite::Camera::fit(stage.view(), WIDTH, HEIGHT), WIDTH, HEIGHT);   // the shot asked for
         int64_t placed = esp_timer_get_time();
         for (int y0 = 0; y0 < HEIGHT; y0 += ROWS) {
             int rows = std::min(ROWS, HEIGHT - y0);

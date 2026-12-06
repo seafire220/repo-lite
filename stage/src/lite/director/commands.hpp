@@ -3,9 +3,9 @@
 // {"gesture": "nod"}, {"set": {"ParamCheek": 1}, "ease": 0.3}, {"perform": {...}}, {"syllable": 2},
 // {"clock": 21.5}, {"poke": true}, {"heard": 0.4}... A script line also carries "at": seconds.
 //
-// Lite takes the commands about the character's movement and the picture behind it ({"background": {...}});
-// those about Standard's other screen features and its 3D avatars (overlays, touch, shots, live tracking) are
-// refused here for now (docs/07-road-to-standard.md).
+// Lite takes the commands about the character's movement, the picture behind it ({"background": {...}}) and the
+// camera's shot ({"shot": "bust"}); those about Standard's other screen features and its 3D avatars (overlays,
+// touch, live tracking) are refused here for now (docs/07-road-to-standard.md).
 #pragma once
 
 #include <optional>
@@ -23,7 +23,7 @@ namespace lite {
 struct Command {
     enum class Kind : uint8_t {
         Mouth, State, Look, Blink, Set, Unset, ClearAll, Emotion, Gesture, RandomGestures, Perform, Syllable,
-        Clock, Poke, Heard, Temperament, GesturesOff, Define, Undefine, Describe, Background, Quit
+        Clock, Poke, Heard, Temperament, GesturesOff, Define, Undefine, Describe, Background, Shot, Quit
     };
     Kind kind = Kind::Blink;
     float a = 0, b = 0, ease = 0.25f;   // numbers: mouth, look x and y, a set value, clock, heard, intensity...

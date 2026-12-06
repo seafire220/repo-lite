@@ -1,0 +1,7 @@
+# The camera's shots, played by tools/record_standard/record_shots.py; do not edit.
+{"at": 0.11, "state": "idle"}
+{"at": 0.21, "shot": "bust"}
+{"at": 1.41, "shot": "upper"}
+{"at": 2.61, "shot": "full"}
+{"at": 3.81, "shot": "bust"}
+{"at": 4.01, "look": [1, 0.3]}

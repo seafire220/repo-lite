@@ -66,19 +66,16 @@ def pattern(w, h, phase):
     return picture
 
 
-def main(argv):
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("stage")
-    parser.add_argument("--gl", default="es")
-    args = parser.parse_args(argv[1:])
-    shutil.rmtree(os.path.join(OUT, "frames"), ignore_errors=True)
-    os.makedirs(os.path.join(OUT, "frames"))
-    pattern(280, 270, 0.0).save(os.path.join(OUT, "near.png"))
-    pattern(900, 600, 1.3).save(os.path.join(OUT, "large.png"))
-    with open(os.path.join(OUT, "script.jsonl"), "w", encoding="utf-8") as f:
-        f.write("# Pictures behind the character, played by tools/record_standard/record_backdrop.py; do not edit.\n")
-        f.write("\n".join(json.dumps(line) for line in SCRIPT) + "\n")
-    with open(os.path.join(ROOT, "fixtures", "fixture.lpup"), "rb") as f:
+def record(stage, gl, out, script, captures, title, extra=None, character="fixtures"):
+    """Play a script on Standard's stage with one of Lite's test characters (CHARACTER: fixtures/ or fixtures/rig/),
+    holding still, and keep its frames at the captures in OUT/frames/, with OUT/script.jsonl and OUT/frames.json.
+    Returns the stage's events."""
+    shutil.rmtree(os.path.join(out, "frames"), ignore_errors=True)
+    os.makedirs(os.path.join(out, "frames"))
+    with open(os.path.join(out, "script.jsonl"), "w", encoding="utf-8") as f:
+        f.write("# %s, played by tools/record_standard/%s; do not edit.\n" % (title, os.path.basename(sys.argv[0])))
+        f.write("\n".join(json.dumps(line) for line in script) + "\n")
+    with open(os.path.join(ROOT, character, "fixture.lpup"), "rb") as f:
         index = lite_export.read(f.read())[0]
     view = compare_with_standard.view_of(index["bounds"], SIZE)
     with tempfile.TemporaryDirectory() as work:
@@ -88,26 +85,42 @@ def main(argv):
         env.pop("WAYLAND_DISPLAY", None)
         try:
             done = subprocess.run(
-                [args.stage, os.path.join(ROOT, "fixtures", "fixture.inp"), "--gl", args.gl, "--no-stdin", "--still",
-                 "--script", os.path.join(OUT, "script.jsonl"), "--capture-dir", work, "--size", "%dx%d" % SIZE,
+                [stage, os.path.join(ROOT, character, "fixture.inp"), "--gl", gl, "--no-stdin", "--still",
+                 "--script", os.path.join(out, "script.jsonl"), "--capture-dir", work, "--size", "%dx%d" % SIZE,
                  "--view", ",".join("%.3f" % v for v in view), "--background", BACKGROUND, "--fixed-dt", str(DT),
-                 "--capture-at", ",".join("%.2f" % c for c in CAPTURES), "--exit-after", "%.2f" % (CAPTURES[-1] + 0.1)],
-                cwd=OUT, env=env, capture_output=True, text=True, timeout=600)
+                 "--capture-at", ",".join("%.2f" % c for c in captures), "--exit-after", "%.2f" % (captures[-1] + 0.1)],
+                cwd=out, env=env, capture_output=True, text=True, timeout=600)
         finally:
             xvfb.terminate()
         events = [json.loads(l) for l in done.stdout.splitlines() if l.startswith("{")]
         problems = [e for e in events if e.get("event") in ("error", "fatal")]
         if done.returncode != 0 or problems:
             raise SystemExit("Standard's stage failed: %s %s" % (problems[:3], done.stderr[-400:]))
-        for i in range(len(CAPTURES)):
+        for i in range(len(captures)):
             Image.open(os.path.join(work, "frame_%03d.png" % i)).convert("RGB").save(
-                os.path.join(OUT, "frames", "%02d.png" % i), optimize=True)
+                os.path.join(out, "frames", "%02d.png" % i), optimize=True)
+    info = {"note": "Drawn by Standard's stage with Lite's tools/record_standard/%s; do not edit."
+                    % os.path.basename(sys.argv[0]),
+            "character": character, "size": list(SIZE), "view": view, "background": BACKGROUND, "fixed_dt": DT,
+            "captures": captures,
+            "frames": ["frames/%02d.png" % i for i in range(len(captures))]}
+    info.update(extra(events) if extra else {})
+    with open(os.path.join(out, "frames.json"), "w", encoding="utf-8") as f:
+        json.dump(info, f, indent=1)
+    return events
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("stage")
+    parser.add_argument("--gl", default="es")
+    args = parser.parse_args(argv[1:])
+    os.makedirs(OUT, exist_ok=True)
+    pattern(280, 270, 0.0).save(os.path.join(OUT, "near.png"))
+    pattern(900, 600, 1.3).save(os.path.join(OUT, "large.png"))
+    events = record(args.stage, args.gl, OUT, SCRIPT, CAPTURES, "Pictures behind the character",
+                    lambda ev: {"background_events": [e["shown"] for e in ev if e.get("event") == "background"]})
     shown = [e["shown"] for e in events if e.get("event") == "background"]
-    with open(os.path.join(OUT, "frames.json"), "w", encoding="utf-8") as f:
-        json.dump({"note": "Drawn by Standard's stage with Lite's tools/record_standard/record_backdrop.py; do not edit.",
-                   "size": list(SIZE), "view": view, "background": BACKGROUND, "fixed_dt": DT, "captures": CAPTURES,
-                   "background_events": shown,
-                   "frames": ["frames/%02d.png" % i for i in range(len(CAPTURES))]}, f, indent=1)
     print(json.dumps({"frames": len(CAPTURES), "background_events": shown, "out": OUT}))
     return 0
 

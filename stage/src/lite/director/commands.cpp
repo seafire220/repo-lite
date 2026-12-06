@@ -156,6 +156,13 @@ bool parse_command_line(std::string_view line, std::optional<float>& at, std::ve
             c.kind = Command::Kind::Look;
             c.a = static_cast<float>(val[0].number());
             c.b = static_cast<float>(val[1].number());
+        } else if (key == "shot") {
+            static constexpr std::string_view shots[] = {"full", "upper", "bust"};
+            const auto* found = val.is_string() ? std::find(std::begin(shots), std::end(shots), val.string()) : std::end(shots);
+            if (found == std::end(shots)) return error = "\"shot\" is bust, upper or full", false;
+            c.kind = Command::Kind::Shot;
+            c.index = static_cast<size_t>(found - std::begin(shots));
+            c.name = val.string();
         } else if (key == "background") {
             if (!BackdropSpec::parse(val, c.background, error)) return false;
             c.kind = Command::Kind::Background;

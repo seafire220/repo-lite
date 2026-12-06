@@ -415,6 +415,12 @@ std::unique_ptr<Puppet> Puppet::load(std::span<const uint8_t> file, std::string&
     float bounds[4];
     if (!r.floats(index["bounds"], 4, bounds, "the bounds")) return error = r.error, nullptr;
     p.bounds = {bounds[0], bounds[1], bounds[2], bounds[3]};
+    if (const json::Value* face = index.find("face")) {
+        float f[4];
+        if (!r.floats(*face, 4, f, "the face")) return error = r.error, nullptr;
+        if (!(f[2] > f[0] && f[3] > f[1])) return error = "the Lite puppet is damaged: its face has no size", nullptr;
+        p.face = std::array<float, 4>{f[0], f[1], f[2], f[3]};
+    }
     const json::Value& physics = index["physics"];
     if (!r.number(physics["pixels_per_meter"], p.pixels_per_meter, "pixels per metre") ||
         !r.number(physics["gravity"], p.gravity, "gravity"))
