@@ -1,0 +1,217 @@
+// Lite's stage on a computer: draws a puppet the way the board will, for checks and for looking at.
+//
+//   lite-host render PUPPET.lpup OUT.png [--size WxH] [--view X0,Y0,X1,Y1] [--background RRGGBB]
+//                    [--set NAME=VALUE]... [--nearest] [--strip ROWS]
+//   lite-host frames FIXTURE_DIR OUT_DIR      the test character's poses, as Standard's stage drew them
+//                                             (studio/fixtures/lite in shared/), each beside Standard's picture
+//   lite-host bench PUPPET.lpup [--size WxH] [--frames N] [--strip ROWS] [--nearest]
+//                                             time per frame on this computer, the head turning and blinking
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include "image.hpp"
+#include "lite/json.hpp"
+#include "lite/physics.hpp"
+#include "lite/puppet.hpp"
+#include "lite/raster.hpp"
+#include "scene.hpp"
+
+using namespace lite;
+
+namespace {
+
+int usage() {
+    std::fputs(
+        "usage:\n"
+        "  lite-host render PUPPET.lpup OUT.png [--size WxH] [--view X0,Y0,X1,Y1] [--background RRGGBB]\n"
+        "                   [--set NAME=VALUE]... [--nearest] [--strip ROWS]\n"
+        "  lite-host frames FIXTURE_DIR OUT_DIR\n"
+        "  lite-host bench PUPPET.lpup [--size WxH] [--frames N] [--strip ROWS] [--nearest]\n",
+        stderr);
+    return 2;
+}
+
+std::unique_ptr<Puppet> load(const std::string& path) {
+    std::vector<uint8_t> bytes;
+    if (!host::read_file(path, bytes)) {
+        std::fprintf(stderr, "cannot read %s\n", path.c_str());
+        return nullptr;
+    }
+    std::string error;
+    auto puppet = Puppet::load(bytes, error);
+    if (!puppet) std::fprintf(stderr, "%s: %s\n", path.c_str(), error.c_str());
+    return puppet;
+}
+
+struct Options {
+    int width = 600, height = 800, frames = 300, strip = 0;
+    bool have_view = false, nearest = false;
+    std::array<float, 4> view{};
+    uint32_t background = rgba(32, 32, 40);
+    std::vector<std::pair<std::string, float>> set;
+};
+
+bool parse_options(int argc, char** argv, int first, Options& o) {
+    for (int i = first; i < argc; ++i) {
+        std::string a = argv[i];
+        auto value = [&]() -> const char* { return i + 1 < argc ? argv[++i] : nullptr; };
+        if (a == "--size") {
+            const char* v = value();
+            if (!v || std::sscanf(v, "%dx%d", &o.width, &o.height) != 2 || o.width <= 0 || o.height <= 0) return false;
+        } else if (a == "--view") {
+            const char* v = value();
+            if (!v || std::sscanf(v, "%f,%f,%f,%f", &o.view[0], &o.view[1], &o.view[2], &o.view[3]) != 4) return false;
+            o.have_view = true;
+        } else if (a == "--background") {
+            const char* v = value();
+            if (!v || !host::parse_colour(v, o.background)) return false;
+        } else if (a == "--set") {
+            const char* v = value();
+            const char* eq = v ? std::strchr(v, '=') : nullptr;
+            if (!eq) return false;
+            o.set.emplace_back(std::string(v, eq), std::strtof(eq + 1, nullptr));
+        } else if (a == "--nearest") {
+            o.nearest = true;
+        } else if (a == "--strip") {
+            const char* v = value();
+            if (!v || (o.strip = std::atoi(v)) <= 0) return false;
+        } else if (a == "--frames") {
+            const char* v = value();
+            if (!v || (o.frames = std::atoi(v)) <= 0) return false;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+int render(int argc, char** argv) {
+    Options o;
+    if (argc < 4 || !parse_options(argc, argv, 4, o)) return usage();
+    auto puppet = load(argv[2]);
+    if (!puppet) return 1;
+    std::vector<float> values = puppet->defaults();
+    for (const auto& [name, v] : o.set) {
+        int i = puppet->param_index(name);
+        if (i < 0) {
+            std::fprintf(stderr, "the puppet has no setting %s\n", name.c_str());
+            return 1;
+        }
+        values[i] = v;
+    }
+    Camera camera = Camera::fit(o.have_view ? o.view : puppet->bounds, o.width, o.height);
+    auto picture = host::render(*puppet, values, o.width, o.height, camera, o.background,
+                                o.nearest ? Filter::Nearest : Filter::Bilinear, o.strip);
+    if (!host::write_png(argv[3], picture)) {
+        std::fprintf(stderr, "cannot write %s\n", argv[3]);
+        return 1;
+    }
+    return 0;
+}
+
+int frames(int argc, char** argv) {
+    if (argc != 4) return usage();
+    std::string dir = argv[2], out = argv[3];
+    std::string text_frames, text_expected;
+    json::Value info, expected;
+    if (!host::read_text(dir + "/frames.json", text_frames) || !json::parse(text_frames, info) ||
+        !host::read_text(dir + "/expected.json", text_expected) || !json::parse(text_expected, expected)) {
+        std::fprintf(stderr, "cannot read %s/frames.json and expected.json\n", dir.c_str());
+        return 1;
+    }
+    auto puppet = load(dir + "/fixture.lpup");
+    if (!puppet) return 1;
+    std::filesystem::create_directories(out);
+    int w = static_cast<int>(info["size"][0].number()), h = static_cast<int>(info["size"][1].number());
+    std::array<float, 4> view;
+    for (int k = 0; k < 4; ++k) view[k] = static_cast<float>(info["view"][k].number());
+    uint32_t background;
+    host::parse_colour(info["background"].string(), background);
+    std::vector<std::string> skip;
+    for (const auto& s : info["by_physics"].items()) skip.push_back(s.string());
+    Camera camera = Camera::fit(view, w, h, static_cast<float>(info["margin"].number(0.94)));
+    std::printf("%-14s %8s %8s %6s\n", "pose", "mean", "far %", "max");
+    for (size_t i = 0; i < info["frames"].size(); ++i) {
+        const auto& frame = info["frames"][i];
+        auto values = host::settings(*puppet, expected["poses"][i]["set"], skip);
+        auto mine = host::render(*puppet, values, w, h, camera, background);
+        host::Picture theirs;
+        host::read_png(dir + "/" + frame["file"].string(), theirs);
+        auto d = host::compare(mine, theirs);
+        std::printf("%-14s %8.3f %8.3f %6d\n", frame["pose"].string().c_str(), d.mean, 100.0 * d.far_share, d.max);
+        host::Picture both;
+        both.width = 2 * w;
+        both.height = h;
+        both.pixels.resize(static_cast<size_t>(2 * w) * h);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                both.pixels[static_cast<size_t>(y) * 2 * w + x] = mine.pixels[static_cast<size_t>(y) * w + x];
+                if (!theirs.pixels.empty())
+                    both.pixels[static_cast<size_t>(y) * 2 * w + w + x] = theirs.pixels[static_cast<size_t>(y) * w + x];
+            }
+        char name[32];
+        std::snprintf(name, sizeof name, "/%02zu.png", i);
+        host::write_png(out + name, both);
+    }
+    return 0;
+}
+
+int bench(int argc, char** argv) {
+    Options o;
+    o.width = 1024;
+    o.height = 600;
+    if (argc < 3 || !parse_options(argc, argv, 3, o)) return usage();
+    auto puppet = load(argv[2]);
+    if (!puppet) return 1;
+    Pose pose(*puppet);
+    Physics physics(*puppet);
+    Renderer renderer(*puppet);
+    Camera camera = Camera::fit(puppet->bounds, o.width, o.height);
+    int rows = o.strip > 0 ? o.strip : o.height;
+    std::vector<uint32_t> strip(static_cast<size_t>(o.width) * rows);
+    int angle = puppet->param_index("ParamAngleX"), eye = puppet->param_index("ParamEyeLOpen");
+    std::vector<float> values = puppet->defaults();
+    using clock = std::chrono::steady_clock;
+    double place = 0, draw = 0;
+    size_t triangles = 0;
+    for (int f = 0; f < o.frames; ++f) {
+        float t = f / 30.0f;
+        if (angle >= 0) values[angle] = 30.0f * std::sin(t);
+        if (eye >= 0) values[eye] = std::fmod(t, 3.0f) < 0.15f ? 0.0f : 1.0f;
+        auto a = clock::now();
+        pose.update_nodes(values);
+        physics.step(pose, values, 1.0f / 30.0f);
+        pose.update(values);
+        renderer.prepare(pose, camera, o.width, o.height);
+        auto b = clock::now();
+        for (int y0 = 0; y0 < o.height; y0 += rows) {
+            Surface s{strip.data(), o.width, std::min(rows, o.height - y0), o.width};
+            clear(s, o.background);
+            renderer.draw(s, y0, o.nearest ? Filter::Nearest : Filter::Bilinear);
+        }
+        auto c = clock::now();
+        place += std::chrono::duration<double, std::milli>(b - a).count();
+        draw += std::chrono::duration<double, std::milli>(c - b).count();
+        triangles += renderer.triangles();
+    }
+    std::printf("%d frames at %dx%d: placing %.3f ms, drawing %.3f ms a frame; %zu triangles a frame\n", o.frames, o.width,
+                o.height, place / o.frames, draw / o.frames, triangles / o.frames);
+    return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 2) return usage();
+    std::string command = argv[1];
+    if (command == "render") return render(argc, argv);
+    if (command == "frames") return frames(argc, argv);
+    if (command == "bench") return bench(argc, argv);
+    return usage();
+}

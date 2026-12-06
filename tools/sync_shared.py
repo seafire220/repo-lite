@@ -19,10 +19,27 @@ import sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHARED = os.path.join(HERE, "shared")
 SOURCE = os.path.join(SHARED, "SOURCE")
-# The main project's files Lite uses, by their path there (kept at the same path under shared/).
+# The main project's files Lite uses, by their path there (kept at the same path under shared/). A path ending
+# in "/" is a folder: every file in it, at any depth.
 FILES = [
     "stage/motions/library.json",       # the gestures and idle actions the animation director plays
+    "docs/40-lite-puppet-format.md",    # Lite's puppet file, which Character Studio makes
+    "studio/fixtures/lite/",            # a made-up test character, and what Lite must make of it
 ]
+
+
+def listed(root):
+    """Every shared file's path, the folders in FILES opened up, as found under root."""
+    out = []
+    for entry in FILES:
+        if not entry.endswith("/"):
+            out.append(entry)
+            continue
+        folder = os.path.join(root, entry)
+        for here, _, names in os.walk(folder):
+            for name in names:
+                out.append(os.path.relpath(os.path.join(here, name), root).replace(os.sep, "/"))
+    return sorted(set(out))
 
 
 def commit_of(main):
@@ -43,7 +60,8 @@ def source():
 def differences(main):
     """The shared files that differ between shared/ and MAIN, each with why."""
     found = []
-    for path in FILES:
+    wanted = listed(main)
+    for path in sorted(set(wanted) | set(listed(SHARED))):
         here, there = os.path.join(SHARED, path), os.path.join(main, path)
         if not os.path.isfile(here):
             found.append("%s: not copied here" % path)
@@ -56,7 +74,8 @@ def differences(main):
     for root, _, names in os.walk(SHARED):
         for name in names:
             path = os.path.relpath(os.path.join(root, name), SHARED).replace(os.sep, "/")
-            if path != "SOURCE" and path not in FILES:
+            if path != "SOURCE" and path not in wanted and not any(
+                    f.endswith("/") and path.startswith(f) for f in FILES):
                 found.append("%s: in shared/ but not a shared file (add it to FILES, or take it away)" % path)
     return found
 
@@ -87,12 +106,16 @@ def main():
         if not found:
             print("shared/ is up to date with the main project's %s" % commit_of(args.main)[:12])
         return 0
-    for path in FILES:
+    wanted = listed(args.main)
+    for entry in FILES:                 # a folder's files the main project no longer has go too
+        if entry.endswith("/") and os.path.isdir(os.path.join(SHARED, entry)):
+            shutil.rmtree(os.path.join(SHARED, entry))
+    for path in wanted:
         os.makedirs(os.path.dirname(os.path.join(SHARED, path)), exist_ok=True)
         shutil.copyfile(os.path.join(args.main, path), os.path.join(SHARED, path))
     with open(SOURCE, "w") as f:
         f.write(commit_of(args.main) + "\n")
-    print("Copied %d shared files from the main project at %s" % (len(FILES), commit_of(args.main)[:12]))
+    print("Copied %d shared files from the main project at %s" % (len(wanted), commit_of(args.main)[:12]))
     return 0
 
 

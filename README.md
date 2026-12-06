@@ -9,9 +9,36 @@ built in.
 Standard (moods, gestures, listening nods, lip sync, idle life), the same conversation with the buyer's own AI
 keys, the same memory, and the same character files from Character Studio.
 
-**Status:** planned; nothing built yet. The plan: [`docs/01-plan.md`](docs/01-plan.md). Decisions:
+**Status:** being built, on a computer first (no board yet). Done: Lite's puppet file, made by Character Studio
+in the main project; the stage's puppet, hair physics and renderer, which draw the test character the same as
+Standard's stage, pose for pose. The plan: [`docs/01-plan.md`](docs/01-plan.md). Decisions:
 [`docs/decisions.md`](docs/decisions.md). The research handoff it started from:
 [`docs/handoff-2026-11-28-esp32p4.md`](docs/handoff-2026-11-28-esp32p4.md).
+
+## Building and testing on a computer
+
+Needs CMake 3.16 or newer and a C++20 compiler (GCC 12 or Clang 15 and up).
+
+```bash
+cmake -S . -B build -G Ninja
+```
+
+```bash
+cmake --build build
+```
+
+```bash
+./build/tests/lite-tests
+```
+
+`./build/host/lite-host` draws a puppet as the board will (`render`), sets the test character's poses beside
+Standard's pictures of them (`frames`), and times frames (`bench`); run it with no arguments for how.
+
+| Folder | What |
+|---|---|
+| [`stage/`](stage/README.md) | The stage: the puppet file, its pose maths and hair physics, the renderer (and, next, the animation director). C++20, nothing board-specific |
+| `host/` | The Linux runner, and reading and writing pictures for it and the tests (stb, never in the firmware) |
+| `tests/` | The tests, run on every push by the **Stage** check |
 
 ## What lives where
 

@@ -1,0 +1,4 @@
+# Build output (cmake -B build), never committed.
+/build/
+/build-*/
+__pycache__/

@@ -58,3 +58,19 @@ those still hold here unless one of these says otherwise.
   a port of the model family Standard's spotter uses, and Espressif's speech-command recogniser (MultiNet), which
   also takes phrases as text. Not Espressif's custom wake words (a paid service), and not microWakeWord for names
   (it needs a model trained for each phrase).
+
+## L-006 — The puppet keeps Standard's meshes; the stage draws them in software, checked against Standard's stage
+
+- Date: 2026-12-06
+- Decision: Lite's puppet file is Standard's puppet stored small (the main project's D-088 and its
+  `docs/40-lite-puppet-format.md`): the same meshes, movements, joints and hair physics. The eyes and mouth stay
+  meshes too (they already work by fading between open and closed pictures, with small movements), rather than the
+  swapped sprites L-003 mentions. The stage is portable C++20 with its own renderer: triangles filled the way a
+  graphics card fills them, a strip of rows at a time so a frame goes through a small buffer in the chip's fast
+  memory, pictures in 256 colours or 16-bit colour, and the hair's pendulums as Standard's. Each pose of the test
+  character is compared with Standard's own stage's picture of it, in the tests on every push.
+- Why: the same data worked out by the same rules makes a character look and move the same on both tiers, and
+  makes Lite checkable on a computer, frame by frame, before any board arrives. The test characters' 1,900 to 4,100
+  triangles cost little next to filling the pixels, so thinning the meshes would lose more than it saves.
+- To measure on the board (step 5): frame time at 1024x600 with both cores, and which of the planned speed-ups
+  it needs (fixed-point sampling, the chip's vector instructions, skipping unchanged strips).

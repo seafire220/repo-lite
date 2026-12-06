@@ -1,0 +1,52 @@
+name: Stage
+
+# Builds Lite's stage and its Linux runner with warnings as errors, and runs the tests: the puppet loader, the
+# pose maths and hair physics against the main project's reference, and the renderer against Standard's stage's
+# own pictures of the test character (shared/studio/fixtures/lite).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+    paths-ignore: ["docs/**", "**.md"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build
+
+      - name: Build
+        env:
+          CXX: ${{ matrix.compiler == 'gcc' && 'g++' || 'clang++' }}
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Werror"
+          cmake --build build
+
+      - name: Tests
+        run: ./build/tests/lite-tests
+
+      - name: Tests with the address and undefined-behaviour checkers
+        if: matrix.compiler == 'gcc'
+        run: |
+          cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          cmake --build build-asan
+          ./build-asan/tests/lite-tests
