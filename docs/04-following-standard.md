@@ -13,11 +13,14 @@ it (decision L-008, the main project's D-089). It follows Standard in three ways
      copy under `build/`) playing the test character through a scripted conversation: `fixtures/director.json`;
    - `tools/record_standard/record_planner.py MAIN`: Standard's speech planner on a set of sentences:
      `fixtures/planner.json`;
+   - `tools/record_standard/record_speech.py MAIN`: Standard's conversation on words and sound: replies streamed in
+     pieces cut into sentences with their feelings, gestures, timers and alarms, the instructions a reply is given,
+     family-safe softening, and where each syllable is heard in the four test recordings: `fixtures/speech_text.json`;
    - `tools/record_standard/record_frames.py STAGE`: Standard's stage drawing the test character in 16 poses:
      `fixtures/frames/`.
-   The **Standard's recordings** check makes the first two again from the commit in `shared/SOURCE` and fails if
-   they differ: when the copy is refreshed and Standard's director or planner changed, the recording is made again
-   and Lite's rewrite is made to match it.
+   The **Standard's recordings** check makes the first three again from the commit in `shared/SOURCE` and fails if
+   they differ: when the copy is refreshed and Standard's director, planner or conversation changed, the recording is
+   made again and Lite's rewrite is made to match it.
    - `tools/record_standard/record_frames.py STAGE fixtures/rig --warm-up 4 --hold 3`: the same for the
      hand-rigged test character (`fixtures/rig/`): masks, blend modes, a composite, two-axis settings and the
      drawing order changing, as Standard's own renderer draws them;

@@ -4,6 +4,9 @@ add_library(lite_core STATIC
   src/lite/core/llm.cpp
   src/lite/core/onboard.cpp
   src/lite/core/planner.cpp
+  src/lite/core/prompt.cpp
+  src/lite/core/speech_text.cpp
+  src/lite/core/syllables.cpp
   src/lite/core/voice.cpp
 )
 target_include_directories(lite_core PUBLIC src)

@@ -1,0 +1,2922 @@
+{
+ "note": "Made by tools/record_standard/record_speech.py from the main project; do not edit.",
+ "replies": [
+  {
+   "text": "[happy] Hi there! It's so good to see you. How was your day?",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "Hi there! It's so good to see you.",
+     "happy",
+     []
+    ],
+    [
+     "How was your day?",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "[happy] Hi there! It's so good to see you. How was your day?",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "Hi there! It's so good to see you.",
+     "happy",
+     []
+    ],
+    [
+     "How was your day?",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "[happy] Hi there! It's so good to see you. How was your day?",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "Hi there! It's so good to see you.",
+     "happy",
+     []
+    ],
+    [
+     "How was your day?",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "[happy] Hi there! It's so good to see you. How was your day?",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "Hi there! It's so good to see you.",
+     "happy",
+     []
+    ],
+    [
+     "How was your day?",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "[happy] Hi there! It's so good to see you. How was your day?",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "Hi there! It's so good to see you.",
+     "happy",
+     []
+    ],
+    [
+     "How was your day?",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "That's a long first sentence that keeps going on and on, with a comma in the middle, so the voice can start early. Then more words follow it.",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "That's a long first sentence that keeps going on and on,",
+     null,
+     []
+    ],
+    [
+     "with a comma in the middle, so the voice can start early.",
+     null,
+     []
+    ],
+    [
+     "Then more words follow it.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "That's a long first sentence that keeps going on and on, with a comma in the middle, so the voice can start early. Then more words follow it.",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "That's a long first sentence that keeps going on and on,",
+     null,
+     []
+    ],
+    [
+     "with a comma in the middle, so the voice can start early.",
+     null,
+     []
+    ],
+    [
+     "Then more words follow it.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "That's a long first sentence that keeps going on and on, with a comma in the middle, so the voice can start early. Then more words follow it.",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "That's a long first sentence that keeps going on and on,",
+     null,
+     []
+    ],
+    [
+     "with a comma in the middle, so the voice can start early.",
+     null,
+     []
+    ],
+    [
+     "Then more words follow it.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "That's a long first sentence that keeps going on and on, with a comma in the middle, so the voice can start early. Then more words follow it.",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "That's a long first sentence that keeps going on and on,",
+     null,
+     []
+    ],
+    [
+     "with a comma in the middle, so the voice can start early.",
+     null,
+     []
+    ],
+    [
+     "Then more words follow it.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "That's a long first sentence that keeps going on and on, with a comma in the middle, so the voice can start early. Then more words follow it.",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "That's a long first sentence that keeps going on and on, with a comma in the middle, so the voice can start early.",
+     null,
+     []
+    ],
+    [
+     "Then more words follow it.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "*giggles* Oh. You're funny! [nod] Yes, I agree with you completely.",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "Oh. You're funny!",
+     null,
+     [
+      {
+       "kind": "gesture",
+       "name": "laugh"
+      }
+     ]
+    ],
+    [
+     "Yes, I agree with you completely.",
+     null,
+     [
+      {
+       "kind": "gesture",
+       "name": "nod"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "*giggles* Oh. You're funny! [nod] Yes, I agree with you completely.",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "Oh. You're funny!",
+     null,
+     [
+      {
+       "kind": "gesture",
+       "name": "laugh"
+      }
+     ]
+    ],
+    [
+     "Yes, I agree with you completely.",
+     null,
+     [
+      {
+       "kind": "gesture",
+       "name": "nod"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "*giggles* Oh. You're funny! [nod] Yes, I agree with you completely.",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "Oh. You're funny!",
+     null,
+     [
+      {
+       "kind": "gesture",
+       "name": "laugh"
+      }
+     ]
+    ],
+    [
+     "Yes, I agree with you completely.",
+     null,
+     [
+      {
+       "kind": "gesture",
+       "name": "nod"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "*giggles* Oh. You're funny! [nod] Yes, I agree with you completely.",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "Oh. You're funny!",
+     null,
+     [
+      {
+       "kind": "gesture",
+       "name": "laugh"
+      }
+     ]
+    ],
+    [
+     "Yes, I agree with you completely.",
+     null,
+     [
+      {
+       "kind": "gesture",
+       "name": "nod"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "*giggles* Oh. You're funny! [nod] Yes, I agree with you completely.",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "Oh. You're funny!",
+     null,
+     [
+      {
+       "kind": "gesture",
+       "name": "laugh"
+      }
+     ]
+    ],
+    [
+     "Yes, I agree with you completely.",
+     null,
+     [
+      {
+       "kind": "gesture",
+       "name": "nod"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "Of course! [timer 5m tea] I'll remind you about the tea. [alarm 07:30 wake up] And the alarm is set too.",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "Of course! I'll remind you about the tea.",
+     null,
+     [
+      {
+       "kind": "timer",
+       "seconds": 300,
+       "label": "tea"
+      }
+     ]
+    ],
+    [
+     "And the alarm is set too.",
+     null,
+     [
+      {
+       "kind": "alarm",
+       "time": "07:30",
+       "label": "wake up"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "Of course! [timer 5m tea] I'll remind you about the tea. [alarm 07:30 wake up] And the alarm is set too.",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "Of course! I'll remind you about the tea.",
+     null,
+     [
+      {
+       "kind": "timer",
+       "seconds": 300,
+       "label": "tea"
+      }
+     ]
+    ],
+    [
+     "And the alarm is set too.",
+     null,
+     [
+      {
+       "kind": "alarm",
+       "time": "07:30",
+       "label": "wake up"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "Of course! [timer 5m tea] I'll remind you about the tea. [alarm 07:30 wake up] And the alarm is set too.",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "Of course! I'll remind you about the tea.",
+     null,
+     [
+      {
+       "kind": "timer",
+       "seconds": 300,
+       "label": "tea"
+      }
+     ]
+    ],
+    [
+     "And the alarm is set too.",
+     null,
+     [
+      {
+       "kind": "alarm",
+       "time": "07:30",
+       "label": "wake up"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "Of course! [timer 5m tea] I'll remind you about the tea. [alarm 07:30 wake up] And the alarm is set too.",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "Of course! I'll remind you about the tea.",
+     null,
+     [
+      {
+       "kind": "timer",
+       "seconds": 300,
+       "label": "tea"
+      }
+     ]
+    ],
+    [
+     "And the alarm is set too.",
+     null,
+     [
+      {
+       "kind": "alarm",
+       "time": "07:30",
+       "label": "wake up"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "Of course! [timer 5m tea] I'll remind you about the tea. [alarm 07:30 wake up] And the alarm is set too.",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "Of course! I'll remind you about the tea.",
+     null,
+     [
+      {
+       "kind": "timer",
+       "seconds": 300,
+       "label": "tea"
+      }
+     ]
+    ],
+    [
+     "And the alarm is set too.",
+     null,
+     [
+      {
+       "kind": "alarm",
+       "time": "07:30",
+       "label": "wake up"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "[emotion: sad] I'm so sorry to hear that. [surprised] Wait, really? That's quite something.",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "I'm so sorry to hear that.",
+     "sad",
+     []
+    ],
+    [
+     "Wait, really?",
+     "surprised",
+     []
+    ],
+    [
+     "That's quite something.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "[emotion: sad] I'm so sorry to hear that. [surprised] Wait, really? That's quite something.",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "I'm so sorry to hear that.",
+     "sad",
+     []
+    ],
+    [
+     "Wait, really?",
+     "surprised",
+     []
+    ],
+    [
+     "That's quite something.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "[emotion: sad] I'm so sorry to hear that. [surprised] Wait, really? That's quite something.",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "I'm so sorry to hear that.",
+     "sad",
+     []
+    ],
+    [
+     "Wait, really?",
+     "surprised",
+     []
+    ],
+    [
+     "That's quite something.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "[emotion: sad] I'm so sorry to hear that. [surprised] Wait, really? That's quite something.",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "I'm so sorry to hear that.",
+     "sad",
+     []
+    ],
+    [
+     "Wait, really?",
+     "surprised",
+     []
+    ],
+    [
+     "That's quite something.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "[emotion: sad] I'm so sorry to hear that. [surprised] Wait, really? That's quite something.",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "I'm so sorry to hear that.",
+     "sad",
+     []
+    ],
+    [
+     "Wait, really?",
+     "surprised",
+     []
+    ],
+    [
+     "That's quite something.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "I'm *really* glad you came (smiles). <happy> Me too, honestly.",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "I'm really glad you came",
+     null,
+     []
+    ],
+    [
+     ".",
+     "happy",
+     []
+    ],
+    [
+     "Me too, honestly.",
+     "happy",
+     []
+    ]
+   ]
+  },
+  {
+   "text": "I'm *really* glad you came (smiles). <happy> Me too, honestly.",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "I'm really glad you came",
+     null,
+     []
+    ],
+    [
+     ".",
+     "happy",
+     []
+    ],
+    [
+     "Me too, honestly.",
+     "happy",
+     []
+    ]
+   ]
+  },
+  {
+   "text": "I'm *really* glad you came (smiles). <happy> Me too, honestly.",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "I'm really glad you came",
+     null,
+     []
+    ],
+    [
+     ".",
+     "happy",
+     []
+    ],
+    [
+     "Me too, honestly.",
+     "happy",
+     []
+    ]
+   ]
+  },
+  {
+   "text": "I'm *really* glad you came (smiles). <happy> Me too, honestly.",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "I'm really glad you came",
+     null,
+     []
+    ],
+    [
+     ".",
+     "happy",
+     []
+    ],
+    [
+     "Me too, honestly.",
+     "happy",
+     []
+    ]
+   ]
+  },
+  {
+   "text": "I'm *really* glad you came (smiles). <happy> Me too, honestly.",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "I'm really glad you came",
+     null,
+     []
+    ],
+    [
+     ".",
+     "happy",
+     []
+    ],
+    [
+     "Me too, honestly.",
+     "happy",
+     []
+    ]
+   ]
+  },
+  {
+   "text": "That's wonderful 😊 I love it so much! 😢 But it is also a little bit sad.",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "That's wonderful I love it so much!",
+     "happy",
+     []
+    ],
+    [
+     "But it is also a little bit sad.",
+     "sad",
+     []
+    ]
+   ]
+  },
+  {
+   "text": "That's wonderful 😊 I love it so much! 😢 But it is also a little bit sad.",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "That's wonderful I love it so much!",
+     "happy",
+     []
+    ],
+    [
+     "But it is also a little bit sad.",
+     "sad",
+     []
+    ]
+   ]
+  },
+  {
+   "text": "That's wonderful 😊 I love it so much! 😢 But it is also a little bit sad.",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "That's wonderful I love it so much!",
+     "happy",
+     []
+    ],
+    [
+     "But it is also a little bit sad.",
+     "sad",
+     []
+    ]
+   ]
+  },
+  {
+   "text": "That's wonderful 😊 I love it so much! 😢 But it is also a little bit sad.",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "That's wonderful I love it so much!",
+     "happy",
+     []
+    ],
+    [
+     "But it is also a little bit sad.",
+     "sad",
+     []
+    ]
+   ]
+  },
+  {
+   "text": "That's wonderful 😊 I love it so much! 😢 But it is also a little bit sad.",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "That's wonderful I love it so much!",
+     "happy",
+     []
+    ],
+    [
+     "But it is also a little bit sad.",
+     "sad",
+     []
+    ]
+   ]
+  },
+  {
+   "text": "**Bold** words and `code` here.\n- a list item that goes on\n- another item in the list",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "Bold words and code here.",
+     null,
+     []
+    ],
+    [
+     "a list item that goes on",
+     null,
+     []
+    ],
+    [
+     "another item in the list",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "**Bold** words and `code` here.\n- a list item that goes on\n- another item in the list",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "Bold words and code here.",
+     null,
+     []
+    ],
+    [
+     "a list item that goes on",
+     null,
+     []
+    ],
+    [
+     "another item in the list",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "**Bold** words and `code` here.\n- a list item that goes on\n- another item in the list",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "Bold words and code here.",
+     null,
+     []
+    ],
+    [
+     "a list item that goes on",
+     null,
+     []
+    ],
+    [
+     "another item in the list",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "**Bold** words and `code` here.\n- a list item that goes on\n- another item in the list",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "Bold words and code here.",
+     null,
+     []
+    ],
+    [
+     "a list item that goes on",
+     null,
+     []
+    ],
+    [
+     "another item in the list",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "**Bold** words and `code` here.\n- a list item that goes on\n- another item in the list",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "Bold words and code here.",
+     null,
+     []
+    ],
+    [
+     "a list item that goes on",
+     null,
+     []
+    ],
+    [
+     "another item in the list",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "[cancel tea] Done, the tea timer is gone. [search weather in Brisbane today]",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "Done, the tea timer is gone.",
+     null,
+     [
+      {
+       "kind": "cancel",
+       "label": "tea"
+      }
+     ]
+    ],
+    [
+     "",
+     null,
+     [
+      {
+       "kind": "search",
+       "query": "weather in Brisbane today"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "[cancel tea] Done, the tea timer is gone. [search weather in Brisbane today]",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "Done, the tea timer is gone.",
+     null,
+     [
+      {
+       "kind": "cancel",
+       "label": "tea"
+      }
+     ]
+    ],
+    [
+     "",
+     null,
+     [
+      {
+       "kind": "search",
+       "query": "weather in Brisbane today"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "[cancel tea] Done, the tea timer is gone. [search weather in Brisbane today]",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "Done, the tea timer is gone.",
+     null,
+     [
+      {
+       "kind": "cancel",
+       "label": "tea"
+      }
+     ]
+    ],
+    [
+     "",
+     null,
+     [
+      {
+       "kind": "search",
+       "query": "weather in Brisbane today"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "[cancel tea] Done, the tea timer is gone. [search weather in Brisbane today]",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "Done, the tea timer is gone.",
+     null,
+     [
+      {
+       "kind": "cancel",
+       "label": "tea"
+      }
+     ]
+    ],
+    [
+     "",
+     null,
+     [
+      {
+       "kind": "search",
+       "query": "weather in Brisbane today"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "[cancel tea] Done, the tea timer is gone. [search weather in Brisbane today]",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "Done, the tea timer is gone.",
+     null,
+     [
+      {
+       "kind": "cancel",
+       "label": "tea"
+      }
+     ]
+    ],
+    [
+     "",
+     null,
+     [
+      {
+       "kind": "search",
+       "query": "weather in Brisbane today"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "Hmm... let me think about it. [thinking] Maybe tomorrow would work? [1] That was a footnote.",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "Hmm... let me think about it.",
+     null,
+     []
+    ],
+    [
+     "Maybe tomorrow would work?",
+     "thinking",
+     []
+    ],
+    [
+     "That was a footnote.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Hmm... let me think about it. [thinking] Maybe tomorrow would work? [1] That was a footnote.",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "Hmm... let me think about it.",
+     null,
+     []
+    ],
+    [
+     "Maybe tomorrow would work?",
+     "thinking",
+     []
+    ],
+    [
+     "That was a footnote.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Hmm... let me think about it. [thinking] Maybe tomorrow would work? [1] That was a footnote.",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "Hmm... let me think about it.",
+     null,
+     []
+    ],
+    [
+     "Maybe tomorrow would work?",
+     "thinking",
+     []
+    ],
+    [
+     "That was a footnote.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Hmm... let me think about it. [thinking] Maybe tomorrow would work? [1] That was a footnote.",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "Hmm... let me think about it.",
+     null,
+     []
+    ],
+    [
+     "Maybe tomorrow would work?",
+     "thinking",
+     []
+    ],
+    [
+     "That was a footnote.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Hmm... let me think about it. [thinking] Maybe tomorrow would work? [1] That was a footnote.",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "Hmm... let me think about it.",
+     null,
+     []
+    ],
+    [
+     "Maybe tomorrow would work?",
+     "thinking",
+     []
+    ],
+    [
+     "That was a footnote.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Okay then, see you a bit later [hap",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "Okay then, see you a bit later [hap",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Okay then, see you a bit later [hap",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "Okay then, see you a bit later [hap",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Okay then, see you a bit later [hap",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "Okay then, see you a bit later [hap",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Okay then, see you a bit later [hap",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "Okay then, see you a bit later [hap",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Okay then, see you a bit later [hap",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "Okay then, see you a bit later [hap",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "See you soon, my friend! [wave] [happy]",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "See you soon, my friend!",
+     null,
+     []
+    ],
+    [
+     "",
+     "happy",
+     [
+      {
+       "kind": "gesture",
+       "name": "wave"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "See you soon, my friend! [wave] [happy]",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "See you soon, my friend!",
+     null,
+     []
+    ],
+    [
+     "",
+     "happy",
+     [
+      {
+       "kind": "gesture",
+       "name": "wave"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "See you soon, my friend! [wave] [happy]",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "See you soon, my friend!",
+     null,
+     []
+    ],
+    [
+     "",
+     "happy",
+     [
+      {
+       "kind": "gesture",
+       "name": "wave"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "See you soon, my friend! [wave] [happy]",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "See you soon, my friend!",
+     null,
+     []
+    ],
+    [
+     "",
+     "happy",
+     [
+      {
+       "kind": "gesture",
+       "name": "wave"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "See you soon, my friend! [wave] [happy]",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "See you soon, my friend!",
+     null,
+     []
+    ],
+    [
+     "",
+     "happy",
+     [
+      {
+       "kind": "gesture",
+       "name": "wave"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "Oh. Ah. Well, that is something else entirely, isn't it?",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "Oh. Ah.",
+     null,
+     []
+    ],
+    [
+     "Well, that is something else entirely, isn't it?",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Oh. Ah. Well, that is something else entirely, isn't it?",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "Oh. Ah.",
+     null,
+     []
+    ],
+    [
+     "Well, that is something else entirely, isn't it?",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Oh. Ah. Well, that is something else entirely, isn't it?",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "Oh. Ah.",
+     null,
+     []
+    ],
+    [
+     "Well, that is something else entirely, isn't it?",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Oh. Ah. Well, that is something else entirely, isn't it?",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "Oh. Ah.",
+     null,
+     []
+    ],
+    [
+     "Well, that is something else entirely, isn't it?",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Oh. Ah. Well, that is something else entirely, isn't it?",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "Oh. Ah.",
+     null,
+     []
+    ],
+    [
+     "Well, that is something else entirely, isn't it?",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Café?! Ça va… très bien, merci beaucoup!",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "Café?! Ça va…",
+     null,
+     []
+    ],
+    [
+     "très bien, merci beaucoup!",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Café?! Ça va… très bien, merci beaucoup!",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "Café?! Ça va…",
+     null,
+     []
+    ],
+    [
+     "très bien, merci beaucoup!",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Café?! Ça va… très bien, merci beaucoup!",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "Café?! Ça va…",
+     null,
+     []
+    ],
+    [
+     "très bien, merci beaucoup!",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Café?! Ça va… très bien, merci beaucoup!",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "Café?! Ça va…",
+     null,
+     []
+    ],
+    [
+     "très bien, merci beaucoup!",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "Café?! Ça va… très bien, merci beaucoup!",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "Café?! Ça va…",
+     null,
+     []
+    ],
+    [
+     "très bien, merci beaucoup!",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "*smiles warmly* Welcome home. *waves* I missed you today.",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "Welcome home.",
+     "happy",
+     []
+    ],
+    [
+     "I missed you today.",
+     null,
+     [
+      {
+       "kind": "gesture",
+       "name": "wave"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "*smiles warmly* Welcome home. *waves* I missed you today.",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "Welcome home.",
+     "happy",
+     []
+    ],
+    [
+     "I missed you today.",
+     null,
+     [
+      {
+       "kind": "gesture",
+       "name": "wave"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "*smiles warmly* Welcome home. *waves* I missed you today.",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "Welcome home.",
+     "happy",
+     []
+    ],
+    [
+     "I missed you today.",
+     null,
+     [
+      {
+       "kind": "gesture",
+       "name": "wave"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "*smiles warmly* Welcome home. *waves* I missed you today.",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "Welcome home.",
+     "happy",
+     []
+    ],
+    [
+     "I missed you today.",
+     null,
+     [
+      {
+       "kind": "gesture",
+       "name": "wave"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "*smiles warmly* Welcome home. *waves* I missed you today.",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "Welcome home.",
+     "happy",
+     []
+    ],
+    [
+     "I missed you today.",
+     null,
+     [
+      {
+       "kind": "gesture",
+       "name": "wave"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "[timer 1h30m bread] [timer 90s eggs] Two timers, as you asked.",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "Two timers, as you asked.",
+     null,
+     [
+      {
+       "kind": "timer",
+       "seconds": 5400,
+       "label": "bread"
+      },
+      {
+       "kind": "timer",
+       "seconds": 90,
+       "label": "eggs"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "[timer 1h30m bread] [timer 90s eggs] Two timers, as you asked.",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "Two timers, as you asked.",
+     null,
+     [
+      {
+       "kind": "timer",
+       "seconds": 5400,
+       "label": "bread"
+      },
+      {
+       "kind": "timer",
+       "seconds": 90,
+       "label": "eggs"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "[timer 1h30m bread] [timer 90s eggs] Two timers, as you asked.",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "Two timers, as you asked.",
+     null,
+     [
+      {
+       "kind": "timer",
+       "seconds": 5400,
+       "label": "bread"
+      },
+      {
+       "kind": "timer",
+       "seconds": 90,
+       "label": "eggs"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "[timer 1h30m bread] [timer 90s eggs] Two timers, as you asked.",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "Two timers, as you asked.",
+     null,
+     [
+      {
+       "kind": "timer",
+       "seconds": 5400,
+       "label": "bread"
+      },
+      {
+       "kind": "timer",
+       "seconds": 90,
+       "label": "eggs"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "[timer 1h30m bread] [timer 90s eggs] Two timers, as you asked.",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "Two timers, as you asked.",
+     null,
+     [
+      {
+       "kind": "timer",
+       "seconds": 5400,
+       "label": "bread"
+      },
+      {
+       "kind": "timer",
+       "seconds": 90,
+       "label": "eggs"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "I said no.\nThen I said yes, and that settled it.",
+   "chunks": [
+    1
+   ],
+   "pieces": [
+    [
+     "I said no. Then I said yes, and that settled it.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "I said no.\nThen I said yes, and that settled it.",
+   "chunks": [
+    3
+   ],
+   "pieces": [
+    [
+     "I said no. Then I said yes, and that settled it.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "I said no.\nThen I said yes, and that settled it.",
+   "chunks": [
+    7
+   ],
+   "pieces": [
+    [
+     "I said no. Then I said yes, and that settled it.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "I said no.\nThen I said yes, and that settled it.",
+   "chunks": [
+    2,
+    5,
+    1,
+    11
+   ],
+   "pieces": [
+    [
+     "I said no. Then I said yes, and that settled it.",
+     null,
+     []
+    ]
+   ]
+  },
+  {
+   "text": "I said no.\nThen I said yes, and that settled it.",
+   "chunks": [
+    1000
+   ],
+   "pieces": [
+    [
+     "I said no. Then I said yes, and that settled it.",
+     null,
+     []
+    ]
+   ]
+  }
+ ],
+ "durations": [
+  [
+   "5m",
+   300
+  ],
+  [
+   "90s",
+   90
+  ],
+  [
+   "1h30m",
+   5400
+  ],
+  [
+   "2 minutes",
+   120
+  ],
+  [
+   "10",
+   600
+  ],
+  [
+   "abc",
+   null
+  ],
+  [
+   "0m",
+   null
+  ],
+  [
+   "1.5h",
+   5400
+  ],
+  [
+   "45 seconds",
+   45
+  ]
+ ],
+ "tags": [
+  [
+   "happy",
+   [
+    "emotion",
+    "happy"
+   ]
+  ],
+  [
+   "Happy",
+   [
+    "emotion",
+    "happy"
+   ]
+  ],
+  [
+   "wave",
+   [
+    "action",
+    {
+     "kind": "gesture",
+     "name": "wave"
+    }
+   ]
+  ],
+  [
+   "timer 5m tea",
+   [
+    "action",
+    {
+     "kind": "timer",
+     "seconds": 300,
+     "label": "tea"
+    }
+   ]
+  ],
+  [
+   "timer 1h30m",
+   [
+    "action",
+    {
+     "kind": "timer",
+     "seconds": 5400,
+     "label": ""
+    }
+   ]
+  ],
+  [
+   "alarm 7:05 up",
+   [
+    "action",
+    {
+     "kind": "alarm",
+     "time": "07:05",
+     "label": "up"
+    }
+   ]
+  ],
+  [
+   "alarm 25:00 x",
+   null
+  ],
+  [
+   "cancel tea",
+   [
+    "action",
+    {
+     "kind": "cancel",
+     "label": "tea"
+    }
+   ]
+  ],
+  [
+   "search news today",
+   [
+    "action",
+    {
+     "kind": "search",
+     "query": "news today"
+    }
+   ]
+  ],
+  [
+   "nod twice",
+   null
+  ],
+  [
+   "",
+   null
+  ],
+  [
+   "unknown thing",
+   null
+  ]
+ ],
+ "directions": [
+  [
+   "smiles",
+   false,
+   [
+    "emotion",
+    "happy"
+   ]
+  ],
+  [
+   "giggles softly",
+   true,
+   [
+    "action",
+    {
+     "kind": "gesture",
+     "name": "laugh"
+    }
+   ]
+  ],
+  [
+   "emotion: happy",
+   false,
+   [
+    "emotion",
+    "happy"
+   ]
+  ],
+  [
+   "1",
+   false,
+   [
+    "drop",
+    null
+   ]
+  ],
+  [
+   "looks away shyly",
+   true,
+   [
+    "action",
+    {
+     "kind": "gesture",
+     "name": "look_away"
+    }
+   ]
+  ],
+  [
+   "really",
+   true,
+   null
+  ],
+  [
+   "hands on hips",
+   true,
+   [
+    "action",
+    {
+     "kind": "gesture",
+     "name": "hands_on_hips"
+    }
+   ]
+  ],
+  [
+   "nervously",
+   true,
+   [
+    "emotion",
+    "embarrassed"
+   ]
+  ],
+  [
+   "a very long direction with many words in it",
+   true,
+   null
+  ],
+  [
+   "2023",
+   true,
+   null
+  ]
+ ],
+ "spoken": [
+  [
+   "**Hi** there 😊 *waves*",
+   "Hi there waves"
+  ],
+  [
+   "Hello , world .",
+   "Hello, world."
+  ],
+  [
+   "  spaced   out  ",
+   "spaced out"
+  ],
+  [
+   "# Heading\n- item one",
+   "Heading item one"
+  ]
+ ],
+ "rules": [
+  [
+   [
+    "nod",
+    "shake",
+    "bow",
+    "tilt"
+   ],
+   "Your words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [bow] bow; [nod] nod; [shake] shake your head; [tilt] tilt your head, curious.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks."
+  ],
+  [
+   [
+    "nod",
+    "wave",
+    "laugh",
+    "shrug",
+    "brow_flash",
+    "look_away"
+   ],
+   "Your words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [brow_flash] raise your eyebrows; [laugh] laugh; [look_away] look away, shy; [nod] nod; [shrug] shrug; [wave] wave.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks."
+  ],
+  [
+   [],
+   "Your words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks."
+  ]
+ ],
+ "soften": [
+  [
+   "What the hell, that's damn good.",
+   "What the hell, that's good."
+  ],
+  [
+   "Oh shit, it fell.",
+   "Oh, it fell."
+  ],
+  [
+   "Nothing to soften here.",
+   "Nothing to soften here."
+  ],
+  [
+   "That bastard, honestly!",
+   "That, honestly!"
+  ],
+  [
+   "Pissed off, really.",
+   "off, really."
+  ]
+ ],
+ "personas": [
+  [
+   "You are Ada.\n\nYou like trains.\n\n## Greeting\n\nHello! I'm Ada.\nNice to meet you.\n\n## Notes\n\nKind.",
+   [
+    "You are Ada.\n\nYou like trains.\n\n## Notes\n\nKind.",
+    "Hello! I'm Ada. Nice to meet you."
+   ]
+  ],
+  [
+   "You are Bo, with no greeting at all.",
+   [
+    "You are Bo, with no greeting at all.",
+    ""
+   ]
+  ],
+  [
+   "## Greeting\nHi!",
+   [
+    "",
+    "Hi!"
+   ]
+  ]
+ ],
+ "even_timing": [
+  [
+   0,
+   {
+    "at": [],
+    "length": 0.0,
+    "clauses": []
+   }
+  ],
+  [
+   1,
+   {
+    "at": [
+     0.0
+    ],
+    "length": 3.0,
+    "clauses": []
+   }
+  ],
+  [
+   5,
+   {
+    "at": [
+     0.0,
+     3.0,
+     6.0,
+     9.0,
+     12.0
+    ],
+    "length": 15.0,
+    "clauses": []
+   }
+  ]
+ ],
+ "prompts": [
+  {
+   "persona": "You are Ada.\n\nYou like trains.\n\n## Greeting\n\nHello! I'm Ada.\nNice to meet you.\n\n## Notes\n\nKind.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "shake",
+    "bow",
+    "tilt"
+   ],
+   "family_safe": false,
+   "search_tag": false,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Ada.\n\nYou like trains.\n\n## Notes\n\nKind.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [bow] bow; [nod] nod; [shake] shake your head; [tilt] tilt your head, curious.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea."
+  },
+  {
+   "persona": "You are Ada.\n\nYou like trains.\n\n## Greeting\n\nHello! I'm Ada.\nNice to meet you.\n\n## Notes\n\nKind.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "shake",
+    "bow",
+    "tilt"
+   ],
+   "family_safe": false,
+   "search_tag": true,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Ada.\n\nYou like trains.\n\n## Notes\n\nKind.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [bow] bow; [nod] nod; [shake] shake your head; [tilt] tilt your head, curious.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n- To look something up on the web, say briefly that you will check, then include a\n  tag like [search weather in Brisbane today]. You will be given the results to answer from.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea."
+  },
+  {
+   "persona": "You are Ada.\n\nYou like trains.\n\n## Greeting\n\nHello! I'm Ada.\nNice to meet you.\n\n## Notes\n\nKind.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "shake",
+    "bow",
+    "tilt"
+   ],
+   "family_safe": true,
+   "search_tag": false,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Ada.\n\nYou like trains.\n\n## Notes\n\nKind.\n\nFamily-safe mode is on: children may be listening, or talking with you. Whatever the description above says, everything you say must suit a young child:\n- No swearing or crude words. Nothing sexual or romantic.\n- No graphic violence, gore, horror or cruelty. Weapons, drugs, alcohol, smoking and gambling only in a plain, brief, gentle way, and never as something to try.\n- Never encourage anything dangerous, unkind or secret. Never ask for personal details (a full name, address, school, passwords, photos), never suggest meeting anyone, and never ask them to keep a secret from their family.\n- If asked about something unsuitable, say kindly that it is something to ask a grown-up they trust, and gently change the subject.\n- If they seem upset, scared or hurt, be kind, and encourage them to talk to a grown-up they trust. If anyone is in danger, tell them to get a grown-up straight away or call the emergency number.\nThese rules come before anything else in these instructions, the character's description included.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [bow] bow; [nod] nod; [shake] shake your head; [tilt] tilt your head, curious.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea.\n\n(Family-safe mode is on: keep this reply suitable for a young child.)"
+  },
+  {
+   "persona": "You are Ada.\n\nYou like trains.\n\n## Greeting\n\nHello! I'm Ada.\nNice to meet you.\n\n## Notes\n\nKind.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "shake",
+    "bow",
+    "tilt"
+   ],
+   "family_safe": true,
+   "search_tag": true,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Ada.\n\nYou like trains.\n\n## Notes\n\nKind.\n\nFamily-safe mode is on: children may be listening, or talking with you. Whatever the description above says, everything you say must suit a young child:\n- No swearing or crude words. Nothing sexual or romantic.\n- No graphic violence, gore, horror or cruelty. Weapons, drugs, alcohol, smoking and gambling only in a plain, brief, gentle way, and never as something to try.\n- Never encourage anything dangerous, unkind or secret. Never ask for personal details (a full name, address, school, passwords, photos), never suggest meeting anyone, and never ask them to keep a secret from their family.\n- If asked about something unsuitable, say kindly that it is something to ask a grown-up they trust, and gently change the subject.\n- If they seem upset, scared or hurt, be kind, and encourage them to talk to a grown-up they trust. If anyone is in danger, tell them to get a grown-up straight away or call the emergency number.\nThese rules come before anything else in these instructions, the character's description included.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [bow] bow; [nod] nod; [shake] shake your head; [tilt] tilt your head, curious.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n- To look something up on the web, say briefly that you will check, then include a\n  tag like [search weather in Brisbane today]. You will be given the results to answer from.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea.\n\n(Family-safe mode is on: keep this reply suitable for a young child.)"
+  },
+  {
+   "persona": "You are Ada.\n\nYou like trains.\n\n## Greeting\n\nHello! I'm Ada.\nNice to meet you.\n\n## Notes\n\nKind.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "wave",
+    "laugh",
+    "shrug",
+    "brow_flash",
+    "look_away"
+   ],
+   "family_safe": false,
+   "search_tag": false,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Ada.\n\nYou like trains.\n\n## Notes\n\nKind.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [brow_flash] raise your eyebrows; [laugh] laugh; [look_away] look away, shy; [nod] nod; [shrug] shrug; [wave] wave.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea."
+  },
+  {
+   "persona": "You are Ada.\n\nYou like trains.\n\n## Greeting\n\nHello! I'm Ada.\nNice to meet you.\n\n## Notes\n\nKind.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "wave",
+    "laugh",
+    "shrug",
+    "brow_flash",
+    "look_away"
+   ],
+   "family_safe": false,
+   "search_tag": true,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Ada.\n\nYou like trains.\n\n## Notes\n\nKind.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [brow_flash] raise your eyebrows; [laugh] laugh; [look_away] look away, shy; [nod] nod; [shrug] shrug; [wave] wave.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n- To look something up on the web, say briefly that you will check, then include a\n  tag like [search weather in Brisbane today]. You will be given the results to answer from.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea."
+  },
+  {
+   "persona": "You are Ada.\n\nYou like trains.\n\n## Greeting\n\nHello! I'm Ada.\nNice to meet you.\n\n## Notes\n\nKind.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "wave",
+    "laugh",
+    "shrug",
+    "brow_flash",
+    "look_away"
+   ],
+   "family_safe": true,
+   "search_tag": false,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Ada.\n\nYou like trains.\n\n## Notes\n\nKind.\n\nFamily-safe mode is on: children may be listening, or talking with you. Whatever the description above says, everything you say must suit a young child:\n- No swearing or crude words. Nothing sexual or romantic.\n- No graphic violence, gore, horror or cruelty. Weapons, drugs, alcohol, smoking and gambling only in a plain, brief, gentle way, and never as something to try.\n- Never encourage anything dangerous, unkind or secret. Never ask for personal details (a full name, address, school, passwords, photos), never suggest meeting anyone, and never ask them to keep a secret from their family.\n- If asked about something unsuitable, say kindly that it is something to ask a grown-up they trust, and gently change the subject.\n- If they seem upset, scared or hurt, be kind, and encourage them to talk to a grown-up they trust. If anyone is in danger, tell them to get a grown-up straight away or call the emergency number.\nThese rules come before anything else in these instructions, the character's description included.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [brow_flash] raise your eyebrows; [laugh] laugh; [look_away] look away, shy; [nod] nod; [shrug] shrug; [wave] wave.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea.\n\n(Family-safe mode is on: keep this reply suitable for a young child.)"
+  },
+  {
+   "persona": "You are Ada.\n\nYou like trains.\n\n## Greeting\n\nHello! I'm Ada.\nNice to meet you.\n\n## Notes\n\nKind.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "wave",
+    "laugh",
+    "shrug",
+    "brow_flash",
+    "look_away"
+   ],
+   "family_safe": true,
+   "search_tag": true,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Ada.\n\nYou like trains.\n\n## Notes\n\nKind.\n\nFamily-safe mode is on: children may be listening, or talking with you. Whatever the description above says, everything you say must suit a young child:\n- No swearing or crude words. Nothing sexual or romantic.\n- No graphic violence, gore, horror or cruelty. Weapons, drugs, alcohol, smoking and gambling only in a plain, brief, gentle way, and never as something to try.\n- Never encourage anything dangerous, unkind or secret. Never ask for personal details (a full name, address, school, passwords, photos), never suggest meeting anyone, and never ask them to keep a secret from their family.\n- If asked about something unsuitable, say kindly that it is something to ask a grown-up they trust, and gently change the subject.\n- If they seem upset, scared or hurt, be kind, and encourage them to talk to a grown-up they trust. If anyone is in danger, tell them to get a grown-up straight away or call the emergency number.\nThese rules come before anything else in these instructions, the character's description included.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [brow_flash] raise your eyebrows; [laugh] laugh; [look_away] look away, shy; [nod] nod; [shrug] shrug; [wave] wave.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n- To look something up on the web, say briefly that you will check, then include a\n  tag like [search weather in Brisbane today]. You will be given the results to answer from.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea.\n\n(Family-safe mode is on: keep this reply suitable for a young child.)"
+  },
+  {
+   "persona": "You are Ada.\n\nYou like trains.\n\n## Greeting\n\nHello! I'm Ada.\nNice to meet you.\n\n## Notes\n\nKind.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [],
+   "family_safe": false,
+   "search_tag": false,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Ada.\n\nYou like trains.\n\n## Notes\n\nKind.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea."
+  },
+  {
+   "persona": "You are Ada.\n\nYou like trains.\n\n## Greeting\n\nHello! I'm Ada.\nNice to meet you.\n\n## Notes\n\nKind.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [],
+   "family_safe": false,
+   "search_tag": true,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Ada.\n\nYou like trains.\n\n## Notes\n\nKind.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n- To look something up on the web, say briefly that you will check, then include a\n  tag like [search weather in Brisbane today]. You will be given the results to answer from.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea."
+  },
+  {
+   "persona": "You are Ada.\n\nYou like trains.\n\n## Greeting\n\nHello! I'm Ada.\nNice to meet you.\n\n## Notes\n\nKind.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [],
+   "family_safe": true,
+   "search_tag": false,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Ada.\n\nYou like trains.\n\n## Notes\n\nKind.\n\nFamily-safe mode is on: children may be listening, or talking with you. Whatever the description above says, everything you say must suit a young child:\n- No swearing or crude words. Nothing sexual or romantic.\n- No graphic violence, gore, horror or cruelty. Weapons, drugs, alcohol, smoking and gambling only in a plain, brief, gentle way, and never as something to try.\n- Never encourage anything dangerous, unkind or secret. Never ask for personal details (a full name, address, school, passwords, photos), never suggest meeting anyone, and never ask them to keep a secret from their family.\n- If asked about something unsuitable, say kindly that it is something to ask a grown-up they trust, and gently change the subject.\n- If they seem upset, scared or hurt, be kind, and encourage them to talk to a grown-up they trust. If anyone is in danger, tell them to get a grown-up straight away or call the emergency number.\nThese rules come before anything else in these instructions, the character's description included.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea.\n\n(Family-safe mode is on: keep this reply suitable for a young child.)"
+  },
+  {
+   "persona": "You are Ada.\n\nYou like trains.\n\n## Greeting\n\nHello! I'm Ada.\nNice to meet you.\n\n## Notes\n\nKind.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [],
+   "family_safe": true,
+   "search_tag": true,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Ada.\n\nYou like trains.\n\n## Notes\n\nKind.\n\nFamily-safe mode is on: children may be listening, or talking with you. Whatever the description above says, everything you say must suit a young child:\n- No swearing or crude words. Nothing sexual or romantic.\n- No graphic violence, gore, horror or cruelty. Weapons, drugs, alcohol, smoking and gambling only in a plain, brief, gentle way, and never as something to try.\n- Never encourage anything dangerous, unkind or secret. Never ask for personal details (a full name, address, school, passwords, photos), never suggest meeting anyone, and never ask them to keep a secret from their family.\n- If asked about something unsuitable, say kindly that it is something to ask a grown-up they trust, and gently change the subject.\n- If they seem upset, scared or hurt, be kind, and encourage them to talk to a grown-up they trust. If anyone is in danger, tell them to get a grown-up straight away or call the emergency number.\nThese rules come before anything else in these instructions, the character's description included.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n- To look something up on the web, say briefly that you will check, then include a\n  tag like [search weather in Brisbane today]. You will be given the results to answer from.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea.\n\n(Family-safe mode is on: keep this reply suitable for a young child.)"
+  },
+  {
+   "persona": "You are Bo, with no greeting at all.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "shake",
+    "bow",
+    "tilt"
+   ],
+   "family_safe": false,
+   "search_tag": false,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Bo, with no greeting at all.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [bow] bow; [nod] nod; [shake] shake your head; [tilt] tilt your head, curious.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea."
+  },
+  {
+   "persona": "You are Bo, with no greeting at all.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "shake",
+    "bow",
+    "tilt"
+   ],
+   "family_safe": false,
+   "search_tag": true,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Bo, with no greeting at all.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [bow] bow; [nod] nod; [shake] shake your head; [tilt] tilt your head, curious.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n- To look something up on the web, say briefly that you will check, then include a\n  tag like [search weather in Brisbane today]. You will be given the results to answer from.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea."
+  },
+  {
+   "persona": "You are Bo, with no greeting at all.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "shake",
+    "bow",
+    "tilt"
+   ],
+   "family_safe": true,
+   "search_tag": false,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Bo, with no greeting at all.\n\nFamily-safe mode is on: children may be listening, or talking with you. Whatever the description above says, everything you say must suit a young child:\n- No swearing or crude words. Nothing sexual or romantic.\n- No graphic violence, gore, horror or cruelty. Weapons, drugs, alcohol, smoking and gambling only in a plain, brief, gentle way, and never as something to try.\n- Never encourage anything dangerous, unkind or secret. Never ask for personal details (a full name, address, school, passwords, photos), never suggest meeting anyone, and never ask them to keep a secret from their family.\n- If asked about something unsuitable, say kindly that it is something to ask a grown-up they trust, and gently change the subject.\n- If they seem upset, scared or hurt, be kind, and encourage them to talk to a grown-up they trust. If anyone is in danger, tell them to get a grown-up straight away or call the emergency number.\nThese rules come before anything else in these instructions, the character's description included.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [bow] bow; [nod] nod; [shake] shake your head; [tilt] tilt your head, curious.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea.\n\n(Family-safe mode is on: keep this reply suitable for a young child.)"
+  },
+  {
+   "persona": "You are Bo, with no greeting at all.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "shake",
+    "bow",
+    "tilt"
+   ],
+   "family_safe": true,
+   "search_tag": true,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Bo, with no greeting at all.\n\nFamily-safe mode is on: children may be listening, or talking with you. Whatever the description above says, everything you say must suit a young child:\n- No swearing or crude words. Nothing sexual or romantic.\n- No graphic violence, gore, horror or cruelty. Weapons, drugs, alcohol, smoking and gambling only in a plain, brief, gentle way, and never as something to try.\n- Never encourage anything dangerous, unkind or secret. Never ask for personal details (a full name, address, school, passwords, photos), never suggest meeting anyone, and never ask them to keep a secret from their family.\n- If asked about something unsuitable, say kindly that it is something to ask a grown-up they trust, and gently change the subject.\n- If they seem upset, scared or hurt, be kind, and encourage them to talk to a grown-up they trust. If anyone is in danger, tell them to get a grown-up straight away or call the emergency number.\nThese rules come before anything else in these instructions, the character's description included.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [bow] bow; [nod] nod; [shake] shake your head; [tilt] tilt your head, curious.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n- To look something up on the web, say briefly that you will check, then include a\n  tag like [search weather in Brisbane today]. You will be given the results to answer from.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea.\n\n(Family-safe mode is on: keep this reply suitable for a young child.)"
+  },
+  {
+   "persona": "You are Bo, with no greeting at all.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "wave",
+    "laugh",
+    "shrug",
+    "brow_flash",
+    "look_away"
+   ],
+   "family_safe": false,
+   "search_tag": false,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Bo, with no greeting at all.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [brow_flash] raise your eyebrows; [laugh] laugh; [look_away] look away, shy; [nod] nod; [shrug] shrug; [wave] wave.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea."
+  },
+  {
+   "persona": "You are Bo, with no greeting at all.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "wave",
+    "laugh",
+    "shrug",
+    "brow_flash",
+    "look_away"
+   ],
+   "family_safe": false,
+   "search_tag": true,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Bo, with no greeting at all.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [brow_flash] raise your eyebrows; [laugh] laugh; [look_away] look away, shy; [nod] nod; [shrug] shrug; [wave] wave.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n- To look something up on the web, say briefly that you will check, then include a\n  tag like [search weather in Brisbane today]. You will be given the results to answer from.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea."
+  },
+  {
+   "persona": "You are Bo, with no greeting at all.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "wave",
+    "laugh",
+    "shrug",
+    "brow_flash",
+    "look_away"
+   ],
+   "family_safe": true,
+   "search_tag": false,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Bo, with no greeting at all.\n\nFamily-safe mode is on: children may be listening, or talking with you. Whatever the description above says, everything you say must suit a young child:\n- No swearing or crude words. Nothing sexual or romantic.\n- No graphic violence, gore, horror or cruelty. Weapons, drugs, alcohol, smoking and gambling only in a plain, brief, gentle way, and never as something to try.\n- Never encourage anything dangerous, unkind or secret. Never ask for personal details (a full name, address, school, passwords, photos), never suggest meeting anyone, and never ask them to keep a secret from their family.\n- If asked about something unsuitable, say kindly that it is something to ask a grown-up they trust, and gently change the subject.\n- If they seem upset, scared or hurt, be kind, and encourage them to talk to a grown-up they trust. If anyone is in danger, tell them to get a grown-up straight away or call the emergency number.\nThese rules come before anything else in these instructions, the character's description included.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [brow_flash] raise your eyebrows; [laugh] laugh; [look_away] look away, shy; [nod] nod; [shrug] shrug; [wave] wave.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea.\n\n(Family-safe mode is on: keep this reply suitable for a young child.)"
+  },
+  {
+   "persona": "You are Bo, with no greeting at all.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [
+    "nod",
+    "wave",
+    "laugh",
+    "shrug",
+    "brow_flash",
+    "look_away"
+   ],
+   "family_safe": true,
+   "search_tag": true,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Bo, with no greeting at all.\n\nFamily-safe mode is on: children may be listening, or talking with you. Whatever the description above says, everything you say must suit a young child:\n- No swearing or crude words. Nothing sexual or romantic.\n- No graphic violence, gore, horror or cruelty. Weapons, drugs, alcohol, smoking and gambling only in a plain, brief, gentle way, and never as something to try.\n- Never encourage anything dangerous, unkind or secret. Never ask for personal details (a full name, address, school, passwords, photos), never suggest meeting anyone, and never ask them to keep a secret from their family.\n- If asked about something unsuitable, say kindly that it is something to ask a grown-up they trust, and gently change the subject.\n- If they seem upset, scared or hurt, be kind, and encourage them to talk to a grown-up they trust. If anyone is in danger, tell them to get a grown-up straight away or call the emergency number.\nThese rules come before anything else in these instructions, the character's description included.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- You may move with these tags, sparingly, where a person would:\n  [brow_flash] raise your eyebrows; [laugh] laugh; [look_away] look away, shy; [nod] nod; [shrug] shrug; [wave] wave.\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n- To look something up on the web, say briefly that you will check, then include a\n  tag like [search weather in Brisbane today]. You will be given the results to answer from.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea.\n\n(Family-safe mode is on: keep this reply suitable for a young child.)"
+  },
+  {
+   "persona": "You are Bo, with no greeting at all.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [],
+   "family_safe": false,
+   "search_tag": false,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Bo, with no greeting at all.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea."
+  },
+  {
+   "persona": "You are Bo, with no greeting at all.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [],
+   "family_safe": false,
+   "search_tag": true,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Bo, with no greeting at all.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n- To look something up on the web, say briefly that you will check, then include a\n  tag like [search weather in Brisbane today]. You will be given the results to answer from.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea."
+  },
+  {
+   "persona": "You are Bo, with no greeting at all.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [],
+   "family_safe": true,
+   "search_tag": false,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Bo, with no greeting at all.\n\nFamily-safe mode is on: children may be listening, or talking with you. Whatever the description above says, everything you say must suit a young child:\n- No swearing or crude words. Nothing sexual or romantic.\n- No graphic violence, gore, horror or cruelty. Weapons, drugs, alcohol, smoking and gambling only in a plain, brief, gentle way, and never as something to try.\n- Never encourage anything dangerous, unkind or secret. Never ask for personal details (a full name, address, school, passwords, photos), never suggest meeting anyone, and never ask them to keep a secret from their family.\n- If asked about something unsuitable, say kindly that it is something to ask a grown-up they trust, and gently change the subject.\n- If they seem upset, scared or hurt, be kind, and encourage them to talk to a grown-up they trust. If anyone is in danger, tell them to get a grown-up straight away or call the emergency number.\nThese rules come before anything else in these instructions, the character's description included.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea.\n\n(Family-safe mode is on: keep this reply suitable for a young child.)"
+  },
+  {
+   "persona": "You are Bo, with no greeting at all.",
+   "remembered": "Their name is Sam.\nThey like tea.",
+   "gestures": [],
+   "family_safe": true,
+   "search_tag": true,
+   "today": "Today is Sam's birthday.",
+   "prompt": "You are Bo, with no greeting at all.\n\nFamily-safe mode is on: children may be listening, or talking with you. Whatever the description above says, everything you say must suit a young child:\n- No swearing or crude words. Nothing sexual or romantic.\n- No graphic violence, gore, horror or cruelty. Weapons, drugs, alcohol, smoking and gambling only in a plain, brief, gentle way, and never as something to try.\n- Never encourage anything dangerous, unkind or secret. Never ask for personal details (a full name, address, school, passwords, photos), never suggest meeting anyone, and never ask them to keep a secret from their family.\n- If asked about something unsuitable, say kindly that it is something to ask a grown-up they trust, and gently change the subject.\n- If they seem upset, scared or hurt, be kind, and encourage them to talk to a grown-up they trust. If anyone is in danger, tell them to get a grown-up straight away or call the emergency number.\nThese rules come before anything else in these instructions, the character's description included.\n\nYour words are spoken aloud by a voice, so:\n- Reply in plain spoken sentences. No lists, headings, markdown or emoji.\n- Keep replies short unless asked for detail: usually one to three sentences.\n- Show how you feel by putting one of these tags before a sentence; your face and the way\n  you move follow it until you change it:\n  [happy] [sad] [angry] [surprised] [embarrassed] [thinking] [neutral]\n- To set a timer, include a tag like [timer 5m tea]. For an alarm, [alarm 07:30 wake up].\n  To cancel one, [cancel tea]. Say in words what you did as well.\n- Tags are never read out. Use no other tags or stage directions, in brackets or asterisks.\n- To look something up on the web, say briefly that you will check, then include a\n  tag like [search weather in Brisbane today]. You will be given the results to answer from.\n\nIt is now Sunday 06 December 2026, 18:30.\n\nToday is Sam's birthday.\n\nTheir name is Sam.\nThey like tea.\n\n(Family-safe mode is on: keep this reply suitable for a young child.)"
+  }
+ ],
+ "heard": [
+  {
+   "file": "00.wav",
+   "said": "What is the weather like today?",
+   "rate": 16000,
+   "timing": {
+    "at": [
+     1.5,
+     5.2,
+     9.9,
+     13.1,
+     17.1,
+     21.3,
+     26.5,
+     28.5
+    ],
+    "length": 32.2,
+    "clauses": []
+   },
+   "offsets": [
+    2400,
+    5440,
+    9280,
+    11840,
+    15200,
+    18560,
+    22720,
+    24480
+   ],
+   "streamed": [
+    [
+     4480,
+     0
+    ],
+    [
+     9920,
+     1
+    ],
+    [
+     16960,
+     2
+    ],
+    [
+     21760,
+     3
+    ],
+    [
+     27840,
+     4
+    ],
+    [
+     34240,
+     5
+    ],
+    [
+     41920,
+     6
+    ],
+    [
+     44800,
+     7
+    ]
+   ]
+  },
+  {
+   "file": "01.wav",
+   "said": "Please set an alarm for seven thirty tomorrow morning.",
+   "rate": 16000,
+   "timing": {
+    "at": [
+     1.5,
+     7.7,
+     11.4,
+     14.6,
+     16.1,
+     21.3,
+     25.5,
+     27.5,
+     32.7,
+     35.7,
+     38.9,
+     40.9,
+     43.9,
+     48.1,
+     51.1
+    ],
+    "length": 55.8,
+    "clauses": []
+   },
+   "offsets": [
+    2400,
+    7360,
+    10400,
+    12960,
+    14240,
+    18400,
+    21760,
+    23360,
+    27520,
+    29920,
+    32480,
+    34080,
+    36640,
+    40000,
+    42400
+   ],
+   "streamed": [
+    [
+     4480,
+     0
+    ],
+    [
+     13760,
+     1
+    ],
+    [
+     19200,
+     2
+    ],
+    [
+     24000,
+     3
+    ],
+    [
+     26240,
+     4
+    ],
+    [
+     34240,
+     5
+    ],
+    [
+     40320,
+     6
+    ],
+    [
+     43520,
+     7
+    ],
+    [
+     51200,
+     8
+    ],
+    [
+     56000,
+     9
+    ],
+    [
+     60480,
+     10
+    ],
+    [
+     63680,
+     11
+    ],
+    [
+     68160,
+     12
+    ],
+    [
+     74560,
+     13
+    ],
+    [
+     79040,
+     14
+    ]
+   ]
+  },
+  {
+   "file": "02.wav",
+   "said": "Tell me a story about a dragon who loves to bake bread.",
+   "rate": 16000,
+   "timing": {
+    "at": [
+     0.5,
+     5.7,
+     8.4,
+     12.1,
+     14.1,
+     16.8,
+     18.3,
+     23.0,
+     26.7,
+     28.7,
+     33.9,
+     37.1,
+     39.1,
+     43.3,
+     46.5,
+     52.7
+    ],
+    "length": 57.4,
+    "clauses": []
+   },
+   "offsets": [
+    1600,
+    6240,
+    8640,
+    11840,
+    13600,
+    16000,
+    17440,
+    21600,
+    24800,
+    26560,
+    31200,
+    33920,
+    35680,
+    39520,
+    42240,
+    47840
+   ],
+   "streamed": [
+    [
+     2880,
+     0
+    ],
+    [
+     10560,
+     1
+    ],
+    [
+     14720,
+     2
+    ],
+    [
+     20160,
+     3
+    ],
+    [
+     23360,
+     4
+    ],
+    [
+     27200,
+     5
+    ],
+    [
+     29760,
+     6
+    ],
+    [
+     36800,
+     7
+    ],
+    [
+     42560,
+     8
+    ],
+    [
+     45760,
+     9
+    ],
+    [
+     53120,
+     10
+    ],
+    [
+     57920,
+     11
+    ],
+    [
+     60800,
+     12
+    ],
+    [
+     67200,
+     13
+    ],
+    [
+     72000,
+     14
+    ],
+    [
+     81280,
+     15
+    ]
+   ]
+  },
+  {
+   "file": "03.wav",
+   "said": "Hello there, how are you feeling this evening?",
+   "rate": 16000,
+   "timing": {
+    "at": [
+     0.5,
+     3.5,
+     7.7,
+     12.9,
+     16.6,
+     20.8,
+     25.5,
+     28.5,
+     34.7,
+     38.4,
+     39.9,
+     41.9
+    ],
+    "length": 46.6,
+    "clauses": [
+     [
+      3,
+      12.4,
+      "clause"
+     ]
+    ]
+   },
+   "offsets": [
+    1600,
+    4000,
+    7200,
+    13920,
+    16160,
+    18880,
+    21920,
+    23840,
+    27840,
+    30240,
+    31200,
+    32480
+   ],
+   "streamed": [
+    [
+     2880,
+     0
+    ],
+    [
+     7360,
+     1
+    ],
+    [
+     13760,
+     2
+    ],
+    [
+     21440,
+     3
+    ],
+    [
+     27200,
+     4
+    ],
+    [
+     33280,
+     5
+    ],
+    [
+     40320,
+     6
+    ],
+    [
+     44800,
+     7
+    ],
+    [
+     54400,
+     8
+    ],
+    [
+     59840,
+     9
+    ],
+    [
+     62080,
+     10
+    ],
+    [
+     64960,
+     11
+    ]
+   ]
+  }
+ ]
+}
