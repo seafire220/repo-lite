@@ -8,21 +8,29 @@ C++20 with nothing board-specific: the same code runs in the tests on a computer
 | `src/lite/core/planner.*` | The speech planner: each sentence's syllables and mouth shapes (from the spelling: Lite never uses espeak-ng, which is GPL), its clauses, and the movements that go with its meaning (a nod on "yes", a tilt at a question, a wave on hello), within a budget; the feeling its words suggest | `performance.py` (Planner, guess_feeling) |
 | `src/lite/core/pyrandom.hpp` | Python's random numbers (the Mersenne Twister, as CPython seeds and draws it), so the planner chooses as Standard's does | Python's `random` |
 | `src/lite/core/llm.*` | The language model's client: requests for OpenAI-compatible services (OpenAI, Groq, OpenRouter, Gemini, a server on the owner's computer) and for Claude (Anthropic's Messages API), and their replies streamed in as server-sent events; reasoning models' thinking left unsaid; errors in the owner's words. No network inside: the board's HTTP client carries the requests | `providers.py`, `anthropic_llm.py` |
+| `src/lite/core/voice.*` | The character's voice: every voice service Standard has (ElevenLabs, Cartesia, Fish Audio, Inworld AI, MiniMax, Deepgram, Google Cloud, and OpenAI's speech API with any service or computer that speaks it), each asked for 16-bit sound at 24 kHz and streamed as it comes (raw, base64 lines, hex events or a WAV, as each sends it), and each service's list of voices to choose from | `providers.py` (the `*TTS` classes) |
+| `src/lite/core/listen.*` | Listening through a service: a recording sent as a WAV file to any OpenAI-compatible transcription service (Groq's, free with the buyer's own free key; OpenAI's; a Whisper server on the buyer's computer), its words read back | `providers.py` (`OpenAICompatibleSTT`) |
 
 The buyer's keys go only into a request's headers; nothing meant for logs ever holds them (tested).
 
 ## How it is checked
 
-- The planner against the main project's recording of its own (`shared/studio/fixtures/lite/planner.json`, from
-  its `core/tests/test_lite_fixtures.py`): Python's random numbers bit for bit, 27 sentences planned alike
-  (syllables, gestures, timing, clauses), 9 feelings guessed alike (`tests/test_planner.cpp`).
+- The planner against a recording of Standard's own planner (`fixtures/planner.json`, made by
+  `tools/record_standard/record_planner.py` from a checkout of the main project): Python's random numbers bit for
+  bit, 27 sentences planned alike (syllables, gestures, timing, clauses), 9 feelings guessed alike
+  (`tests/test_planner.cpp`).
 - The language models' client against canned replies in each service's format, cut into pieces at awkward places,
   and the think filter case by case against Standard's (`tests/test_llm.cpp`).
+- The voices and listening against canned replies in each service's own format, cut into pieces at awkward places
+  (a sample split between pieces, base64 and hex split mid-character, MiniMax's repeated last event, refusals
+  inside a 200 reply), each service's request as Standard sends it, and the key kept out of anything meant for
+  logs (`tests/test_voice.cpp`).
 
 ## Still to come (step 3 of the plan)
 
-Speech recognition and voices (the buyer's services; Standard's free on-device voice is too heavy for the chip),
-where each syllable is heard in the voice's sound (`performance.py`'s syllable marks), the conversation itself
+Listening on the board itself, free (decision L-010: BabyTalk's speech-to-text, to be built into the firmware),
+voice cloning from the settings page, where each syllable is heard in the voice's sound (`performance.py`'s
+syllable marks), the conversation itself
 (listening, the reply streamed sentence by sentence to the voice and the stage), memory on the microSD card, the
 character file (`.char`) read on the board, and the settings page's API, so Character Studio's "Send to device"
 works as it does with Standard.

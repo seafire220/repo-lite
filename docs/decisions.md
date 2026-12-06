@@ -125,3 +125,30 @@ those still hold here unless one of these says otherwise.
 - Checked: `docs/06-real-characters.md`: the eleven picture-made test characters and Inochi2D's example model Aka,
   still and through a whole conversation, side by side with Standard's stage; and a made-up hand-rigged character
   (`fixtures/rig/`) in Lite's tests against Standard's own pictures of it.
+
+## L-010 — Voices and listening: Standard's services, and free listening on the board
+
+- Date: 2026-12-06
+- Decision, voices: Lite speaks with every voice service Standard has, with the buyer's own key: ElevenLabs,
+  Cartesia, Fish Audio, Inworld AI, MiniMax, Deepgram, Google Cloud, and OpenAI's speech API with any service or
+  computer that speaks it (a voice server on the buyer's own computer is free). Each is asked for 16-bit sound at
+  24 kHz, so the board plays it as it comes with no decoder (`core/src/lite/core/voice.*`). Cloning a voice comes
+  with the settings page, as on Standard. A free voice on the board itself is still open: Standard's (Piper, with
+  espeak-ng) is too heavy for the chip and GPL; BabyTalk's sanoTTS voices would fit but parts of them are GPL-3.0
+  until their author says otherwise; CMU Flite (BSD-style) fits and is free but sounds robotic. To decide with the
+  owner once the board is here.
+- Decision, listening: two ways, the buyer's choice. On the board, free and private, with no key: BabyTalk's
+  speech-to-text (github.com/tlack/babytalk, MIT; its model is NVIDIA's Citrinet-256, CC-BY-4.0, which needs only
+  credit), English only and of basic accuracy (6 to 8 words wrong in 100 on clean read speech, many more in a noisy
+  room, by its author's measurements), a 6 MB model read in place from flash, about half a second for a 4-second
+  sentence on the P4. It also scores any phrase given as text, so it is a candidate for the wake word too (L-005).
+  Through a service, any OpenAI-compatible transcription service (`core/src/lite/core/listen.*`, as Standard's):
+  Groq's Whisper, free with the buyer's own free key (the best free choice: a free Groq account allows about two
+  hours of speech an hour, by third-party reports), OpenAI's, or a Whisper server on the buyer's own computer.
+- Not chosen: esp32-pie-asr (github.com/BoumedineBillal/esp32-pie-asr, Apache-2.0; Banafo's Kroko model,
+  CC-BY-SA 4.0), which is far more accurate (4.3 words wrong in 100) and streams as one speaks, but needs 27 of the
+  board's 32 MB of memory and both cores while it listens, leaving too little for the character. To look at again
+  if a board with more memory is chosen. Whisper and Moonshine (Standard's on-device recogniser) are too large for
+  the chip.
+- Why: the owner asked for Standard's voice services on Lite, and for a free way to listen if one could be found,
+  else a service with the buyer's own key: both are here.
