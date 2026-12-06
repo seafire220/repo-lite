@@ -1,0 +1,5 @@
+dependencies:
+  idf: ">=5.5.5"
+  # The board's screen, touch and sound (Apache-2.0; its sound driver, esp_codec_dev, is under Espressif's
+  # modified MIT licence, for use on Espressif chips: docs/decisions.md, L-007).
+  waveshare/esp32_p4_wifi6_touch_lcd_7b: "^3.0.2"

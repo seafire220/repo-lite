@@ -1,0 +1,44 @@
+name: Firmware
+
+# Builds the firmware for the ESP32-P4 with ESP-IDF (the board's package needs 5.5.5 or newer): the stage and
+# core compiled for the chip, with the board's screen. The built firmware is kept on the run's page (Artifacts).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+    paths: ["firmware/**", "stage/**", "core/**", "shared/**", ".github/workflows/firmware.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build for the ESP32-P4
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: release-v5.5
+          target: esp32p4
+          path: firmware
+
+      - name: Keep the firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: lite-firmware
+          path: |
+            firmware/build/lite.bin
+            firmware/build/bootloader/bootloader.bin
+            firmware/build/partition_table/partition-table.bin
+            firmware/build/flasher_args.json
+          retention-days: 14

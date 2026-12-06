@@ -74,3 +74,20 @@ those still hold here unless one of these says otherwise.
   triangles cost little next to filling the pixels, so thinning the meshes would lose more than it saves.
 - To measure on the board (step 5): frame time at 1024x600 with both cores, and which of the planned speed-ups
   it needs (fixed-point sampling, the chip's vector instructions, skipping unchanged strips).
+
+## L-007 — The firmware uses the board maker's package for the screen, touch and sound
+
+- Date: 2026-12-06
+- Decision: the firmware (ESP-IDF 5.5.5 or newer, `firmware/`) takes the board's screen, touch and sound from
+  Waveshare's board package for the 7B in Espressif's component registry (`waveshare/esp32_p4_wifi6_touch_lcd_7b`,
+  Apache-2.0), with its panel driver (EK79007, Apache-2.0), touch driver (GT911, Apache-2.0) and LVGL (MIT). The
+  character is drawn by Lite's own renderer, a strip at a time, straight to the screen; LVGL is there for the
+  on-screen controls later.
+- Licences: all permissive. One to note: the sound driver the package brings in (`espressif/esp_codec_dev`) is
+  under Espressif's modified MIT licence, which allows use only with Espressif chips. Lite runs on one, so it
+  allows what we do, but it is not one of the licences CLAUDE.md names; to confirm with the lawyer's list (the main
+  project's docs/34-licences.md). If it is not accepted, the codec chips (ES8311, ES7210) are simple enough to
+  drive directly over I2C and I2S.
+- Why: the maker's package knows the board's wiring (pins, the panel's start-up sequence, the codecs), which
+  cannot be checked without the board; using it keeps the first firmware close to working when the board
+  arrives. The GitHub build checks that the stage and core compile for the chip on every push.

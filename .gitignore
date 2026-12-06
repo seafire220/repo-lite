@@ -2,3 +2,8 @@
 /build/
 /build-*/
 __pycache__/
+/firmware/build/
+/firmware/managed_components/
+/firmware/sdkconfig
+/firmware/sdkconfig.old
+/firmware/dependencies.lock
