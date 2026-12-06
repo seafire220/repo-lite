@@ -1,0 +1,178 @@
+#include "lite/stage.hpp"
+
+#include <cstdio>
+
+namespace lite {
+
+namespace {
+
+std::string number(float v) {
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%.6g", static_cast<double>(v));
+    return buf;
+}
+
+}  // namespace
+
+Stage::Stage(const Puppet& puppet, Library library, Options options)
+    : puppet_(puppet),
+      options_(options),
+      mapper_(Mapper::automatic(puppet)),
+      behaviour_(options.seed),
+      motion_(std::move(library), [this](const char* key) { return mapper_.drives(key); }, options.seed),
+      overrides_(puppet),
+      physics_(puppet),
+      pose_(puppet),
+      animated_(puppet.defaults()),
+      values_(puppet.defaults()) {
+    behaviour_.set_idle_motion(!options.still);
+    // Each gesture a little different every time (unless holding still, for comparisons).
+    motion_.set_variation(!options.still);
+    // Lite's puppets close their eyes by fading drawn lids, like Standard's Inochi2D puppets: no half-closed rest.
+    behaviour_.set_smooth_eyelids(false);
+    motion_.set_smooth_eyelids(false);
+    pose_.update(values_);
+}
+
+bool Stage::set_mapping(const json::Value& spec, std::string& error) {
+    Mapper m;
+    if (!Mapper::with_overrides(puppet_, spec, m, error)) return false;
+    mapper_ = std::move(m);
+    return true;
+}
+
+void Stage::emit(const std::string& json) {
+    if (on_event) on_event(json);
+}
+
+void Stage::react(std::span<const char* const> reactions) {
+    for (const char* name : reactions)
+        if (motion_.react(name)) emit("{\"event\":\"gesture\",\"name\":" + json::quote(name) + ",\"cause\":\"reaction\"}");
+}
+
+void Stage::gesture_event(const std::string& name, const char* cause, const Start& s, bool report_skipped) {
+    std::string base = "{\"event\":\"gesture\",\"name\":" + json::quote(name) + ",\"cause\":\"" + cause + "\"";
+    switch (s.what) {
+        case Start::What::Now: emit(base + "}"); break;
+        case Start::What::Instead: emit(base + ",\"played\":" + json::quote(motion_.clip_name(s.clip)) + "}"); break;
+        case Start::What::Queued: emit("{\"event\":\"gesture_waiting\",\"name\":" + json::quote(name) + "}"); break;
+        case Start::What::Skipped:
+            if (report_skipped)
+                emit("{\"event\":\"gesture_skipped\",\"name\":" + json::quote(name) + ",\"cause\":\"" + cause +
+                     "\",\"why\":" + json::quote(s.why) + "}");
+            break;
+    }
+}
+
+void Stage::handle(const Command& c) {
+    std::string error;
+    switch (c.kind) {
+        case Command::Kind::Mouth: behaviour_.set_mouth(c.a); break;
+        case Command::Kind::State:
+            if (c.state != State::Speaking) speech_.stop();
+            if (c.state != behaviour_.state()) {
+                behaviour_.set_state(c.state);
+                emit(std::string("{\"event\":\"state\",\"state\":\"") + state_name(c.state) + "\"}");
+                auto reactions = director_.on_state(c.state);
+                react(reactions);
+            }
+            break;
+        case Command::Kind::Clock: director_.set_clock(c.a); break;
+        case Command::Kind::Poke: {
+            auto reactions = director_.poke();
+            react(reactions);
+            break;
+        }
+        case Command::Kind::Heard:
+            heard_ = c.a;
+            director_.hear(c.a);
+            break;
+        case Command::Kind::Temperament:
+            director_.set_temperament(c.a, c.b);
+            motion_.set_expressiveness(c.b);
+            break;
+        case Command::Kind::GesturesOff: motion_.set_disabled(c.names); break;
+        case Command::Kind::Define: {
+            std::string name;
+            if (!motion_.define(c.entry, name, error)) emit("{\"event\":\"error\",\"message\":" + json::quote(error) + "}");
+            break;
+        }
+        case Command::Kind::Undefine:
+            if (!motion_.undefine(c.name, error)) emit("{\"event\":\"error\",\"message\":" + json::quote(error) + "}");
+            break;
+        case Command::Kind::Describe: break;   // the library's description: with the core's settings page, later
+        case Command::Kind::Look: behaviour_.set_look(c.a, c.b); break;
+        case Command::Kind::Blink: behaviour_.blink_now(); break;
+        case Command::Kind::Set:
+            if (!overrides_.set(c.name, c.a, c.ease))
+                emit("{\"event\":\"error\",\"message\":" + json::quote("this puppet has no parameter '" + c.name + "'") + "}");
+            break;
+        case Command::Kind::Unset: overrides_.clear(c.name, c.ease); break;
+        case Command::Kind::ClearAll: overrides_.clear_all(c.ease); break;
+        case Command::Kind::Emotion: {
+            std::optional<std::string> started;
+            if (!motion_.set_emotion(c.name, c.a, started, error)) {
+                emit("{\"event\":\"error\",\"message\":" + json::quote(error) + "}");
+                break;
+            }
+            emit("{\"event\":\"emotion\",\"emotion\":" + json::quote(c.name) + ",\"intensity\":" + number(c.a) + "}");
+            if (started) emit("{\"event\":\"gesture\",\"name\":" + json::quote(*started) + ",\"cause\":\"emotion\"}");
+            break;
+        }
+        case Command::Kind::Gesture: {
+            Start s;
+            if (!motion_.play(c.name, c.a, s, error)) emit("{\"event\":\"error\",\"message\":" + json::quote(error) + "}");
+            else gesture_event(c.name, "command", s, true);
+            break;
+        }
+        case Command::Kind::RandomGestures: motion_.set_random(c.on); break;
+        case Command::Kind::Perform: speech_.start(c.perf); break;
+        case Command::Kind::Syllable:
+            for (const auto& [name, strength] : speech_.syllable(c.index)) {
+                Start s;
+                if (!motion_.suggest(name, strength, s, error)) continue;
+                if (s.what != Start::What::Queued) gesture_event(name, "speech", s, true);
+            }
+            break;
+        case Command::Kind::Quit: quit_ = true; break;
+    }
+}
+
+void Stage::tick(float dt) {
+    Direction direction = director_.update(dt);
+    react(direction.reactions);
+    for (const auto& [name, strength] : direction.responses) {
+        Start s;
+        std::string error;
+        if (!motion_.suggest(name, strength, s, error)) continue;
+        if (s.what == Start::What::Now || s.what == Start::What::Instead) {
+            emit("{\"event\":\"gesture\",\"name\":" + json::quote(name) + ",\"cause\":\"listening\"}");
+        } else if (s.what == Start::What::Skipped) {
+            emit("{\"event\":\"gesture_skipped\",\"name\":" + json::quote(name) + ",\"cause\":\"listening\",\"why\":" +
+                 json::quote(s.why) + "}");
+        }
+    }
+    motion_.set_idle(direction.idle, direction.mood_share);
+    motion_.set_pace(direction.pace);
+    motion_.set_resting(direction.resting);
+    auto [energy, beats] = motion_.style();
+    behaviour_.set_style(energy * direction.liveliness, beats);
+    behaviour_.set_drowsy(direction.drowsy);
+    controls_ = behaviour_.update(dt);
+    if (auto started = motion_.apply(dt, controls_, behaviour_.state(), !options_.still))
+        emit("{\"event\":\"gesture\",\"name\":" + json::quote(started->first) + ",\"cause\":\"" + started->second + "\"}");
+    speech_.apply(dt, behaviour_.state() == State::Speaking, controls_);
+
+    // The puppet's settings: its defaults, what the controls reach, the overrides on top.
+    animated_ = puppet_.defaults();
+    mapper_.resolve(controls_, animated_);
+    overrides_.apply(dt, animated_);
+    // Then, as Standard's renderer does: the joints at these settings, the hair swinging from them (its settings
+    // replaced), and every part at the result.
+    values_ = animated_;
+    pose_.update_nodes(values_);
+    physics_.step(pose_, values_, dt);
+    pose_.update(values_);
+}
+
+}  // namespace lite

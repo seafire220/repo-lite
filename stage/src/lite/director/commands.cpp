@@ -1,0 +1,195 @@
+#include "lite/director/commands.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace lite {
+
+namespace {
+
+constexpr float DEFAULT_EASE = 0.25f;
+
+bool whole(const json::Value& v, uint64_t& out) {
+    double d = v.number(-1.0);
+    if (!v.is_number() || d < 0.0 || d != std::floor(d) || d > 1e15) return false;
+    out = static_cast<uint64_t>(d);
+    return true;
+}
+
+bool parse_performance(const json::Value& v, Performance& perf, std::string& error) {
+    if (!v["syllables"].is_string()) return error = "\"perform\" needs \"syllables\"", false;
+    const std::string& s = v["syllables"].string();
+    if (s.size() > 2000 || !std::all_of(s.begin(), s.end(), [](char c) { return std::string_view("aeiou").find(c) != std::string_view::npos; }))
+        return error = "\"syllables\" must be letters a, e, i, o and u", false;
+    perf.syllables = s;
+    perf.events.clear();
+    for (const auto& e : v["events"].items()) {
+        if (!e.is_array() || e.size() != 3) return error = "each event is [syllable, gesture, strength]", false;
+        uint64_t at;
+        if (!whole(e[0], at)) return error = "an event's syllable must be a number", false;
+        if (!e[1].is_string()) return error = "an event names a gesture", false;
+        if (!e[2].is_number()) return error = "an event's strength must be a number", false;
+        perf.events.emplace_back(static_cast<size_t>(at), e[1].string(), std::clamp(static_cast<float>(e[2].number()), 0.0f, 1.5f));
+    }
+    return true;
+}
+
+}  // namespace
+
+bool parse_command_line(std::string_view line, std::optional<float>& at, std::vector<Command>& out, std::string& error) {
+    json::Value v;
+    std::string why;
+    at.reset();
+    out.clear();
+    if (!json::parse(line, v, &why)) return error = "not valid JSON: " + why, false;
+    if (!v.is_object()) return error = "a command must be a JSON object", false;
+    float ease = DEFAULT_EASE, intensity = 1.0f;
+    if (const json::Value* e = v.find("ease")) {
+        if (!e->is_number() || e->number() < 0.0) return error = "\"ease\" must be a number of seconds, 0 or more", false;
+        ease = static_cast<float>(e->number());
+    }
+    if (const json::Value* i = v.find("intensity")) {
+        if (!i->is_number() || i->number() < 0.0 || i->number() > 1.0) return error = "\"intensity\" must be between 0 and 1", false;
+        intensity = static_cast<float>(i->number());
+    }
+    std::vector<const std::pair<std::string, json::Value>*> members;
+    for (const auto& m : v.members()) members.push_back(&m);
+    std::stable_sort(members.begin(), members.end(), [](auto* a, auto* b) { return a->first < b->first; });
+    for (const auto* member : members) {
+        const std::string& key = member->first;
+        const json::Value& val = member->second;
+        Command c;
+        c.ease = ease;
+        if (key == "at") {
+            if (!val.is_number()) return error = "\"at\" must be a number", false;
+            at = static_cast<float>(val.number());
+            continue;
+        } else if (key == "ease" || key == "intensity") {
+            continue;
+        } else if (key == "emotion" || key == "gesture") {
+            if (!val.is_string()) return error = "\"" + key + "\" must be a name", false;
+            c.kind = key == "emotion" ? Command::Kind::Emotion : Command::Kind::Gesture;
+            c.name = val.string();
+            c.a = intensity;
+        } else if (key == "random_gestures") {
+            if (!val.is_bool()) return error = "\"random_gestures\" must be true or false", false;
+            c.kind = Command::Kind::RandomGestures;
+            c.on = val.boolean();
+        } else if (key == "set") {
+            if (!val.is_object()) return error = "\"set\" must be an object of parameter names and values", false;
+            std::vector<const std::pair<std::string, json::Value>*> items;
+            for (const auto& m : val.members()) items.push_back(&m);
+            std::stable_sort(items.begin(), items.end(), [](auto* a, auto* b) { return a->first < b->first; });
+            for (const auto* item : items) {
+                Command s;
+                s.ease = ease;
+                s.name = item->first;
+                if (item->second.is_null()) {
+                    s.kind = Command::Kind::Unset;
+                } else if (item->second.is_number()) {
+                    s.kind = Command::Kind::Set;
+                    s.a = static_cast<float>(item->second.number());
+                } else if (item->second.is_array() && item->second.size() == 2 && item->second[0].is_number() &&
+                           item->second[1].is_number()) {
+                    s.kind = Command::Kind::Set;   // Lite's settings have one axis: the first number
+                    s.a = static_cast<float>(item->second[0].number());
+                } else {
+                    return error = "a \"set\" value must be a number, [x, y] or null", false;
+                }
+                out.push_back(std::move(s));
+            }
+            continue;
+        } else if (key == "clear" || key == "poke" || key == "blink" || key == "describe" || key == "quit") {
+            if (!val.boolean(false)) continue;   // only true asks for it
+            c.kind = key == "clear" ? Command::Kind::ClearAll : key == "poke" ? Command::Kind::Poke
+                   : key == "blink" ? Command::Kind::Blink : key == "describe" ? Command::Kind::Describe : Command::Kind::Quit;
+        } else if (key == "mouth") {
+            if (!val.is_number()) return error = "\"mouth\" must be a number", false;
+            c.kind = Command::Kind::Mouth;
+            c.a = static_cast<float>(val.number());
+        } else if (key == "syllable") {
+            uint64_t k;
+            if (!whole(val, k)) return error = "\"syllable\" must be a number", false;
+            c.kind = Command::Kind::Syllable;
+            c.index = static_cast<size_t>(k);
+        } else if (key == "perform") {
+            c.kind = Command::Kind::Perform;
+            if (!parse_performance(val, c.perf, error)) return false;
+        } else if (key == "clock") {
+            if (!val.is_number() || val.number() < 0.0 || val.number() >= 24.0) return error = "\"clock\" must be the hour, 0 to 24", false;
+            c.kind = Command::Kind::Clock;
+            c.a = static_cast<float>(val.number());
+        } else if (key == "heard") {
+            if (!val.is_number()) return error = "\"heard\" must be a number", false;
+            c.kind = Command::Kind::Heard;
+            c.a = static_cast<float>(std::clamp(val.number(), 0.0, 1.0));
+        } else if (key == "temperament") {
+            if (!val["energy"].is_number()) return error = "\"temperament\" needs \"energy\"", false;
+            if (!val["expressiveness"].is_number()) return error = "\"temperament\" needs \"expressiveness\"", false;
+            c.kind = Command::Kind::Temperament;
+            c.a = static_cast<float>(std::clamp(val["energy"].number(), 0.4, 1.6));
+            c.b = static_cast<float>(std::clamp(val["expressiveness"].number(), 0.4, 1.6));
+        } else if (key == "define") {
+            if (!val.is_object()) return error = "\"define\" is a library entry with its \"name\"", false;
+            c.kind = Command::Kind::Define;
+            c.entry = val;
+        } else if (key == "undefine") {
+            if (!val.is_string()) return error = "\"undefine\" names a gesture", false;
+            c.kind = Command::Kind::Undefine;
+            c.name = val.string();
+        } else if (key == "gestures_off") {
+            if (!val.is_array()) return error = "\"gestures_off\" must be a list of names", false;
+            c.kind = Command::Kind::GesturesOff;
+            for (const auto& n : val.items())
+                if (n.is_string() && c.names.size() < 100) c.names.push_back(n.string());
+        } else if (key == "state") {
+            if (!val.is_string()) return error = "\"state\" must be a string", false;
+            auto s = parse_state(val.string());
+            if (!s) return error = "unknown state '" + val.string() + "'", false;
+            c.kind = Command::Kind::State;
+            c.state = *s;
+        } else if (key == "look") {
+            if (!val.is_array() || val.size() != 2) return error = "\"look\" must be [x, y]", false;
+            if (!val[0].is_number() || !val[1].is_number()) return error = "\"look\" must hold numbers", false;
+            c.kind = Command::Kind::Look;
+            c.a = static_cast<float>(val[0].number());
+            c.b = static_cast<float>(val[1].number());
+        } else {
+            return error = "unknown field '" + key + "'", false;
+        }
+        out.push_back(std::move(c));
+    }
+    return true;
+}
+
+bool Script::parse(std::string_view text, std::string& error) {
+    items_.clear();
+    next_ = 0;
+    size_t line_number = 0;
+    while (!text.empty()) {
+        size_t end = text.find('\n');
+        std::string_view line = text.substr(0, end);
+        text = end == std::string_view::npos ? std::string_view() : text.substr(end + 1);
+        ++line_number;
+        while (!line.empty() && (line.front() == ' ' || line.front() == '\t' || line.front() == '\r')) line.remove_prefix(1);
+        while (!line.empty() && (line.back() == ' ' || line.back() == '\t' || line.back() == '\r')) line.remove_suffix(1);
+        if (line.empty() || line.front() == '#') continue;
+        std::optional<float> at;
+        std::vector<Command> commands;
+        std::string why;
+        if (!parse_command_line(line, at, commands, why))
+            return error = "script line " + std::to_string(line_number) + ": " + why, false;
+        if (!at) return error = "script line " + std::to_string(line_number) + ": missing \"at\"", false;
+        for (auto& c : commands) items_.emplace_back(*at, std::move(c));
+    }
+    std::stable_sort(items_.begin(), items_.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    return true;
+}
+
+std::vector<Command> Script::take_due(float t) {
+    std::vector<Command> out;
+    while (next_ < items_.size() && items_[next_].first <= t) out.push_back(items_[next_++].second);
+    return out;
+}
+
+}  // namespace lite

@@ -6,6 +6,9 @@
 //                                             (studio/fixtures/lite in shared/), each beside Standard's picture
 //   lite-host bench PUPPET.lpup [--size WxH] [--frames N] [--strip ROWS] [--nearest]
 //                                             time per frame on this computer, the head turning and blinking
+//   lite-host play PUPPET.lpup LIBRARY.json SCRIPT.jsonl OUT_DIR [--size WxH] [--frames N] [--every K]
+//                                             the character living through a script of the core's commands,
+//                                             with the animation director: every K-th frame as a picture
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -20,6 +23,7 @@
 #include "lite/physics.hpp"
 #include "lite/puppet.hpp"
 #include "lite/raster.hpp"
+#include "lite/stage.hpp"
 #include "scene.hpp"
 
 using namespace lite;
@@ -32,7 +36,8 @@ int usage() {
         "  lite-host render PUPPET.lpup OUT.png [--size WxH] [--view X0,Y0,X1,Y1] [--background RRGGBB]\n"
         "                   [--set NAME=VALUE]... [--nearest] [--strip ROWS]\n"
         "  lite-host frames FIXTURE_DIR OUT_DIR\n"
-        "  lite-host bench PUPPET.lpup [--size WxH] [--frames N] [--strip ROWS] [--nearest]\n",
+        "  lite-host bench PUPPET.lpup [--size WxH] [--frames N] [--strip ROWS] [--nearest]\n"
+        "  lite-host play PUPPET.lpup LIBRARY.json SCRIPT.jsonl OUT_DIR [--size WxH] [--frames N] [--every K]\n",
         stderr);
     return 2;
 }
@@ -50,7 +55,7 @@ std::unique_ptr<Puppet> load(const std::string& path) {
 }
 
 struct Options {
-    int width = 600, height = 800, frames = 300, strip = 0;
+    int width = 600, height = 800, frames = 300, strip = 0, every = 1;
     bool have_view = false, nearest = false;
     std::array<float, 4> view{};
     uint32_t background = rgba(32, 32, 40);
@@ -81,6 +86,9 @@ bool parse_options(int argc, char** argv, int first, Options& o) {
         } else if (a == "--strip") {
             const char* v = value();
             if (!v || (o.strip = std::atoi(v)) <= 0) return false;
+        } else if (a == "--every") {
+            const char* v = value();
+            if (!v || (o.every = std::atoi(v)) <= 0) return false;
         } else if (a == "--frames") {
             const char* v = value();
             if (!v || (o.frames = std::atoi(v)) <= 0) return false;
@@ -205,6 +213,50 @@ int bench(int argc, char** argv) {
     return 0;
 }
 
+int play(int argc, char** argv) {
+    Options o;
+    if (argc < 6 || !parse_options(argc, argv, 6, o)) return usage();
+    auto puppet = load(argv[2]);
+    if (!puppet) return 1;
+    std::string library_text, script_text, error;
+    Library library;
+    Script script;
+    if (!host::read_text(argv[3], library_text) || !Library::parse(library_text, library, error)) {
+        std::fprintf(stderr, "%s: %s\n", argv[3], error.empty() ? "cannot read it" : error.c_str());
+        return 1;
+    }
+    if (!host::read_text(argv[4], script_text) || !script.parse(script_text, error)) {
+        std::fprintf(stderr, "%s: %s\n", argv[4], error.empty() ? "cannot read it" : error.c_str());
+        return 1;
+    }
+    std::string out = argv[5];
+    std::filesystem::create_directories(out);
+    Stage stage(*puppet, std::move(library));
+    stage.on_event = [](const std::string& line) { std::printf("%s\n", line.c_str()); };
+    Renderer renderer(*puppet);
+    Camera camera = Camera::fit(puppet->bounds, o.width, o.height);
+    host::Picture picture;
+    picture.width = o.width;
+    picture.height = o.height;
+    picture.pixels.resize(static_cast<size_t>(o.width) * o.height);
+    const float dt = 1.0f / 30.0f;
+    float t = 0.0f;
+    for (int f = 0; f < o.frames && !stage.quit(); ++f) {
+        t += dt;
+        for (const Command& c : script.take_due(t)) stage.handle(c);
+        stage.tick(dt);
+        if (f % o.every) continue;
+        renderer.prepare(stage.pose(), camera, o.width, o.height);
+        Surface s{picture.pixels.data(), o.width, o.height, o.width};
+        clear(s, o.background);
+        renderer.draw(s, 0);
+        char name[32];
+        std::snprintf(name, sizeof name, "/%05d.png", f);
+        host::write_png(out + name, picture);
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -213,5 +265,6 @@ int main(int argc, char** argv) {
     if (command == "render") return render(argc, argv);
     if (command == "frames") return frames(argc, argv);
     if (command == "bench") return bench(argc, argv);
+    if (command == "play") return play(argc, argv);
     return usage();
 }

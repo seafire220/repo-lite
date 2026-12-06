@@ -4,6 +4,13 @@ add_library(lite_stage STATIC
   src/lite/puppet.cpp
   src/lite/physics.cpp
   src/lite/raster.cpp
+  src/lite/stage.cpp
+  src/lite/director/behaviour.cpp
+  src/lite/director/commands.cpp
+  src/lite/director/director.cpp
+  src/lite/director/mapping.cpp
+  src/lite/director/motion.cpp
+  src/lite/director/speech.cpp
 )
 target_include_directories(lite_stage PUBLIC src)
 target_compile_options(lite_stage PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)

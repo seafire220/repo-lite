@@ -11,7 +11,8 @@ keys, the same memory, and the same character files from Character Studio.
 
 **Status:** being built, on a computer first (no board yet). Done: Lite's puppet file, made by Character Studio
 in the main project; the stage's puppet, hair physics and renderer, which draw the test character the same as
-Standard's stage, pose for pose. The plan: [`docs/01-plan.md`](docs/01-plan.md). Decisions:
+Standard's stage, pose for pose; and Standard's animation director rewritten for the chip, which moves the test
+character exactly as Standard's does, frame for frame. The plan: [`docs/01-plan.md`](docs/01-plan.md). Decisions:
 [`docs/decisions.md`](docs/decisions.md). The research handoff it started from:
 [`docs/handoff-2026-11-28-esp32p4.md`](docs/handoff-2026-11-28-esp32p4.md).
 
@@ -32,11 +33,12 @@ cmake --build build
 ```
 
 `./build/host/lite-host` draws a puppet as the board will (`render`), sets the test character's poses beside
-Standard's pictures of them (`frames`), and times frames (`bench`); run it with no arguments for how.
+Standard's pictures of them (`frames`), times frames (`bench`), and plays a script of the core's commands with the
+animation director, frame by frame (`play`); run it with no arguments for how.
 
 | Folder | What |
 |---|---|
-| [`stage/`](stage/README.md) | The stage: the puppet file, its pose maths and hair physics, the renderer (and, next, the animation director). C++20, nothing board-specific |
+| [`stage/`](stage/README.md) | The stage: the puppet file, its pose maths and hair physics, the renderer, and the animation director. C++20, nothing board-specific |
 | `host/` | The Linux runner, and reading and writing pictures for it and the tests (stb, never in the firmware) |
 | `tests/` | The tests, run on every push by the **Stage** check |
 
