@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
 
       - name: Tools
-        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build libcurl4-openssl-dev
 
       # The board's listening model (9.8 MB, not kept in the repository), for its tests.
       - name: Speech model, cached

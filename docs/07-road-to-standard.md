@@ -28,6 +28,12 @@ computer first: Lite's stage and core are portable C++ with nothing board-specif
   the diary, what each reply is given, the model's work), matching a recording of Standard's own over a fortnight
   step by step; characters opened, checked and installed on the card as Character Studio Lite checks them; the
   settings and keys with Standard's names and checks, matching its store change for change.
+- **The settings page.** Standard's API routes with Standard's answers, and the page itself for what Lite has
+  (home, characters with the guided persona form, memory, AI services with their tests and lists, the device's
+  settings, the password). Standard's own Character Studio sends a character to it unchanged (checked with its
+  send code against `lite-host serve`); a browser goes through every section in CI. `lite-host serve` runs the
+  page and the whole core on a computer, with the real AI services or a stand-in for them; the page is built into
+  the firmware, with the adapter that serves it from the board's web server.
 - **The board.** The firmware shows the test character on the screen; it is built for the chip on every push.
 
 ## Every Standard feature, and Lite's
@@ -38,7 +44,7 @@ end. "Not on Lite" says why.
 | Area | Standard | Lite now | Lite's plan |
 |---|---|---|---|
 | **Setting up** | Wi-Fi from a hotspot and a QR card on the screen; the settings page at companion.local | – | 2: the board's hotspot, QR codes drawn on its screen, Wi-Fi also typed on the touch screen |
-| **Settings page** | Characters, voices, AI services, memory, your day, updates, backups, licences | – | 1: the same API routes (so Character Studio's "Send to device" works with both), the page served from flash |
+| **Settings page** | Characters, voices, AI services, memory, your day, updates, backups, licences | Standard's routes and answers for what Lite has, and the page (home, characters, the persona form, memory, AI services with tests, the device, the password, the licences' notices), built into the firmware; `lite-host serve` on a computer | 1: each section as its feature comes (your day, backgrounds, movement, backups); 2: served over the board's Wi-Fi |
 | **Talking** | Listen button, tap, its name (wake word) | The conversation and taking turns, as Standard's, checked with stand-in services; listening through a service or on the board | 2: the microphones, echo cancellation, the button and taps; 3: its name as wake word, by BabyTalk's phrase scorer on the same model (any name, no training, no fee) |
 | **Captions, microphone off shown** | Text and icons over the character | – | 1: the stage's overlays; 2: the microphone switch |
 | **Asking for things** | Timers, alarms, weather, the time, what it remembers | – | 1 |
@@ -60,7 +66,7 @@ end. "Not on Lite" says why.
 | **Privacy and keys** | Keys only on the device, never shown again | The clients keep keys out of logs (tested) | 2: flash and settings encryption on the chip |
 | **Software updates** | Signed, with rollback | – | 2: two firmware slots, the same Ed25519 signatures, from the owner's update repository |
 | **Backup** | Download and restore | – | 1 |
-| **Licences** | A tab listing everything shipped | `docs/05-licences.md` | 1: the same tab |
+| **Licences** | A tab listing everything shipped | `docs/05-licences.md`, served by the page at `/licences` from the firmware | Done |
 | **USB to a laptop** | A network over USB | – | 3 |
 | **Free voice on the device** | Piper | – | Open: Piper needs espeak-ng (GPL); a permissive voice small enough for the chip is still to be found (L-010) |
 
@@ -76,7 +82,8 @@ end. "Not on Lite" says why.
    `conversation.py` do), speech text (tags, emoji, what is said and what is shown), the persona, temperament and
    meaning-based gestures, reading Lite's character file on the device, the settings store, memory on the microSD
    card, your day, family-safe mode, backups. Checked against stand-in services, as Standard's core is.
-3. *The settings page:* the API (Standard's routes, so Character Studio's "Send to device" works), then the page.
+3. *The settings page:* the API (Standard's routes, so Character Studio's "Send to device" works), then the page
+   (both done for what Lite has; each further section comes with its feature).
 
 **Phase 2, on the board.** The screen (portrait as well as landscape, turned by the chip's picture processor),
 touch, sound in and out with echo cancellation, Wi-Fi and its setup, the microSD card, encrypted settings, signed

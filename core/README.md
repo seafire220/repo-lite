@@ -22,6 +22,11 @@ C++20 with nothing board-specific: the same code runs in the tests on a computer
 | `src/lite/core/characters.*` | The characters on the card: Lite's character files opened (a zip, through miniz) and checked as Character Studio Lite checks them, installed, replaced (what was chosen on this device kept), removed; what is chosen for each on the device | `characters.py`, Character Studio Lite's `lite_package.py` |
 | `src/lite/core/settings.*` | The settings (Standard's names and limits, every change checked) and the buyer's keys (kept apart, never given back, taken out of anything logged) | `store.py` |
 | `src/lite/core/files.*` | Files written so a power cut leaves the old version or the new, on the card's FAT (which cannot rename onto a file) as on a computer | `store.write_atomic` |
+| `src/lite/core/device.*` | What joins the parts: the settings, keys, characters and memories on the card; the AI services the settings choose, built with the buyer's keys; the conversation and listening for the character on the screen, made together when first needed and let go of together when the settings change; the memory's work on its own thread after each reply and every minute; the settings page's service tests and lists of models and voices | `device.py` |
+| `src/lite/core/web.*` | The settings page's server side: Standard's routes with Standard's answers (so the page and Character Studio's "Send to device" work with both), its rules (the home network only, the X-Companion header on changes, a password and a session cookie, five wrong passwords then a wait, keys never read back, safety headers), and what happened kept for the page to ask for. The HTTP server is the board's (ESP-IDF's, `firmware/main/web_server.*`) or the computer's (`lite-host serve`) | `web.py` |
+| `src/lite/core/crypto.*` | SHA-256, HMAC and PBKDF2 for the page's password (Standard's scrypt needs 16 MB a try: too much for the chip), and random bytes from the board's generator | `store.py` (the password) |
+| `src/lite/core/persona.*` | The guided persona form: a few plain answers written as a persona | `persona.py` |
+| `page/` | The settings page itself (HTML, script, styles): Standard's, for the sections Lite has (home, characters with the persona form, memory, AI services with their tests, the device); built into the firmware | `console/` |
 | `src/lite/core/net.*`, `search.*`, `threads.*` | The network as the core uses it (a request read as it arrives, stoppable at any moment: the board's HTTP client carries it); Tavily web search; threads with the board's stack sizes | `providers.py`, `search.py` |
 
 The buyer's keys go only into a request's headers; nothing meant for logs ever holds them (tested).
@@ -63,6 +68,14 @@ The buyer's keys go only into a request's headers; nothing meant for logs ever h
   and removing (`tests/test_characters.cpp`, `fixtures/characters/`).
 - Settings against a recording of Standard's store (`fixtures/store.json`): 68 changes accepted or refused in the
   same words, keys kept, refused, shown only as set, taken out of text (`tests/test_settings.cpp`).
+- The settings page's server side (`tests/test_web.cpp`): the cryptography against published test vectors; the
+  rules (home network only, the header, the login, the lockout, keys never read back, family-safe mode off only with
+  the password, a new password ending every other session); Character Studio's "Send to device" as it sends (log
+  in, then the file), a broken file refused in Character Studio Lite's words; the persona form; a conversation typed
+  on the page, remembered and summed up by the model; the services' tests and lists, a refused key in Standard's
+  words. The persona form against a recording of Standard's own (`fixtures/persona.json`, 25 forms).
+- The page in a browser (`tools/check_page/check.js`, the Settings page check): every section as an owner uses it,
+  against `lite-host serve --stand-in`, and at a phone's width.
 - `lite-host converse` plays a whole conversation in real time into a video with its sound: the person's
   recordings through the "microphone", the board's own listening model, stand-ins for the AI and voice services
   (`tools/converse/`), and everything else Lite's own.
@@ -74,10 +87,24 @@ The buyer's keys go only into a request's headers; nothing meant for logs ever h
   speech model before the listener had closed it), now fixed and tested. Again with the address and
   undefined-behaviour checkers, on the C code as well (the Stage check).
 
+## Trying the settings page on a computer
+
+`lite-host serve` runs the device's core and its settings page on a computer, with the real AI services (reached
+with libcurl, the keys typed on the page kept in its data folder) or, with `--stand-in`, a stand-in for them (a
+model that repeats what it heard, a voice of beeps). Nothing is drawn and nothing is heard there: the character's
+words appear on the page.
+
+    cmake --build build --target lite-host
+    build/host/lite-host serve --data lite-data            # then open http://127.0.0.1:8080
+    build/host/lite-host serve --data lite-data --home     # a phone on the same network can open it too
+
+Character Studio (Standard's, or a script doing as it does) sends a character to it as to a device: log in, then
+the file to `/api/characters?replace=1`.
+
 ## Still to come
 
-The board's side (its microphones and echo cancellation, its speaker, Wi-Fi and its HTTP client, the microSD card,
-the keys in encrypted flash, the listening model loaded from the card with its SHA-256 checked first, as
-`third_party/babytalk/PINNED.md` says), voice cloning from the settings page, the settings page's API (so
-Character Studio's "Send to device" works as it does with Standard), and the everyday features (timers, alarms,
-weather, special days, the clock). The plan is `docs/07-road-to-standard.md`.
+The board's side (its microphones and echo cancellation, its speaker, Wi-Fi and its HTTP client, starting the
+settings page's server once Wi-Fi is up, the microSD card, the keys in encrypted flash, the listening model loaded
+from the card with its SHA-256 checked first, as `third_party/babytalk/PINNED.md` says), voice cloning from the
+settings page, the page's sections that come with each feature, and the everyday features (timers, alarms, weather,
+special days, the clock). The plan is `docs/07-road-to-standard.md`.

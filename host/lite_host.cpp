@@ -21,6 +21,10 @@
 //                                             the character in a conversation through Lite's own conversation
 //                                             loop, with stand-ins for the person and the AI services, in real
 //                                             time, into a video with its sound (converse.cpp)
+//   lite-host serve [--data DIR] [--port N] [--home] [--page DIR] [--stand-in]
+//                                             the device's settings page and core on this computer, with the real
+//                                             AI services (or a stand-in for them), to try them without a board
+//                                             (serve.cpp)
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -57,7 +61,8 @@ int usage() {
         "                 [--exit-after S] [--background-picture FILE]\n"
         "  lite-host listen MODEL.mmrt RECORDING.wav...\n"
         "  lite-host converse PUPPET.lpup LIBRARY.json SCRIPT.json OUT_DIR [--model MODEL.mmrt] [--voice DIR]\n"
-        "                     [--size WxH] [--background RRGGBB] [--shot full|upper|bust] [--sentences]\n",
+        "                     [--size WxH] [--background RRGGBB] [--shot full|upper|bust] [--sentences]\n"
+        "  lite-host serve [--data DIR] [--port N] [--home] [--page DIR] [--stand-in]\n",
         stderr);
     return 2;
 }
@@ -381,6 +386,7 @@ int listen(int argc, char** argv) {
 }  // namespace
 
 int converse(int argc, char** argv);   // converse.cpp
+int serve(int argc, char** argv);      // serve.cpp
 
 int main(int argc, char** argv) {
     if (argc < 2) return usage();
@@ -394,5 +400,9 @@ int main(int argc, char** argv) {
         return status == 2 ? usage() : status;
     }
     if (command == "listen") return listen(argc, argv);
+    if (command == "serve") {
+        const int status = serve(argc, argv);
+        return status == 2 ? usage() : status;
+    }
     return usage();
 }

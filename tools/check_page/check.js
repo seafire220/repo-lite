@@ -1,0 +1,141 @@
+// The settings page in a browser, step by step as an owner uses it: set a password, add a character, write its
+// persona with the guided form, choose and test the AI services, talk, look at the memory, change the device's
+// settings, change the password, log out and in, and fit a phone's screen. Against lite-host serve --stand-in
+// (docs/07, "Trying the settings page on a computer"); CI runs it (.github/workflows/page.yml).
+//
+//   node tools/check_page/check.js http://127.0.0.1:8085 fixtures/characters/good.char OUT_DIR [NAME] [SCALE]
+//
+// OUT_DIR gets a picture of each step. NAME is the character's name in its file ("Test Character" by default).
+const { chromium } = require("playwright");
+const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4], who = process.argv[5] || "Test Character", scale = Number(process.argv[6] || 1);
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 900, height: 1000 }, deviceScaleFactor: scale });
+  const problems = [];
+  // The browser notes each answer 401 as an error: two are meant (a wrong password, twice), so those are left out.
+  page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("status of 401")) problems.push("console: " + m.text()); });
+  page.on("pageerror", (e) => problems.push("page error: " + e.message));
+  const step = (name) => console.log("step: " + name);
+  // On a failure: what the page's messages said.
+  globalThis.dump = async () => {
+    for (const id of ["device-msg", "mic-status", "mic-msg", "pw-msg", "login-error", "test-llm", "test-tts", "test-stt", "edit-msg", "mem-add-msg"])
+      console.log("  #" + id + ": " + (await page.textContent("#" + id).catch(() => "?")));
+    console.log(problems.join("\n"));
+  };
+  const expectText = async (selector, want, timeout = 15000) => {
+    await page.waitForFunction(([s, w]) => { const el = document.querySelector(s); return el && el.textContent.includes(w); },
+                               [selector, want], { timeout });
+  };
+  await page.goto(base);
+  step("set a password");
+  await expectText("#login-title", "Set a password");
+  await page.fill("#login-password", "a long password");
+  await page.click("#login-form button");
+  await page.waitForSelector("#tabs:not([hidden])");
+  await expectText("#start-steps", "Choose a language model");
+  await page.screenshot({ path: shots + "/1-home-new.png", fullPage: true });
+
+  step("add a character");
+  await page.click('#tabs button[data-tab="characters"]');
+  await page.setInputFiles("#char-file", charFile);
+  await expectText("#char-list", who);
+  await expectText("#home-name", who);
+
+  step("the persona form");
+  await page.click("#char-list li button:has-text('Edit')");
+  await page.waitForSelector("#char-edit:not([hidden])");
+  await page.fill("#pf-likes", "tea and stars");
+  await page.fill("#pf-greeting", "Oh, hello!");
+  await page.click("#btn-write-persona");
+  await expectText("#edit-msg", "Written and saved");
+  const persona = await page.inputValue("#edit-persona");
+  if (!persona.includes("You like: tea and stars") || !persona.includes("## Greeting\n\nOh, hello!")) problems.push("persona not written: " + persona);
+  await page.screenshot({ path: shots + "/2-characters.png", fullPage: true });
+
+  step("the AI services");
+  await page.click('#tabs button[data-tab="services"]');
+  await page.selectOption("#llm-provider", "openai");
+  await page.fill('fieldset[data-group="llm"] .key-input', "sk-stand-in-not-real-123456");
+  await page.click('fieldset[data-group="llm"] .keybox button');
+  await expectText('fieldset[data-group="llm"] .keybox', "Key saved");
+  await page.click("#btn-models");
+  await expectText("#test-llm", "2 models found");
+  await page.fill("#llm-model", "stand-in-model");
+  await page.click('button[data-test="llm"]');
+  await expectText("#test-llm", "Working: replied:");
+  await page.selectOption("#tts-provider", "openai");
+  await page.fill("#tts-voice", "alloy");
+  await page.click('button[data-test="tts"]');
+  await expectText("#test-tts", "Working: spoke");
+  await page.selectOption("#stt-provider", "openai");
+  await page.fill("#stt-model", "stand-in-listening");
+  await page.click('button[data-test="stt"]');
+  await expectText("#test-stt", "Working: accepted a test recording");
+  const shown = await page.content();
+  if (shown.includes("sk-stand-in-not-real")) problems.push("the key is shown on the page");
+  await page.screenshot({ path: shots + "/3-services.png", fullPage: true });
+
+  step("talk on the home page");
+  await page.click('#tabs button[data-tab="home"]');
+  await page.waitForFunction(() => document.querySelector("#start").hidden);
+  await page.fill("#say-text", "Hello there, how are you?");
+  await page.click("#say-form button");
+  await expectText("#log", "You said: Hello there, how are you?", 20000);
+  await page.screenshot({ path: shots + "/4-home-talking.png", fullPage: true });
+
+  step("memory");
+  await page.click('#tabs button[data-tab="memory"]');
+  await expectText("#mem-now", "A conversation is going on (1 turns");
+  await page.fill("#mem-notes", "Call me Sam.");
+  await page.click("#btn-save-notes");
+  await page.fill("#mem-add-text", "Their sister Kim lives in Perth");
+  await page.click("#btn-add-memory");
+  await expectText("#mem-items", "Their sister Kim lives in Perth");
+  await page.click("#btn-new-conversation");
+  await expectText("#mem-sessions", "A chat with the stand-in", 20000);
+  await page.screenshot({ path: shots + "/5-memory.png", fullPage: true });
+
+  step("the device");
+  await page.click('#tabs button[data-tab="device"]');
+  await page.check("#dev-family");
+  await page.click("#btn-save-device");
+  await expectText("#device-msg", "Saved.");
+  await page.uncheck("#dev-family");
+  await page.waitForSelector("#dev-family-pw-row:not([hidden])");
+  await page.fill("#dev-family-pw", "wrong password");
+  await page.click("#btn-save-device");
+  await expectText("#device-msg", "the password is wrong");
+  await page.fill("#dev-family-pw", "a long password");
+  await page.click("#btn-save-device");
+  await expectText("#device-msg", "Saved.");
+  await page.click("#btn-mic");
+  await expectText("#mic-status", "Off.");
+  await page.click("#btn-mic");
+  await expectText("#mic-status", "On.");
+  await page.screenshot({ path: shots + "/6-device.png", fullPage: true });
+
+  step("password, log out, log in");
+  await page.fill("#pw-old", "a long password");
+  await page.fill("#pw-new", "another long one");
+  await page.click("#pw-form button");
+  await expectText("#pw-msg", "Changed.");
+  await page.click("#btn-logout");
+  await expectText("#login-title", "Log in");
+  await page.fill("#login-password", "a long password");
+  await page.click("#login-form button");
+  await expectText("#login-error", "wrong password");
+  await page.fill("#login-password", "another long one");
+  await page.click("#login-form button");
+  await page.waitForSelector("#tabs:not([hidden])");
+  await expectText("#home-name", who);
+
+  step("narrow screen (a phone)");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+  if (wide > 390) problems.push("the page is wider than a phone: " + wide + "px");
+  await page.screenshot({ path: shots + "/7-phone.png" });
+
+  await browser.close();
+  if (problems.length) { console.log("PROBLEMS:\n" + problems.join("\n")); process.exit(1); }
+  console.log("all steps passed");
+})().catch(async (e) => { console.log("FAILED: " + e.message); if (globalThis.dump) await globalThis.dump(); process.exit(1); });

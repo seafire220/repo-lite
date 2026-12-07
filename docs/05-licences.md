@@ -1,13 +1,13 @@
 # Licences: what Lite's firmware and tools use
 
 Every third-party part, its licence, and what the licence asks of us. The firmware's notices (this list and the
-licence texts) ship with the device, as Standard's do (its docs/34-licences.md); the settings page will show them.
+licence texts) ship with the device, as Standard's do (its docs/34-licences.md); the settings page shows them (`/licences`).
 
 ## In the firmware (on the device)
 
 | Part | Licence | What it asks |
 |---|---|---|
-| ESP-IDF (Espressif's framework: FreeRTOS, drivers, networking, TLS) | Apache-2.0 (FreeRTOS: MIT; mbedTLS: Apache-2.0) | Keep the notices; state changes to its files (we make none) |
+| ESP-IDF (Espressif's framework: FreeRTOS, drivers, networking, its web server for the settings page, TLS) | Apache-2.0 (FreeRTOS: MIT; lwIP: BSD-3-Clause; mbedTLS: Apache-2.0) | Keep the notices; state changes to its files (we make none) |
 | Waveshare's board package for the 7B (`waveshare/esp32_p4_wifi6_touch_lcd_7b`) | Apache-2.0 | Keep the notices |
 | The screen's driver (`espressif/esp_lcd_ek79007`) | Apache-2.0 | Keep the notices |
 | The touch driver (`espressif/esp_lcd_touch_gt911`) | Apache-2.0 | Keep the notices |
@@ -15,7 +15,7 @@ licence texts) ship with the device, as Standard's do (its docs/34-licences.md);
 | The sound driver (`espressif/esp_codec_dev`) | Espressif's modified MIT | Use it only with Espressif chips (Lite's board is one); keep its notice |
 | BabyTalk's speech-to-text engine (`third_party/babytalk/`: its inference runtime, front end and decoding) | MIT (Thomas Lackner); parts of its runtime adapted from Espressif's ESP-DL (MIT) | Keep the notice |
 | miniz (`third_party/miniz/`: the zip reader and inflate that open character files) | MIT (Rich Geldreich, RAD Game Tools, Valve Software) | Keep the notice |
-| Lite's own code (`stage/`, `core/`, `firmware/`) | The owner's (all rights reserved) | |
+| Lite's own code (`stage/`, `core/`, `firmware/`), the settings page (`core/page/`) among it | The owner's (all rights reserved) | |
 
 The animation library (`shared/stage/motions/library.json`) and everything else from the main project is the
 owner's own work.
@@ -31,6 +31,8 @@ owner's own work.
 | Part | Licence | Where |
 |---|---|---|
 | stb_image, stb_image_write | MIT (or public domain) | `host/` (the Linux runner and tests) |
+| libcurl | curl's licence (MIT-style) | `host/` (`lite-host serve`'s way to the AI services on a computer; the board's own HTTP client does it there) |
+| Playwright and its Chromium | Apache-2.0, BSD-3-Clause | `tools/check_page/` (the settings page's check in a browser, on a computer and in CI) |
 | The test recordings (`fixtures/speech/`), spoken by the Kokoro voice | Apache-2.0 (the voice) | `tests/` only |
 | The Kokoro voice, for the demonstration conversation's replies (`tools/converse/make_voice.py`, through sherpa-onnx; it reads English through espeak-ng's data, which is GPL) | Apache-2.0 (the voice and sherpa-onnx), GPL-3.0 (espeak-ng's data) | Only on a computer, to make recordings; neither is ever in the firmware or the repository |
 | Character Studio's chain and its dependencies (numpy, Pillow, SciPy, the See-through model, the image2live2d rigger) | As listed in the main project's docs/34-licences.md | `studio/`, Character Studio Lite, on the buyer's computer |

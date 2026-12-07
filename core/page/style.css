@@ -1,0 +1,50 @@
+/* The settings page's look: Standard's (core/companion/console/style.css in the main project), for Lite's sections. */
+:root { --bg: #f6f5f2; --fg: #1d1d1f; --muted: #6b6b70; --card: #fff; --line: #dedcd6; --accent: #3a5bd9; --bad: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #17171a; --fg: #ececf0; --muted: #a0a0a8; --card: #222227; --line: #36363d; --accent: #8ea5ff; --bad: #ff8a80; } }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+header { padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; }
+h1 { font-size: 1.1rem; margin: 0 0 8px; }
+nav { display: flex; gap: 6px; flex-wrap: wrap; }
+nav button { background: none; border: 1px solid var(--line); color: var(--fg); }
+nav button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+main { max-width: 760px; margin: 0 auto; padding: 16px; }
+button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+button.danger { background: var(--bad); border-color: var(--bad); }
+button.secondary { background: var(--card); color: var(--accent); }
+button:disabled { opacity: 0.6; cursor: default; }
+button.small { padding: 2px 8px; font-size: 0.85rem; }
+.muted { color: var(--muted); font-size: 0.95rem; }
+input, select, textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); max-width: 100%; }
+textarea { width: 100%; }
+label { display: block; margin: 10px 0; }
+label.inline { display: inline; margin: 0; }
+fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 14px 0; padding: 8px 14px 14px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.row input { flex: 1; min-width: 0; }
+#home-preview { border-radius: 12px; background: var(--card); object-fit: cover; }
+.log { list-style: none; padding: 0; margin: 0; max-height: 50vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.log li { padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 0.95rem; }
+.log li.error { color: var(--bad); }
+.log .who { color: var(--muted); margin-right: 6px; }
+.cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.cards li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; }
+.cards li.active { outline: 2px solid var(--accent); }
+.cards img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+.cards button { margin: 4px 2px 0; padding: 4px 8px; font-size: 0.85rem; }
+.error { color: var(--bad); }
+.key { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.key span { min-width: 130px; }
+.start { background: var(--card); border: 1px solid var(--accent); border-radius: 12px; padding: 4px 16px 10px; margin-bottom: 16px; }
+.start li { margin: 6px 0; }
+.start li.done { color: var(--muted); text-decoration: line-through; }
+.start a { color: var(--accent); cursor: pointer; text-decoration: underline; }
+.keybox { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: var(--bg); }
+.keybox .hint { color: var(--muted); font-size: 0.9rem; display: block; margin-bottom: 6px; }
+.keybox .ok { color: #2e7d32; }
+@media (prefers-color-scheme: dark) { .keybox .ok { color: #81c784; } }
+details { margin: 14px 0; }
+summary { cursor: pointer; color: var(--muted); }
+[hidden] { display: none !important; }
+.sliders label { display: flex; align-items: center; gap: 0.6em; max-width: 32em; }
+.notice { background: var(--card); border: 1px solid var(--bad); border-radius: 10px; padding: 6px 10px; }

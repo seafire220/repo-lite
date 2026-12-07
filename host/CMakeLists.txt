@@ -3,5 +3,16 @@ add_library(lite_host_support STATIC image.cpp scene.cpp)
 target_include_directories(lite_host_support PUBLIC .)
 target_link_libraries(lite_host_support PUBLIC lite_stage)
 
-add_executable(lite-host lite_host.cpp converse.cpp)
+add_executable(lite-host lite_host.cpp converse.cpp serve.cpp)
 target_link_libraries(lite-host PRIVATE lite_host_support lite_core)
+target_compile_definitions(lite-host PRIVATE LITE_PAGE="${PROJECT_SOURCE_DIR}/core/page"
+                                             LITE_LICENCES="${PROJECT_SOURCE_DIR}/docs/05-licences.md")
+# libcurl, for lite-host serve's way to the AI services (computers only: never in the firmware, where the board's own
+# HTTP client carries the same requests). Without it, serve has only its stand-in for them.
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+  find_package(CURL QUIET)
+endif()
+if(CURL_FOUND)
+  target_link_libraries(lite-host PRIVATE CURL::libcurl)
+  target_compile_definitions(lite-host PRIVATE LITE_HAVE_CURL=1)
+endif()

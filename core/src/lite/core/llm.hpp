@@ -86,6 +86,13 @@ public:
     virtual Outcome unreachable(std::string_view why) const {
         return {false, service() + " could not be reached (" + std::string(why) + ")", true};
     }
+    // The settings page's List models: the request for the account's models (false for a service without a
+    // list), and the models' names from its reply, sorted.
+    virtual bool models_request(Request& out) const {
+        (void)out;
+        return false;
+    }
+    virtual bool read_models(std::string_view body, std::vector<std::string>& names) const;
 };
 
 // Chat completions on any OpenAI-compatible service (OpenAI, Groq, OpenRouter, Gemini's compatible API, a server
@@ -106,6 +113,8 @@ public:
     // LOCAL_PATIENCE: 8192 tokens, 120 seconds).
     void set_context(int tokens) { context_ = tokens > 0 ? tokens : 32000; }
     void set_patience(double seconds) { patience_ = seconds > 0 ? seconds : 20.0; }
+
+    bool models_request(Request& out) const override;
 
 private:
     std::string base_url_, key_, model_, service_;

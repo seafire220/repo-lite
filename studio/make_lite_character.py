@@ -3,7 +3,7 @@
 
     make_lite_character.py INPUT --name NAME [--out FILE] [--author TEXT] [--persona FILE.md] [--background PICTURE]
                            [--labels MASKS.npz | --see-through DIR --weights FILE] [--device auto|cpu|mps|cuda]
-                           [--keep DIR] [--still-arms left,right] [--exact]
+                           [--keep DIR] [--still-arms left,right] [--exact] [--send ADDRESS]
 
 INPUT is one of:
 
@@ -19,8 +19,9 @@ INPUT is one of:
                                          picture behind it.
 
 Writes NAME-lite.char, Lite's character file (lite_package.py, docs/03-character-file.md), with the puppet as Lite
-stores it (lite_export.py, docs/02-puppet-format.md). Standard's Character Studio and its characters are not
-changed: this is a separate version of it, for Lite.
+stores it (lite_export.py, docs/02-puppet-format.md). With --send, it is then sent to the device at ADDRESS, as
+Character Studio's "Send to device" does (send_to_device.py; the device's password is asked for). Standard's
+Character Studio and its characters are not changed: this is a separate version of it, for Lite.
 """
 import argparse
 import datetime
@@ -179,6 +180,8 @@ def main(argv):
     parser.add_argument("--keep", help="keep the working files in this folder")
     parser.add_argument("--still-arms", default="")
     parser.add_argument("--exact", action="store_true", help="keep every picture in 32 bits per pixel")
+    parser.add_argument("--send", metavar="ADDRESS", help="then send it to the device at this address (its password "
+                                                          "is asked for, or read from LITE_DEVICE_PASSWORD)")
     args = parser.parse_args(argv[1:])
     sides = {"left": "l", "right": "r"}
     try:
@@ -205,6 +208,14 @@ def main(argv):
         print("  note: " + warning)
     for left in report.get("left_out", []):
         print("  note: " + left)
+    if args.send:
+        import send_to_device
+        try:
+            cid = send_to_device.send(data, args.send, send_to_device.password_from_owner())
+        except send_to_device.SendError as error:
+            print("made, but not sent: %s" % error, file=sys.stderr)
+            return 1
+        print("sent: %s is on the device" % cid)
     return 0
 
 

@@ -1,0 +1,62 @@
+name: Settings page
+
+# The settings page in a browser (tools/check_page/check.js), against lite-host serve with its stand-in for the AI
+# services: every section, as an owner uses it.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+    paths: ["core/**", "host/**", "stage/**", "tools/check_page/**", "fixtures/characters/**", "docs/05-licences.md",
+            ".github/workflows/page.yml", "CMakeLists.txt"]
+
+permissions:
+  contents: read
+
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build libcurl4-openssl-dev
+
+      - name: Build lite-host
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Werror"
+          cmake --build build --target lite-host
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: A browser
+        run: |
+          mkdir -p "$RUNNER_TEMP/check" && cd "$RUNNER_TEMP/check"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: The page, step by step
+        run: |
+          build/host/lite-host serve --data "$RUNNER_TEMP/device" --port 8085 --stand-in > "$RUNNER_TEMP/serve.log" 2>&1 &
+          for i in $(seq 1 50); do curl -s -o /dev/null http://127.0.0.1:8085/api/hello && break; sleep 0.2; done
+          mkdir -p "$RUNNER_TEMP/pictures"
+          NODE_PATH="$RUNNER_TEMP/check/node_modules" node tools/check_page/check.js http://127.0.0.1:8085 \
+            fixtures/characters/good.char "$RUNNER_TEMP/pictures"
+          kill %1 || true
+
+      - name: The server's log, when a step failed
+        if: failure()
+        run: cat "$RUNNER_TEMP/serve.log" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: settings-page-pictures
+          path: ${{ runner.temp }}/pictures
+          retention-days: 7

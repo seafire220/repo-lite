@@ -390,11 +390,12 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
         return reply(v);
     }
     if (m == "GET" && is({"api", "events"})) {
-        const long since = std::strtol(query_value(r.query, "since").c_str(), nullptr, 10);
+        long since = std::strtol(query_value(r.query, "since").c_str(), nullptr, 10);
         std::string list = "[";
         long next = since;
         {
             std::lock_guard lock(mutex_);
+            if (since >= next_event_) since = next = 0;   // numbered by a device since restarted: all it has
             for (const auto& [n, e] : events_) {
                 if (n <= since) continue;
                 list += (list.size() > 1 ? "," : "") + e;
@@ -449,6 +450,48 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
         if (!set_secret(device_.secrets(), p[2], body["value"].is_string() ? body["value"].string() : "", why)) return text(400, why);
         device_.changed();
         return reply(secret_status(device_.secrets()));
+    }
+
+    // ----- testing the services, and choosing from their lists
+    if (m == "POST" && p.size() == 3 && p[0] == "api" && p[1] == "test") {
+        if (p[2] != "llm" && p[2] != "stt" && p[2] != "tts") return text(404, "not found");
+        std::string message;
+        const Outcome o = device_.test(p[2], message);
+        Value v = Value::make_object();
+        v.set("ok", Value::make_bool(o.ok));
+        v.set("message", Value::make_string(o.ok ? message : o.message.empty() ? "timed out" : o.message));
+        return reply(v);
+    }
+    if (m == "GET" && is({"api", "models"})) {
+        std::vector<std::string> names;
+        const Outcome o = device_.models(names);
+        Value v = Value::make_object(), list = Value::make_array();
+        for (const auto& n : names) list.push(Value::make_string(n));
+        v.set("ok", Value::make_bool(o.ok));
+        if (!o.ok) v.set("message", Value::make_string(o.message));
+        v.set("models", list);
+        return reply(v);
+    }
+    if (m == "GET" && is({"api", "voices"})) {
+        const std::string provider = py_lower_ascii(py_strip(query_value(r.query, "provider")));
+        Value v = Value::make_object(), list = Value::make_array();
+        std::vector<VoiceChoice> found;
+        Outcome o;
+        const auto& known = voice_services();
+        if (!provider.empty() && provider != "local" && std::find(known.begin(), known.end(), provider) == known.end())
+            o = {false, "unknown voice service: " + provider, false};
+        else
+            o = device_.voices(provider, found);
+        for (const auto& c : found) {
+            Value one = Value::make_object();
+            one.set("id", Value::make_string(c.id));
+            one.set("name", Value::make_string(c.name));
+            list.push(one);
+        }
+        v.set("ok", Value::make_bool(o.ok));
+        if (!o.ok) v.set("message", Value::make_string(o.message));
+        v.set("voices", list);
+        return reply(v);
     }
 
     // ----- characters

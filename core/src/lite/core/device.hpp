@@ -70,6 +70,12 @@ public:
     std::unique_ptr<Voice> build_voice(std::string& why, const std::string& voice = "", const std::string& provider = "");
     Listener::Recognise recogniser();
 
+    // The settings page's "Save and test" for "llm", "tts" or "stt" (Standard's tests: a short reply, a word spoken,
+    // a second of silence heard): ok and what happened, or why not. And its lists of the account's models and voices.
+    Outcome test(std::string_view which, std::string& message);
+    Outcome models(std::vector<std::string>& names);
+    Outcome voices(const std::string& provider, std::vector<VoiceChoice>& found);
+
     // Words typed or heard: replied to (false, with why, when there is no conversation yet).
     bool say(std::string_view text, std::string& why);
     void interrupt();

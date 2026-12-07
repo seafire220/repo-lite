@@ -239,3 +239,48 @@ TEST(web_a_conversation_typed_on_the_page_is_remembered_and_summed_up) {
     CHECK(memory["notes"].string() == "Sam prefers Sammy." && memory["memories"][0]["text"].string() == "They love jazz.");
     CHECK(model_calls >= 2);
 }
+
+TEST(web_tests_the_services_and_lists_their_models_and_voices) {
+    Bench b("lite-web-services");
+    REQUIRE(b.call("POST", "/api/setup", "{\"password\":\"long enough\"}").status == 200);
+    // Nothing chosen yet: each test says so.
+    Value t = b.json_of(b.call("POST", "/api/test/llm"));
+    CHECK(!t["ok"].boolean(true) && t["message"].string() == "no language model is chosen yet");
+    CHECK(b.call("POST", "/api/test/nonsense").status == 404);
+    REQUIRE(b.call("PUT", "/api/settings", "{\"llm\":{\"provider\":\"openai\",\"model\":\"a-model\"},\"tts\":{\"provider\":\"elevenlabs\",\"voice\":\"v1\"},\"stt\":{\"provider\":\"openai\",\"model\":\"a-listening-model\"}}").status == 200);
+    REQUIRE(b.call("PUT", "/api/keys/openai", "{\"value\":\"sk-test-not-real-0123456789\"}").status == 200);
+    REQUIRE(b.call("PUT", "/api/keys/elevenlabs", "{\"value\":\"el-test-not-real-0123456789\"}").status == 200);
+    b.net.set([](const Request& r) -> FakeNet::Canned {
+        if (is_model(r)) return {200, sse("Ready.")};
+        if (r.url == "https://api.openai.com/v1/models")
+            return {200, {"{\"object\":\"list\",\"data\":[{\"id\":\"zeta-model\"},{\"id\":\"alpha-model\"},{\"nope\":1}]}"}};
+        if (r.url.find("/transcriptions") != std::string::npos) return {200, {"{\"text\":\"\"}"}};
+        if (r.url.find("/v1/voices") != std::string::npos)
+            return {200, {"{\"voices\":[{\"voice_id\":\"v1\",\"name\":\"Rachel\"},{\"voice_id\":\"v2\",\"name\":\"Adam\"}]}"}};
+        return {200, cut(bursts(3), 4800)};
+    });
+    t = b.json_of(b.call("POST", "/api/test/llm"));
+    CHECK(t["ok"].boolean() && t["message"].string() == "replied: Ready.");
+    t = b.json_of(b.call("POST", "/api/test/tts"));
+    CHECK(t["ok"].boolean() && t["message"].string().rfind("spoke 0.", 0) == 0);
+    t = b.json_of(b.call("POST", "/api/test/stt"));
+    CHECK(t["ok"].boolean() && t["message"].string() == "accepted a test recording");
+    const Value models = b.json_of(b.call("GET", "/api/models"));
+    REQUIRE(models["models"].size() == 2);
+    CHECK(models["ok"].boolean() && models["models"][0].string() == "alpha-model" && models["models"][1].string() == "zeta-model");
+    const Value voices = b.json_of(b.call("GET", "/api/voices"));
+    REQUIRE(voices["voices"].size() == 2);
+    CHECK(voices["ok"].boolean() && voices["voices"][0]["id"].string() == "v1" && voices["voices"][0]["name"].string() == "Rachel");
+    CHECK(b.json_of(b.call("GET", "/api/voices?provider=nope"))["message"].string() == "unknown voice service: nope");
+    // A service that says no: Standard's words.
+    b.net.set([](const Request&) -> FakeNet::Canned { return {401, {"{\"error\":{\"message\":\"Incorrect API key provided\"}}"}}; });
+    t = b.json_of(b.call("POST", "/api/test/llm"));
+    CHECK(!t["ok"].boolean(true) && t["message"].string() == "The language model refused the key (401). Check the key in Settings.");
+    // The key never travels anywhere but to its own service.
+    for (const auto& r : b.net.requests()) {
+        std::string all = r.url + r.body;
+        for (const auto& [name, value] : r.headers) all += name + value;
+        if (all.find("sk-test-not-real") != std::string::npos) CHECK(r.url.rfind("https://api.openai.com/", 0) == 0);
+        if (all.find("el-test-not-real") != std::string::npos) CHECK(r.url.rfind("https://api.elevenlabs.io/", 0) == 0);
+    }
+}

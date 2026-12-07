@@ -1,0 +1,259 @@
+<!doctype html>
+<!-- The device's settings page: Standard's (core/companion/console in the main project), for what Lite has so far.
+     The same words, the same API; sections come here as Lite gains what they set. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Character Device</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>Character Device</h1>
+  <nav id="tabs" hidden>
+    <button data-tab="home" class="on">Home</button>
+    <button data-tab="characters">Characters</button>
+    <button data-tab="memory">Memory</button>
+    <button data-tab="services">AI services</button>
+    <button data-tab="device">Device</button>
+  </nav>
+</header>
+<main>
+  <section id="login" hidden>
+    <h2 id="login-title">Log in</h2>
+    <p id="login-help"></p>
+    <form id="login-form">
+      <label>Password <input type="password" id="login-password" autocomplete="current-password" required minlength="8"></label>
+      <button type="submit">Continue</button>
+    </form>
+    <p class="error" id="login-error"></p>
+    <p class="muted"><a href="/licences" target="_blank" rel="noopener">Licences and notices</a></p>
+  </section>
+
+  <section id="home" class="tab" hidden>
+    <div id="start" class="start" hidden>
+      <h2>Getting started</h2>
+      <ol id="start-steps"></ol>
+    </div>
+    <div class="row">
+      <img id="home-preview" alt="" width="160" height="160" hidden>
+      <div>
+        <h2 id="home-name">No character yet</h2>
+        <p>State: <strong id="home-state">idle</strong></p>
+        <p id="home-muted" class="notice" hidden>The microphone is off: nothing is heard or recorded.
+          <button type="button" id="btn-unmute" class="small">Turn it on</button></p>
+        <p><button id="btn-listen">Start listening</button> <button id="btn-interrupt">Stop speaking</button></p>
+      </div>
+    </div>
+    <form id="say-form" class="row">
+      <input id="say-text" placeholder="Type something to say to the character" autocomplete="off">
+      <button type="submit">Say</button>
+    </form>
+    <h3>What is happening</h3>
+    <ol id="log" class="log"></ol>
+  </section>
+
+  <section id="characters" class="tab" hidden>
+    <h2>Characters</h2>
+    <ul id="char-list" class="cards"></ul>
+    <h3>Add a character</h3>
+    <p>Choose a <code>.char</code> file made for this device with Character Studio Lite on your computer (from a
+      picture, or from your own rigged Inochi2D model), or send it straight from Character Studio Lite with
+      <i>Send to device</i>.</p>
+    <p>Only add characters you have the right to use.</p>
+    <p><input type="file" id="char-file" accept=".char"> <label class="inline"><input type="checkbox" id="char-replace"> replace if it exists</label></p>
+    <p class="error" id="char-error"></p>
+    <div id="char-edit" hidden>
+      <h3>Edit <span id="edit-name"></span></h3>
+      <details id="persona-form" open>
+        <summary>Describe the character (the persona is written from your answers)</summary>
+        <label>Name <input id="pf-name" maxlength="60"></label>
+        <label>Personality, in a sentence or two <textarea id="pf-personality" rows="2" maxlength="600"
+          placeholder="Cheerful and a little mischievous; teases gently; gets flustered when complimented."></textarea></label>
+        <label>Their story (optional) <textarea id="pf-story" rows="3" maxlength="1500"
+          placeholder="Where they come from, what they do, what matters to them."></textarea></label>
+        <label>How they treat you <textarea id="pf-relationship" rows="2" maxlength="600"
+          placeholder="An old friend who looks out for you and loves hearing about your day."></textarea></label>
+        <label>Likes <input id="pf-likes" maxlength="400" placeholder="astronomy, baking, rainy days"></label>
+        <label>Dislikes <input id="pf-dislikes" maxlength="400" placeholder="spiders, being rushed"></label>
+        <label>How they speak <textarea id="pf-speaking" rows="2" maxlength="600"
+          placeholder="Casual and warm, with the odd playful joke."></textarea></label>
+        <label>Things they never do (optional) <textarea id="pf-never" rows="2" maxlength="600"
+          placeholder="Never gives medical advice; never pretends to be a real person."></textarea></label>
+        <label>Greeting, said when they start <input id="pf-greeting" maxlength="300" placeholder="Oh! You're here! Hi there!"></label>
+        <p><button id="btn-write-persona">Write the persona from these answers</button></p>
+      </details>
+      <label>Persona (who the character is, and its greeting; edit freely)
+        <textarea id="edit-persona" rows="14"></textarea></label>
+      <label>Voice service for this character <select id="edit-voice-provider">
+        <option value="">(same as AI services)</option>
+        <option value="elevenlabs">ElevenLabs</option>
+        <option value="cartesia">Cartesia</option>
+        <option value="fishaudio">Fish Audio</option>
+        <option value="inworld">Inworld AI</option>
+        <option value="minimax">MiniMax</option>
+        <option value="deepgram">Deepgram</option>
+        <option value="google">Google Cloud</option>
+        <option value="openai">OpenAI</option>
+        <option value="custom">Other (OpenAI-compatible)</option></select></label>
+      <label>Voice ID for this character (blank uses the default)
+        <input id="edit-voice" list="edit-voice-list">
+        <button type="button" id="btn-char-voices" class="small">List voices</button>
+        <span id="char-voices-msg" class="muted"></span></label>
+      <datalist id="edit-voice-list"></datalist>
+      <p><button id="btn-save-persona">Save</button></p>
+      <p id="edit-msg"></p>
+    </div>
+  </section>
+
+  <section id="memory" class="tab" hidden>
+    <h2>Memory of <span id="mem-name"></span></h2>
+    <p class="muted">The character remembers as a person does: each conversation as a whole, lasting things about
+      you, and a diary in its own words. It all stays on this device.</p>
+    <p><button id="btn-new-conversation">Start a new conversation</button> <span id="mem-now" class="muted"></span></p>
+
+    <h3>Always remember</h3>
+    <p class="muted">Whatever you write here, the character keeps in mind in every conversation (&ldquo;call me
+      Sam&rdquo;, &ldquo;I'm vegetarian&rdquo;). It never changes this itself.</p>
+    <textarea id="mem-notes" rows="4"></textarea>
+    <p><button id="btn-save-notes">Save</button></p>
+
+    <h3>What it remembers about you</h3>
+    <p class="muted">Learnt from your conversations, or added by you. Pinned ones are always in mind; the others come
+      up when they matter. A plan with a date is asked about once the day has passed.</p>
+    <div class="sliders" id="mem-add">
+      <label>About <select id="mem-add-category"></select></label>
+      <label>Memory <input id="mem-add-text" size="40" placeholder="e.g. Their sister Kim lives in Perth"></label>
+      <label>Date (if it is a plan) <input id="mem-add-when" type="date"></label>
+      <button id="btn-add-memory">Add</button> <span id="mem-add-msg"></span>
+    </div>
+    <p id="mem-item-count" class="muted"></p>
+    <div id="mem-items"></div>
+
+    <h3>Conversations</h3>
+    <p class="muted">A conversation ends after 20 quiet minutes, a few minutes after a goodbye, when a new day starts,
+      or when you start a new one above. Each is then summed up, and what it learnt is added to its memories.</p>
+    <p id="mem-session-count" class="muted"></p>
+    <ol id="mem-sessions" class="log"></ol>
+
+    <h3>Diary</h3>
+    <p class="muted">Each day you talk, the character writes a diary entry in its own voice, at night or the next day.</p>
+    <ol id="mem-diary" class="log"></ol>
+
+    <p><button id="btn-clear-memory" class="danger">Forget everything</button></p>
+  </section>
+
+  <section id="services" class="tab" hidden>
+    <h2>AI services</h2>
+    <p>The device talks through AI services you choose, with your own accounts. Paste each key here: it is
+       stored only on this device, used only to reach that service, and never shown again.</p>
+    <fieldset data-group="llm">
+      <legend>1. Language model (the character's mind)</legend>
+      <label>Service <select id="llm-provider">
+        <option value="">choose…</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic (Claude)</option>
+        <option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="gemini">Google Gemini</option>
+        <option value="custom">Other (OpenAI-compatible)</option>
+        <option value="selfhosted">My own computer or server (Ollama, LM Studio …)</option></select></label>
+      <div class="keybox" data-key-for="llm"></div>
+      <div class="for-selfhosted">
+        <p class="muted">A model running on a computer or server in your home. Nothing you say leaves your home
+          network. The model has to be open to the network: with Ollama, start it with
+          <code>OLLAMA_HOST=0.0.0.0</code>; in LM Studio, turn on <i>Serve on Local Network</i>.
+          For memory that stays right, choose a model of 7 billion parameters or more: smaller ones can chat,
+          but keep poor memories.</p>
+        <label>Kind <select id="llm-server">
+          <option value="ollama">Ollama</option><option value="lmstudio">LM Studio</option>
+          <option value="llamacpp">llama.cpp server</option><option value="vllm">vLLM</option>
+          <option value="koboldcpp">KoboldCpp</option><option value="textgen">text-generation-webui</option>
+          <option value="jan">Jan</option><option value="gpt4all">GPT4All</option>
+          <option value="openai">Other (OpenAI-compatible)</option></select></label>
+      </div>
+      <label class="for-address">Address <input id="llm-base_url" placeholder="https://…/v1"></label>
+      <div class="for-selfhosted">
+        <label>Context (tokens; how much the model reads at once) <input id="llm-context" type="number" min="0" max="262144" step="1024" placeholder="8192"></label>
+      </div>
+      <label>Model <input id="llm-model" list="llm-models" placeholder="press “List models” after saving the key">
+        <button type="button" id="btn-models">List models</button></label>
+      <datalist id="llm-models"></datalist>
+      <label class="for-anthropic">Effort (lower answers faster) <select id="llm-effort"><option value="low">low</option><option value="medium">medium</option><option value="high">high</option></select></label>
+      <label>Longest reply (tokens) <input id="llm-max_tokens" type="number" min="64" max="4000"></label>
+      <button type="button" data-test="llm">Save and test</button> <span id="test-llm"></span>
+    </fieldset>
+    <fieldset data-group="tts">
+      <legend>2. Voice</legend>
+      <label>Service <select id="tts-provider">
+        <option value="">choose…</option>
+        <option value="elevenlabs">ElevenLabs</option>
+        <option value="cartesia">Cartesia</option>
+        <option value="fishaudio">Fish Audio</option>
+        <option value="inworld">Inworld AI</option>
+        <option value="minimax">MiniMax</option>
+        <option value="deepgram">Deepgram</option>
+        <option value="google">Google Cloud</option>
+        <option value="openai">OpenAI</option>
+        <option value="custom">Other (OpenAI-compatible)</option></select></label>
+      <p class="muted">This device has no free voice of its own yet: choose a voice service.</p>
+      <div class="keybox" data-key-for="tts"></div>
+      <label class="for-custom">Address <input id="tts-base_url"></label>
+      <label class="for-cloud">Model <input id="tts-model"></label>
+      <label>Voice <input id="tts-voice" list="tts-voices"> <button type="button" id="btn-voices" class="for-voicelist">List voices</button></label>
+      <datalist id="tts-voices"></datalist>
+      <button type="button" data-test="tts">Save and test</button> <span id="test-tts"></span>
+    </fieldset>
+    <fieldset data-group="stt">
+      <legend>3. Speech recognition (hearing you)</legend>
+      <label>Service <select id="stt-provider">
+        <option value="local">On this device (free, private)</option><option value="groq">Groq</option><option value="openai">OpenAI</option>
+        <option value="custom">Other (OpenAI-compatible)</option></select></label>
+      <div class="keybox" data-key-for="stt"></div>
+      <label class="for-custom">Address <input id="stt-base_url"></label>
+      <label class="for-cloud">Model <input id="stt-model"></label>
+      <button type="button" data-test="stt">Save and test</button> <span id="test-stt"></span>
+    </fieldset>
+    <details>
+      <summary>All saved keys</summary>
+      <div id="keys"></div>
+    </details>
+  </section>
+
+  <section id="device" class="tab" hidden>
+    <h2>Device</h2>
+    <label>Volume <input type="range" id="dev-volume" min="0" max="1" step="0.05"></label>
+    <label>Listening <select id="dev-mode">
+      <option value="auto">Press to start listening; it hears when you stop speaking</option>
+      <option value="push">Press to start, press again to send</option></select></label>
+    <label>Pause that ends your turn (seconds) <input type="number" id="dev-end_silence" min="0.3" max="3" step="0.1"></label>
+    <label><input type="checkbox" id="dev-voice_interrupt"> Let me interrupt it by speaking (only where the device
+      cancels its own voice from what it hears)</label>
+    <label><input type="checkbox" id="dev-memory"> Keep long-term memory (notes and summaries of conversations)</label>
+    <label><input type="checkbox" id="dev-gestures"> Let the character choose gestures as it speaks (nods, waves, shrugs...)</label>
+    <label><input type="checkbox" id="dev-family"> Family-safe: every reply suitable for children, whatever the
+      character's description says</label>
+    <label id="dev-family-pw-row" hidden>To turn family-safe mode off, the settings-page password
+      <input type="password" id="dev-family-pw" autocomplete="current-password"></label>
+    <label><input type="checkbox" id="dev-search"> Allow web search (Claude searches by itself; other services need a free "Web search" key from tavily.com, under AI services → All saved keys)</label>
+    <p><button id="btn-save-device">Save</button> <span id="device-msg"></span></p>
+    <h3>Microphone</h3>
+    <p><span id="mic-status">On.</span> <button type="button" id="btn-mic">Turn the microphone off</button>
+      <span id="mic-msg"></span></p>
+    <p class="muted">While it is off, nothing is heard, recorded or sent.</p>
+    <details>
+      <summary>About this device</summary>
+      <p>This is the Lite edition: the character is drawn by the device's own small renderer, and speech is recognised
+        on the device by BabyTalk's model (MIT). <a href="/licences" target="_blank" rel="noopener">Licences and
+        notices</a>: every part of the device's software, its licence and credits.</p>
+      <p>Version <strong id="dev-version">…</strong>.</p>
+    </details>
+    <h3>Change password</h3>
+    <form id="pw-form">
+      <label>Current <input type="password" id="pw-old" autocomplete="current-password"></label>
+      <label>New (8 or more characters) <input type="password" id="pw-new" autocomplete="new-password" minlength="8"></label>
+      <button type="submit">Change</button> <span id="pw-msg"></span>
+    </form>
+    <p><button id="btn-logout">Log out</button></p>
+  </section>
+</main>
+</body>
+</html>

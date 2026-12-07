@@ -260,6 +260,78 @@ Listener::Recognise Device::recogniser() {
     };
 }
 
+Outcome Device::test(std::string_view which, std::string& message) {
+    std::string why;
+    if (which == "llm") {
+        auto llm = build_llm(why);
+        if (!llm) return {false, why, false};
+        std::string reply;
+        const Outcome o = stream_reply(*p_.net, *llm, "Reply with the single word: ready", {{"user", "Are you there?"}},
+                                       [&](std::string_view piece) { reply += piece; }, stopping_);
+        if (!o.ok) return o;
+        std::u32string shown = to_u32(py_strip(reply));
+        if (shown.size() > 60) shown.resize(60);
+        message = "replied: " + to_utf8(shown);
+        return {};
+    }
+    if (which == "tts") {
+        auto voice = build_voice(why);
+        if (!voice) return {false, why, false};
+        size_t samples = 0;
+        const Outcome o = stream_voice(*p_.net, *voice, "Testing.", [&](std::span<const int16_t> pcm) { samples += pcm.size(); },
+                                       stopping_);
+        if (!o.ok) return o;
+        char text[64];
+        std::snprintf(text, sizeof text, "spoke %.1f seconds of audio", static_cast<double>(samples) / Voice::rate);
+        message = text;
+        return {};
+    }
+    if (which == "stt") {
+        const std::vector<int16_t> silence(Listener::rate, 0);
+        std::string words;
+        const Outcome o = recogniser()(silence, words, stopping_);
+        if (!o.ok) return o;
+        const std::string provider = str_or_empty(settings.get()["stt"]["provider"]).string();
+        message = provider == "local" || provider.empty() ? "the on-device model loaded and ran" : "accepted a test recording";
+        return {};
+    }
+    return {false, "unknown test: " + std::string(which), false};
+}
+
+Outcome Device::models(std::vector<std::string>& names) {
+    names.clear();
+    std::string why;
+    auto llm = build_llm(why);
+    if (!llm) return {false, why, false};
+    Request request;
+    if (!llm->models_request(request)) return {false, llm->service() + " has no list of models: type the model's name", false};
+    std::string body;
+    const Answer a = fetch(*p_.net, request, body, stopping_);
+    if (a.status == 0) return llm->unreachable(a.error);
+    if (a.status != 200) return llm->refused(a.status, body);
+    if (!llm->read_models(body, names)) return {false, llm->service() + " sent a list of models this device cannot read", false};
+    return {};
+}
+
+Outcome Device::voices(const std::string& provider, std::vector<VoiceChoice>& found) {
+    found.clear();
+    std::string why;
+    auto voice = build_voice(why, "", provider);
+    if (!voice) return {false, why, false};
+    const auto requests = voice->voice_list_requests();
+    if (requests.empty()) return {false, "this voice service has no voice list", false};
+    std::vector<std::string> replies;
+    for (const auto& request : requests) {
+        std::string body;
+        const Answer a = fetch(*p_.net, request, body, stopping_);
+        if (a.status == 0) return {false, voice->service() + " could not be reached (" + a.error + ")", true};
+        if (a.status != 200) return status_error(voice->service(), a.status, body);
+        replies.push_back(std::move(body));
+    }
+    found = voice->voice_list(replies);
+    return {};
+}
+
 std::shared_ptr<Device::Talk> Device::current() {
     std::lock_guard lock(mutex_);
     return talk_;

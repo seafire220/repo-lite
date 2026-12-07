@@ -170,6 +170,25 @@ Request OpenAICompatible::request(std::string_view system, const std::vector<Mes
     return r;
 }
 
+bool OpenAICompatible::models_request(Request& r) const {
+    r = Request();
+    r.method = "GET";
+    r.url = base_url_ + "/models";
+    if (!key_.empty()) r.headers.emplace_back("Authorization", "Bearer " + key_);
+    return true;
+}
+
+// Standard's: the "id" of each of "data" (OpenAI and the services that copy its API, Ollama's among them).
+bool LanguageModel::read_models(std::string_view body, std::vector<std::string>& names) const {
+    names.clear();
+    json::Value v;
+    if (!json::parse(body, v) || !v.is_object()) return false;
+    for (const auto& m : v["data"].items())
+        if (m["id"].is_string() && !m["id"].string().empty()) names.push_back(m["id"].string());
+    std::sort(names.begin(), names.end());
+    return true;
+}
+
 void OpenAICompatible::begin() {
     sse_ = SseReader();
     thinking_ = ThinkFilter();
