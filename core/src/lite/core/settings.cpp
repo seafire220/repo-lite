@@ -1,7 +1,8 @@
 #include "lite/core/settings.hpp"
 
+#include "lite/core/crypto.hpp"
+
 #include <algorithm>
-#include <random>
 #include <sys/stat.h>
 
 #include "lite/core/files.hpp"
@@ -246,9 +247,8 @@ bool Settings::update(const Value& changes_in, Value& merged, std::string& why) 
                 if (!ok) return fail(why, "a wake-up's id must be a few letters or digits");
             }
             if (!w.find("id") || w["id"].is_null() || (w["id"].is_string() && w["id"].string().empty())) {
-                static std::mt19937 random{std::random_device{}()};
-                char id[9];
-                std::snprintf(id, sizeof id, "%08x", static_cast<unsigned>(random()));
+                // Eight hex digits, from the board's random generator (std::random_device has none to use there).
+                const std::string id = crypto::random_token(4);
                 if (!w.find("id")) w.set("id", Value::make_string(id));
             }
             if (!w.find("days")) {

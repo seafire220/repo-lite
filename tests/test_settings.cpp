@@ -48,7 +48,7 @@ bool same(const Value& a, const Value& b) {
 }  // namespace
 
 TEST(settings_changes_checked_as_standards_store_checks_them) {
-    const std::string folder = (std::filesystem::temp_directory_path() / "lite-settings-test").string();
+    const std::string folder = check::scratch("lite-settings-test");
     std::filesystem::remove_all(folder);
     Settings settings(folder);
     CHECK(std::abs(settings.get()["volume"].number() - 0.8) < 1e-12 && settings.get()["stt"]["provider"].string() == "local");
@@ -78,7 +78,7 @@ TEST(settings_changes_checked_as_standards_store_checks_them) {
 }
 
 TEST(settings_keys_kept_apart_and_never_shown) {
-    const std::string folder = (std::filesystem::temp_directory_path() / "lite-secrets-test").string();
+    const std::string folder = check::scratch("lite-secrets-test");
     std::filesystem::remove_all(folder);
     std::filesystem::create_directories(folder);
     FileSecrets secrets(folder + "/secrets.json");

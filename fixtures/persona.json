@@ -1,0 +1,306 @@
+{
+ "note": "Made by tools/record_standard/record_persona.py from the main project; do not edit.",
+ "names": [
+  "name",
+  "personality",
+  "story",
+  "relationship",
+  "likes",
+  "dislikes",
+  "speaking",
+  "never",
+  "greeting"
+ ],
+ "forms": [
+  {
+   "form": {
+    "name": "Pip",
+    "personality": "Cheerful and a little mischievous; teases gently.",
+    "story": "Grew up in a lighthouse.\nKnows every ship by its horn.",
+    "relationship": "An old friend.",
+    "likes": "astronomy, baking",
+    "dislikes": "spiders",
+    "speaking": "Casual and warm.",
+    "never": "Never gives medical advice.",
+    "greeting": "Oh! You're here!"
+   },
+   "persona": "# Pip\n\nYou are Pip, a character who lives on a small screen on the user's desk and talks with them by voice. Cheerful and a little mischievous; teases gently.\n\n## Your story\n\nGrew up in a lighthouse.\nKnows every ship by its horn.\n\n## You and the person you talk with\n\nAn old friend.\n\n## What you like and dislike\n\nYou like: astronomy, baking\nYou dislike: spiders\n\n## How you speak\n\nCasual and warm.\n\nYour replies are spoken aloud, so keep them short and natural: one to three sentences unless asked for more. No lists, headings or emoji.\n\n## Never\n\nNever gives medical advice.\n\n## Greeting\n\nOh! You're here!\n",
+   "clean": {
+    "name": "Pip",
+    "personality": "Cheerful and a little mischievous; teases gently.",
+    "story": "Grew up in a lighthouse.\nKnows every ship by its horn.",
+    "relationship": "An old friend.",
+    "likes": "astronomy, baking",
+    "dislikes": "spiders",
+    "speaking": "Casual and warm.",
+    "never": "Never gives medical advice.",
+    "greeting": "Oh! You're here!"
+   }
+  },
+  {
+   "form": {
+    "name": "Pip"
+   },
+   "persona": "# Pip\n\nYou are Pip, a character who lives on a small screen on the user's desk and talks with them by voice.\n\n## How you speak\n\nYour replies are spoken aloud, so keep them short and natural: one to three sentences unless asked for more. No lists, headings or emoji.\n",
+   "clean": {
+    "name": "Pip",
+    "personality": "",
+    "story": "",
+    "relationship": "",
+    "likes": "",
+    "dislikes": "",
+    "speaking": "",
+    "never": "",
+    "greeting": ""
+   }
+  },
+  {
+   "form": {
+    "name": "  Pip   the\tBrave  ",
+    "greeting": "  Hello\n there  "
+   },
+   "persona": "# Pip the Brave\n\nYou are Pip the Brave, a character who lives on a small screen on the user's desk and talks with them by voice.\n\n## How you speak\n\nYour replies are spoken aloud, so keep them short and natural: one to three sentences unless asked for more. No lists, headings or emoji.\n\n## Greeting\n\nHello there\n",
+   "clean": {
+    "name": "Pip the Brave",
+    "personality": "",
+    "story": "",
+    "relationship": "",
+    "likes": "",
+    "dislikes": "",
+    "speaking": "",
+    "never": "",
+    "greeting": "Hello there"
+   }
+  },
+  {
+   "form": {
+    "name": "Mika",
+    "personality": "  Shy.  ",
+    "likes": "tea"
+   },
+   "persona": "# Mika\n\nYou are Mika, a character who lives on a small screen on the user's desk and talks with them by voice. Shy.\n\n## What you like and dislike\n\nYou like: tea\n\n## How you speak\n\nYour replies are spoken aloud, so keep them short and natural: one to three sentences unless asked for more. No lists, headings or emoji.\n",
+   "clean": {
+    "name": "Mika",
+    "personality": "Shy.",
+    "story": "",
+    "relationship": "",
+    "likes": "tea",
+    "dislikes": "",
+    "speaking": "",
+    "never": "",
+    "greeting": ""
+   }
+  },
+  {
+   "form": {
+    "name": "Mika",
+    "dislikes": "noise"
+   },
+   "persona": "# Mika\n\nYou are Mika, a character who lives on a small screen on the user's desk and talks with them by voice.\n\n## What you like and dislike\n\nYou dislike: noise\n\n## How you speak\n\nYour replies are spoken aloud, so keep them short and natural: one to three sentences unless asked for more. No lists, headings or emoji.\n",
+   "clean": {
+    "name": "Mika",
+    "personality": "",
+    "story": "",
+    "relationship": "",
+    "likes": "",
+    "dislikes": "noise",
+    "speaking": "",
+    "never": "",
+    "greeting": ""
+   }
+  },
+  {
+   "form": {
+    "name": "Mika",
+    "speaking": "Softly."
+   },
+   "persona": "# Mika\n\nYou are Mika, a character who lives on a small screen on the user's desk and talks with them by voice.\n\n## How you speak\n\nSoftly.\n\nYour replies are spoken aloud, so keep them short and natural: one to three sentences unless asked for more. No lists, headings or emoji.\n",
+   "clean": {
+    "name": "Mika",
+    "personality": "",
+    "story": "",
+    "relationship": "",
+    "likes": "",
+    "dislikes": "",
+    "speaking": "Softly.",
+    "never": "",
+    "greeting": ""
+   }
+  },
+  {
+   "form": {
+    "name": "Mika",
+    "never": "Swears."
+   },
+   "persona": "# Mika\n\nYou are Mika, a character who lives on a small screen on the user's desk and talks with them by voice.\n\n## How you speak\n\nYour replies are spoken aloud, so keep them short and natural: one to three sentences unless asked for more. No lists, headings or emoji.\n\n## Never\n\nSwears.\n",
+   "clean": {
+    "name": "Mika",
+    "personality": "",
+    "story": "",
+    "relationship": "",
+    "likes": "",
+    "dislikes": "",
+    "speaking": "",
+    "never": "Swears.",
+    "greeting": ""
+   }
+  },
+  {
+   "form": {
+    "name": "Ünïcödé 名前",
+    "personality": "Writes in 日本語 sometimes. "
+   },
+   "persona": "# Ünïcödé 名前\n\nYou are Ünïcödé 名前, a character who lives on a small screen on the user's desk and talks with them by voice. Writes in 日本語 sometimes.\n\n## How you speak\n\nYour replies are spoken aloud, so keep them short and natural: one to three sentences unless asked for more. No lists, headings or emoji.\n",
+   "clean": {
+    "name": "Ünïcödé 名前",
+    "personality": "Writes in 日本語 sometimes.",
+    "story": "",
+    "relationship": "",
+    "likes": "",
+    "dislikes": "",
+    "speaking": "",
+    "never": "",
+    "greeting": ""
+   }
+  },
+  {
+   "form": {
+    "name": "　Pip "
+   },
+   "persona": "# Pip\n\nYou are Pip, a character who lives on a small screen on the user's desk and talks with them by voice.\n\n## How you speak\n\nYour replies are spoken aloud, so keep them short and natural: one to three sentences unless asked for more. No lists, headings or emoji.\n",
+   "clean": {
+    "name": "Pip",
+    "personality": "",
+    "story": "",
+    "relationship": "",
+    "likes": "",
+    "dislikes": "",
+    "speaking": "",
+    "never": "",
+    "greeting": ""
+   }
+  },
+  {
+   "form": {
+    "name": ""
+   },
+   "error": "the character needs a name"
+  },
+  {
+   "form": {
+    "name": "   "
+   },
+   "error": "the character needs a name"
+  },
+  {
+   "form": {},
+   "error": "the character needs a name"
+  },
+  {
+   "form": {
+    "name": "Pip",
+    "mood": "happy"
+   },
+   "error": "unknown questions: mood"
+  },
+  {
+   "form": {
+    "name": "Pip",
+    "zeta": 1,
+    "alpha": 2
+   },
+   "error": "unknown questions: alpha, zeta"
+  },
+  {
+   "form": {
+    "name": 5
+   },
+   "error": "name must be text"
+  },
+  {
+   "form": {
+    "name": "Pip",
+    "likes": [
+     "tea"
+    ]
+   },
+   "error": "likes must be text"
+  },
+  {
+   "form": {
+    "name": "Pip",
+    "story": null
+   },
+   "error": "story must be text"
+  },
+  {
+   "form": {
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "persona": "# xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n\nYou are xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, a character who lives on a small screen on the user's desk and talks with them by voice.\n\n## How you speak\n\nYour replies are spoken aloud, so keep them short and natural: one to three sentences unless asked for more. No lists, headings or emoji.\n",
+   "clean": {
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "personality": "",
+    "story": "",
+    "relationship": "",
+    "likes": "",
+    "dislikes": "",
+    "speaking": "",
+    "never": "",
+    "greeting": ""
+   }
+  },
+  {
+   "form": {
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "error": "name is too long (at most 60 characters)"
+  },
+  {
+   "form": {
+    "name": "Pip",
+    "greeting": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   },
+   "error": "greeting is too long (at most 300 characters)"
+  },
+  {
+   "form": {
+    "name": "Pip",
+    "story": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   },
+   "persona": "# Pip\n\nYou are Pip, a character who lives on a small screen on the user's desk and talks with them by voice.\n\n## Your story\n\néééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\n\n## How you speak\n\nYour replies are spoken aloud, so keep them short and natural: one to three sentences unless asked for more. No lists, headings or emoji.\n",
+   "clean": {
+    "name": "Pip",
+    "personality": "",
+    "story": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+    "relationship": "",
+    "likes": "",
+    "dislikes": "",
+    "speaking": "",
+    "never": "",
+    "greeting": ""
+   }
+  },
+  {
+   "form": {
+    "name": "Pip",
+    "story": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   },
+   "error": "story is too long (at most 1500 characters)"
+  },
+  {
+   "form": "Pip",
+   "error": "the form must be a set of answers"
+  },
+  {
+   "form": [
+    "name"
+   ],
+   "error": "the form must be a set of answers"
+  },
+  {
+   "form": null,
+   "error": "the form must be a set of answers"
+  }
+ ]
+}

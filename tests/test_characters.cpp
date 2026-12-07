@@ -63,7 +63,7 @@ TEST(characters_keys_spotted_as_standard_spots_them) {
 }
 
 TEST(characters_installed_replaced_and_removed) {
-    const std::string folder = (std::filesystem::temp_directory_path() / "lite-characters-test").string();
+    const std::string folder = check::scratch("lite-characters-test");
     std::filesystem::remove_all(folder);
     Characters chars(folder);
     CHECK(chars.ids().empty());

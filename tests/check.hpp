@@ -32,6 +32,10 @@ inline std::string shared(const std::string& path) { return std::string(LITE_SHA
 // Where Lite's test character and its recordings of Standard are (fixtures/).
 inline std::string fixture(const std::string& path) { return std::string(LITE_FIXTURES) + "/" + path; }
 
+// A folder of the system's temporary files for a test's own (its name, and this run's process number, so tests of
+// two builds running at once never share one).
+std::string scratch(const std::string& name);
+
 }  // namespace check
 
 #define TEST(name)                                                  \

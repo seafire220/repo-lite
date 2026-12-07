@@ -63,5 +63,8 @@ jobs:
       - name: The settings store's recording (changes accepted and refused, keys)
         run: python tools/record_standard/record_store.py main-project --check
 
+      - name: The guided persona form's recording
+        run: python tools/record_standard/record_persona.py main-project --check
+
       - name: The animation director's recording
         run: python tools/record_standard/record_director.py main-project --check

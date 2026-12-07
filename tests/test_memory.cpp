@@ -212,7 +212,7 @@ TEST(memory_small_rules_as_standards) {
 TEST(memory_a_fortnight_as_standards) {
     in_utc();
     const auto& rec = recording();
-    const std::string folder = (std::filesystem::temp_directory_path() / "lite-memory-test").string();
+    const std::string folder = check::scratch("lite-memory-test");
     std::filesystem::remove_all(folder);
     CharacterMemory m(folder);
     const auto& steps = rec["steps"].items();
@@ -310,7 +310,7 @@ TEST(memory_a_fortnight_as_standards) {
 }
 
 TEST(memory_files_survive_a_power_cut_part_way) {
-    const std::string folder = (std::filesystem::temp_directory_path() / "lite-files-test").string();
+    const std::string folder = check::scratch("lite-files-test");
     std::filesystem::remove_all(folder);
     REQUIRE(files::make_dirs(folder + "/a/b"));
     const std::string path = folder + "/a/b/state.json";

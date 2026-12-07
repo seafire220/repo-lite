@@ -1,6 +1,12 @@
 #include <cstring>
+#include <filesystem>
+#include <unistd.h>
 
 #include "check.hpp"
+
+std::string check::scratch(const std::string& name) {
+    return (std::filesystem::temp_directory_path() / (name + "-" + std::to_string(::getpid()))).string();
+}
 
 // Runs every test, or those whose names contain the first argument.
 int main(int argc, char** argv) {

@@ -1,0 +1,241 @@
+// The settings page's server side (core/src/lite/core/web.*) and the device behind it (device.*), with stand-in
+// services: the cryptography against published test vectors; the rules (home network only, the X-Companion header,
+// a login, the lockout, keys never read back); Character Studio's own "Send to device" (log in, then the character
+// file); and a conversation typed on the page, kept in memory and summed up by the model afterwards.
+#include <filesystem>
+
+#include "check.hpp"
+#include "fakes.hpp"
+#include "image.hpp"
+#include "lite/core/crypto.hpp"
+#include "lite/core/device.hpp"
+#include "lite/core/web.hpp"
+#include "lite/json.hpp"
+
+using namespace fakes;
+using lite::json::Value;
+
+namespace {
+
+std::string character_file(const std::string& name) {
+    std::string data;
+    host::read_text(check::fixture("characters/" + name), data);
+    return data;
+}
+
+// A device and its page, with stand-ins for the network, the speaker and the stage.
+struct Bench {
+    std::string folder;
+    FakeNet net;
+    Lines lines;
+    StageLink stage;
+    Speaker speaker{nullptr, kOutputLatency, false};
+    std::unique_ptr<FileSecrets> secrets;
+    std::unique_ptr<Device> device;
+    std::unique_ptr<Web> web;
+    std::string cookie;
+    double now = 1793610000;   // Monday 2 November 2026, 08:20 UTC
+
+    explicit Bench(const std::string& name) : folder(check::scratch(name)) {
+        std::filesystem::remove_all(folder);
+        std::filesystem::create_directories(folder);
+        stage.set_send(lines.sender());
+        secrets = std::make_unique<FileSecrets>(folder + "/secrets.json");
+        device = std::make_unique<Device>(Device::Parts{folder + "/data", secrets.get(), &net, &speaker, &stage, nullptr});
+        device->clock = [this] { return now; };
+        web = std::make_unique<Web>(*device, folder + "/data", [](const std::string& n, std::string& body) {
+            if (n != "index.html") return false;
+            body = "<!doctype html><title>Lite</title>";
+            return true;
+        });
+        web->clock = [this] { return now; };
+        device->on_event = [this](std::string_view kind, const std::string& data) { web->event(kind, data); };
+    }
+    ~Bench() {
+        device.reset();
+        std::filesystem::remove_all(folder);
+    }
+    HttpResponse call(const std::string& method, const std::string& target, const std::string& body = "",
+                      bool header = true, const std::string& remote = "192.168.1.20") {
+        HttpRequest r;
+        r.method = method;
+        const size_t q = target.find('?');
+        r.path = target.substr(0, q);
+        r.query = q == std::string::npos ? "" : target.substr(q + 1);
+        r.body = body;
+        r.remote = remote;
+        if (header) r.headers["x-companion"] = "1";
+        if (!cookie.empty()) r.headers["cookie"] = std::string(Web::kSessionCookie) + "=" + cookie;
+        HttpResponse out = web->handle(r);
+        for (const auto& [name, value] : out.headers) {
+            if (name != "Set-Cookie") continue;
+            const size_t eq = value.find('='), semi = value.find(';');
+            cookie = value.substr(eq + 1, semi - eq - 1);
+        }
+        return out;
+    }
+    Value json_of(const HttpResponse& r) {
+        Value v;
+        json::parse(r.body, v);
+        return v;
+    }
+};
+
+}  // namespace
+
+TEST(web_cryptography_matches_published_vectors) {
+    using namespace lite::core::crypto;
+    CHECK(hex(sha256("abc")) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    CHECK(hex(sha256("")) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    CHECK(hex(sha256(std::string(1000000, 'a'))) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+    // RFC 4231, test case 2.
+    CHECK(hex(hmac_sha256("Jefe", "what do ya want for nothing?")) == "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+    // RFC 7914, section 11 (PBKDF2-HMAC-SHA256).
+    CHECK(hex(pbkdf2_sha256("passwd", "salt", 1, 64)) ==
+          "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783");
+    CHECK(random_token(16).size() == 32 && random_token(16) != random_token(16));
+    CHECK(same("abc", "abc") && !same("abc", "abd") && !same("abc", "abcd"));
+}
+
+TEST(web_answers_only_the_home_network_and_its_owner) {
+    Bench b("lite-web-rules");
+    CHECK(Web::local_address("192.168.1.20") && Web::local_address("10.0.0.5") && Web::local_address("172.20.1.1") &&
+          Web::local_address("127.0.0.1") && Web::local_address("::1") && Web::local_address("fe80::1%wlan0") &&
+          Web::local_address("::ffff:192.168.0.9") && Web::local_address("fd12:3456::1"));
+    CHECK(!Web::local_address("8.8.8.8") && !Web::local_address("172.32.0.1") && !Web::local_address("2001:db8::1") &&
+          !Web::local_address("::ffff:8.8.8.8") && !Web::local_address("") && !Web::local_address("example.com"));
+    CHECK(b.call("GET", "/api/hello", "", true, "203.0.113.7").status == 403);
+    // The page, and its first question: is a password set?
+    CHECK(b.call("GET", "/").status == 200 && b.call("GET", "/").body.find("Lite") != std::string::npos);
+    CHECK(b.json_of(b.call("GET", "/api/hello"))["needs_setup"].boolean());
+    CHECK(b.call("GET", "/api/settings").status == 401);
+    CHECK(b.call("POST", "/api/setup", "{\"password\":\"short\"}").status == 400);
+    CHECK(b.call("POST", "/api/setup", "{\"password\":\"long enough\"}", false).status == 403);   // no X-Companion
+    REQUIRE(b.call("POST", "/api/setup", "{\"password\":\"long enough\"}").status == 200);
+    CHECK(!b.cookie.empty() && b.call("GET", "/api/settings").status == 200);
+    CHECK(b.call("POST", "/api/setup", "{\"password\":\"another one\"}").status == 409);
+    // Keys: set, never read back.
+    const auto keys = b.call("PUT", "/api/keys/openai", "{\"value\":\"sk-test-not-real-0123456789\"}");
+    CHECK(keys.status == 200 && b.json_of(keys)["openai"].boolean() && keys.body.find("sk-test") == std::string::npos);
+    for (const char* path : {"/api/settings", "/api/status", "/api/keys"})
+        CHECK(b.call("GET", path).body.find("sk-test-not-real") == std::string::npos);
+    CHECK(b.call("PUT", "/api/keys/nope", "{\"value\":\"x\"}").body == "unknown key name: nope");
+    // Settings checked as Standard's store checks them.
+    const auto bad = b.call("PUT", "/api/settings", "{\"clock\":{\"show\":\"sometimes\"}}");
+    CHECK(bad.status == 400 && bad.body == "clock.show must be one of: off, idle, always");
+    CHECK(b.call("PUT", "/api/settings", "{\"volume\":0.5}").status == 200);
+    // Family-safe mode: off only with the password again.
+    CHECK(b.call("POST", "/api/family-safe", "{\"on\":true}").status == 200);
+    CHECK(b.call("PUT", "/api/settings", "{\"family_safe\":{\"on\":false}}").status == 403);
+    CHECK(b.call("POST", "/api/family-safe", "{\"on\":false,\"password\":\"wrong one\"}").status == 401);
+    CHECK(b.call("POST", "/api/family-safe", "{\"on\":false,\"password\":\"long enough\"}").status == 200);
+    // Logging out, and in again; five wrong passwords, and the next must wait.
+    CHECK(b.call("POST", "/api/logout").status == 200 && b.call("GET", "/api/settings").status == 401);
+    b.cookie.clear();
+    for (int i = 0; i < 5; ++i) CHECK(b.call("POST", "/api/login", "{\"password\":\"guess\"}").status == 401);
+    const auto locked = b.call("POST", "/api/login", "{\"password\":\"long enough\"}");
+    CHECK(locked.status == 429 && locked.body.find("too many attempts") == 0);
+    b.now += 31;
+    CHECK(b.call("POST", "/api/login", "{\"password\":\"long enough\"}").status == 200);
+    // Changing the password ends every other session.
+    const std::string before = b.cookie;
+    const auto changed = b.call("POST", "/api/password", "{\"old\":\"long enough\",\"new\":\"even longer one\"}");
+    CHECK(changed.status == 200);
+    if (changed.status != 200) std::printf("  the password change answered %d: %s\n", changed.status, changed.body.c_str());
+    CHECK(b.cookie != before);
+    const auto headers = b.call("GET", "/api/status").headers;
+    CHECK(std::any_of(headers.begin(), headers.end(), [](const auto& h) { return h.first == "X-Frame-Options" && h.second == "DENY"; }));
+}
+
+TEST(web_takes_a_character_from_character_studio) {
+    Bench b("lite-web-send");
+    REQUIRE(b.call("POST", "/api/setup", "{\"password\":\"long enough\"}").status == 200);
+    b.cookie.clear();
+    // As Character Studio sends it (studio/app.py in the main project): log in, then the file.
+    REQUIRE(b.call("POST", "/api/login", "{\"password\":\"long enough\"}").status == 200);
+    const auto sent = b.call("POST", "/api/characters?replace=1", character_file("good.char"));
+    REQUIRE(sent.status == 200);
+    CHECK(b.json_of(sent)["id"].string() == "test-character");
+    const Value list = b.json_of(b.call("GET", "/api/characters"));
+    CHECK(list["active"].string() == "test-character" && list["characters"].size() == 1);
+    CHECK(b.call("GET", "/api/characters/test-character/preview").type == "image/png");
+    // Sent again: replaced. A broken one: refused in Character Studio Lite's words.
+    CHECK(b.call("POST", "/api/characters?replace=1", character_file("good.char")).status == 200);
+    const auto broken = b.call("POST", "/api/characters?replace=1", character_file("for-standard.char"));
+    CHECK(broken.status == 400 && broken.body.find("convert it with Character Studio Lite") != std::string::npos);
+    // Its persona, and the voice chosen for it on this device.
+    CHECK(b.call("PUT", "/api/characters/test-character/persona", "{\"persona\":\"You are Pip, braver now.\",\"voice\":\"nova\"}").status == 200);
+    const Value persona = b.json_of(b.call("GET", "/api/characters/test-character/persona"));
+    CHECK(persona["persona"].string() == "You are Pip, braver now." && persona["device"]["voice"].string() == "nova");
+    CHECK(persona["questions"].size() == 9 && persona["form"].is_object() && !persona["has_voice_sample"].boolean(true));
+    CHECK(b.call("PUT", "/api/characters/test-character/persona", "{\"voice_provider\":\"nope\"}").body == "unknown voice service: nope");
+    // The guided form: written as Standard writes it, and kept to open again.
+    const auto written = b.call("PUT", "/api/characters/test-character/persona", "{\"form\":{\"name\":\" Pip \",\"likes\":\"tea\"}}");
+    REQUIRE(written.status == 200);
+    CHECK(b.json_of(written)["persona"].string().rfind("# Pip\n\nYou are Pip, a character who lives", 0) == 0);
+    const Value again = b.json_of(b.call("GET", "/api/characters/test-character/persona"));
+    CHECK(again["form"]["name"].string() == "Pip" && again["form"]["likes"].string() == "tea");
+    CHECK(again["persona"].string().find("You like: tea") != std::string::npos);
+    CHECK(b.call("PUT", "/api/characters/test-character/persona", "{\"form\":{\"name\":\"\"}}").body == "the character needs a name");
+    CHECK(b.call("GET", "/api/characters/nobody/persona").status == 404);
+    CHECK(b.call("DELETE", "/api/characters/test-character").status == 200);
+    CHECK(b.json_of(b.call("GET", "/api/characters"))["characters"].size() == 0);
+}
+
+TEST(web_a_conversation_typed_on_the_page_is_remembered_and_summed_up) {
+    Bench b("lite-web-talk");
+    REQUIRE(b.call("POST", "/api/setup", "{\"password\":\"long enough\"}").status == 200);
+    REQUIRE(b.call("POST", "/api/characters", character_file("good.char")).status == 200);
+    // Not yet: no AI service chosen.
+    b.call("POST", "/api/say", "{\"text\":\"Hello\"}");
+    Value events = b.json_of(b.call("GET", "/api/events?since=0"));
+    bool told = false;
+    for (const auto& e : events["events"].items())
+        told = told || (e["kind"].string() == "error" && e["data"]["message"].string() == "no language model is chosen yet");
+    CHECK(told);
+    REQUIRE(b.call("PUT", "/api/settings", "{\"llm\":{\"provider\":\"openai\",\"model\":\"a-model\"},\"tts\":{\"provider\":\"openai\",\"voice\":\"alloy\"}}").status == 200);
+    REQUIRE(b.call("PUT", "/api/keys/openai", "{\"value\":\"sk-test-not-real-0123456789\"}").status == 200);
+    int model_calls = 0;
+    b.net.set([&model_calls](const Request& r) -> FakeNet::Canned {
+        if (is_model(r)) {
+            ++model_calls;
+            json::Value body;
+            json::parse(r.body, body);
+            const std::string system = body["messages"][0]["content"].string();
+            if (system.find("You keep a character's memory") == 0)   // the memory's work
+                return {200, sse("TITLE: Saying hello\nSUMMARY: They said hello to Pip.\nMOOD: cheerful\n"
+                                 "ADD about them | 4 | Their name is Sam. | -")};
+            return {200, sse("[happy] Hello, Sam! Lovely to meet you.")};
+        }
+        return {200, cut(bursts(5), 4800)};
+    });
+    CHECK(b.call("POST", "/api/say", "{\"text\":\"Hello Pip, I'm Sam!\"}").status == 200);
+    b.device->wait();
+    events = b.json_of(b.call("GET", "/api/events?since=0"));
+    std::string said;
+    for (const auto& e : events["events"].items())
+        if (e["kind"].string() == "replied") said = e["data"]["text"].string();
+    CHECK(said == "Hello, Sam! Lovely to meet you.");
+    Value memory = b.json_of(b.call("GET", "/api/memory/test-character"));
+    REQUIRE(memory["open"].is_object());
+    CHECK(memory["open"]["turns_now"].size() == 1 && memory["open"]["turns_now"][0]["user"].string() == "Hello Pip, I'm Sam!");
+    // Half an hour later the conversation is over; the model sums it up in the background.
+    b.now += 30 * 60;
+    b.device->keep_memory("", true);
+    memory = b.json_of(b.call("GET", "/api/memory/test-character"));
+    REQUIRE(memory["sessions"].size() == 1);
+    CHECK(memory["sessions"][0]["title"].string() == "Saying hello" && memory["sessions"][0]["done"].boolean());
+    REQUIRE(memory["memories"].size() == 1);
+    CHECK(memory["memories"][0]["text"].string() == "Their name is Sam.");
+    // The owner's own notes and memories, from the page.
+    CHECK(b.call("PUT", "/api/memory/test-character", "{\"notes\":\"Sam prefers Sammy.\"}").status == 200);
+    const auto added = b.call("POST", "/api/memory/test-character/items", "{\"text\":\"They love jazz.\",\"category\":\"likes and dislikes\",\"importance\":4}");
+    CHECK(added.status == 200 && b.json_of(added)["source"].string() == "owner");
+    CHECK(b.call("POST", "/api/memory/test-character/items", "{\"text\":\"x\",\"category\":\"nonsense\"}").status == 400);
+    const int64_t id = static_cast<int64_t>(b.json_of(added)["id"].number());
+    CHECK(b.call("PUT", "/api/memory/test-character/items/" + std::to_string(id), "{\"pinned\":true}").status == 200);
+    CHECK(b.call("DELETE", "/api/memory/test-character/items/999").status == 404);
+    memory = b.json_of(b.call("GET", "/api/memory/test-character"));
+    CHECK(memory["notes"].string() == "Sam prefers Sammy." && memory["memories"][0]["text"].string() == "They love jazz.");
+    CHECK(model_calls >= 2);
+}

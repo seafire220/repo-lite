@@ -1,0 +1,135 @@
+// The device: what joins Lite's parts together (the main project's core/companion/device.py, for what Lite has so
+// far). It keeps the settings, the keys, the characters and their memories on the card; builds the AI services the
+// settings choose, with the buyer's keys; makes the conversation for the character on the screen (its persona, its
+// voice, its memory) and listening (the board's own model, or a service); and brings a character's memory up to date
+// in the background once a reply is over.
+//
+// The board's own parts (the speaker, the network, the stage, the board's listening model) are handed to it, so the
+// same device runs in the tests with stand-ins, in lite-host on a computer, and on the board.
+#pragma once
+
+#include <atomic>
+#include <condition_variable>
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <vector>
+
+#include "lite/core/audio.hpp"
+#include "lite/core/characters.hpp"
+#include "lite/core/conversation.hpp"
+#include "lite/core/listen.hpp"
+#include "lite/core/listening.hpp"
+#include "lite/core/llm.hpp"
+#include "lite/core/memory.hpp"
+#include "lite/core/net.hpp"
+#include "lite/core/onboard.hpp"
+#include "lite/core/settings.hpp"
+#include "lite/core/stage_link.hpp"
+#include "lite/core/voice.hpp"
+
+namespace lite::core {
+
+constexpr double kMemoryTemperature = 0.3;   // the background memory work: summing up, memories, the diary
+constexpr int kMemoryMaxTokens = 700;
+constexpr double kMemoryRetry = 15 * 60;     // after the model failed at it, not again for a while
+
+class Device {
+public:
+    struct Parts {
+        std::string data;                  // the card's folder for the device's own files
+        Secrets* secrets = nullptr;
+        Net* net = nullptr;
+        Speaker* speaker = nullptr;
+        StageLink* stage = nullptr;
+        OnBoardListener* board = nullptr;  // the board's own listening model, if it is loaded
+    };
+    explicit Device(Parts parts);
+    ~Device();
+
+    Settings settings;
+    Characters characters;
+    Secrets& secrets() { return *p_.secrets; }
+
+    // What happens, for the settings page: the conversation's and listening's events, "memory", "error", "device".
+    std::function<void(std::string_view kind, const std::string& data)> on_event;
+    std::function<double()> clock;   // seconds since 1970 (fixed in tests)
+    std::function<std::string()> today;   // the day's date, "YYYY-MM-DD" (fixed in tests)
+
+    // The character on the screen: the one chosen, else the first installed.
+    std::string active_id();
+    bool activate(const std::string& id, std::string& why);
+    CharacterMemory& memory(const std::string& id);
+
+    // The services the settings choose, with the keys; null (and why) when one is not chosen or cannot be made.
+    std::unique_ptr<LanguageModel> build_llm(std::string& why, bool for_memory = false);
+    std::unique_ptr<Voice> build_voice(std::string& why, const std::string& voice = "", const std::string& provider = "");
+    Listener::Recognise recogniser();
+
+    // Words typed or heard: replied to (false, with why, when there is no conversation yet).
+    bool say(std::string_view text, std::string& why);
+    void interrupt();
+    void button();
+    // The microphone's 20 ms frames.
+    void frame(std::span<const int16_t> samples);
+    // The settings or the character changed: the conversation is made again when next needed.
+    void changed();
+    bool busy();
+    std::string state();
+
+    // Bring a character's memory up to date if anything is due (Standard's keep_memory): a conversation that is over
+    // summed up with its memories, the early part of a long one, the diary. The active character's when none is
+    // named. In the background, one piece of work at a time, never while the character talks, and after the model
+    // failed at it not again for a while; or now, when asked to wait (tests). Besides, every character's memory is
+    // looked at once a minute (Standard's memory_watch), so a conversation gone quiet is summed up on time.
+    void keep_memory(const std::string& id = "", bool wait = false);
+    // Start the background work (the memory's minute watch, and a look at the active character's memory now): the
+    // board and lite-host call it once, after start-up.
+    void start() { keep_memory(); }
+    void wait();   // until what was started is over: the reply, what was heard, the memory work (tests)
+
+private:
+    // What talking needs, made together from the settings when first needed and let go of together when they change.
+    struct Talk {
+        std::unique_ptr<LanguageModel> llm;
+        std::unique_ptr<Voice> voice;
+        std::unique_ptr<Conversation> conversation;
+        std::unique_ptr<Listener> listener;   // created with the conversation; only ~Talk changes it
+        std::mutex listener_mutex;            // the conversation's events reach the listener only while it is there
+        ~Talk();
+    };
+
+    Parts p_;
+    std::mutex mutex_;   // guards talk_, why_not_, memories_, memory_retry_
+    std::shared_ptr<Talk> talk_;
+    std::string why_not_;   // why talking could not be made with these settings (not tried again until they change)
+    std::map<std::string, std::unique_ptr<CharacterMemory>> memories_;
+    double memory_retry_ = 0;
+
+    // The memory work's own thread.
+    std::mutex work_mutex_;
+    std::condition_variable work_cv_;
+    std::vector<std::string> wanted_;   // characters whose memory to look at ("" is the active one)
+    bool working_ = false, closing_ = false;
+    std::atomic<bool> stopping_{false};
+    std::thread worker_;
+
+    double now() const;
+    std::shared_ptr<Talk> talk(std::string& why);   // made if need be; null (and why) when it cannot be
+    std::shared_ptr<Talk> current();                // as it is now: null when not made
+    void emit(std::string_view kind, const std::string& data);
+    void conversation_event(Talk* from, std::string_view kind, const std::string& data);
+    void memory_loop();
+    // One character's memory work; false when the character is talking (to try again shortly).
+    bool memory_work(const std::string& id);
+};
+
+// A server's base address from what the owner typed ("192.168.1.20", "laptop.local:1234", "http://host:8080/v1"),
+// with the usual port and path of its kind, as Standard's providers.local_address; false and why when it is not one.
+bool local_address(std::string_view address, std::string_view kind, std::string& out, std::string& why);
+
+}  // namespace lite::core
