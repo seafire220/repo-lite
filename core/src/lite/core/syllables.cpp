@@ -189,7 +189,7 @@ std::vector<int64_t> syllable_offsets(std::span<const int16_t> samples, int rate
 }
 
 SyllableMarks::SyllableMarks(int rate, const Timing& timing, double seconds_per_phoneme)
-    : rate_(rate), n_(readings(rate)), count_(static_cast<int>(timing.at.size())), at_(timing.at) {
+    : n_(readings(rate)), count_(static_cast<int>(timing.at.size())), at_(timing.at) {
     for (const auto& c : timing.clauses)
         if (0 < c.first && c.first < count_) clauses_.push_back(c);
     pace_ = usual_ = seconds_per_phoneme / STEP;   // readings per phoneme

@@ -49,7 +49,7 @@ public:
     std::vector<Out> flush();
 
 private:
-    int rate_, n_, count_;
+    int n_, count_;
     std::vector<double> at_;
     std::vector<Timing::Clause> clauses_;
     double pace_, usual_;

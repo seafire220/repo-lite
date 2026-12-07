@@ -161,11 +161,8 @@ std::vector<int16_t> tone(int rate, double seconds_, double pitch, double level)
     return out;
 }
 
-Detector::Detector(double end_silence, double max_turn, int rate)
-    : rate_(rate),
-      end_frames_(std::max(5, static_cast<int>(end_silence / kFrame))),
-      max_frames_(static_cast<int>(max_turn / kFrame)) {
-    (void)rate_;
+Detector::Detector(double end_silence, double max_turn)
+    : end_frames_(std::max(5, static_cast<int>(end_silence / kFrame))), max_frames_(static_cast<int>(max_turn / kFrame)) {
     reset();
 }
 

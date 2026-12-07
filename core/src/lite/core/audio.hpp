@@ -83,7 +83,7 @@ std::vector<int16_t> tone(int rate = 24000, double seconds = 0.25, double pitch 
 // models, as Standard's.
 class Detector {
 public:
-    explicit Detector(double end_silence = 0.8, double max_turn = 30.0, int rate = 16000);
+    explicit Detector(double end_silence = 0.8, double max_turn = 30.0);   // 20 ms frames at 16 kHz
     // Adds one frame. Returns the finished utterance's sound when one ends.
     std::optional<std::vector<int16_t>> feed(std::span<const int16_t> frame);
     // How loud a frame is against the room's noise: 0 (the noise) to 1 (loud speech).
@@ -95,7 +95,7 @@ public:
     std::vector<std::vector<int16_t>> frames;   // the utterance so far (from when it started being heard)
 
 private:
-    int rate_, end_frames_, max_frames_;
+    int end_frames_, max_frames_;
     int voiced_run_ = 0, silent_run_ = 0;
     std::vector<std::vector<int16_t>> preroll_;
 };
