@@ -1,6 +1,6 @@
 # Lite at Standard's level: the plan
 
-Status: 2026-12-06. What Standard does (its buyer's guide, `docs/28-user-guide.md` in the main project), what Lite
+Status: 2026-12-07. What Standard does (its buyer's guide, `docs/28-user-guide.md` in the main project), what Lite
 does of it today, and the order for the rest. As with Standard, nearly all of it is built and checked on a
 computer first: Lite's stage and core are portable C++ with nothing board-specific, and run in the tests.
 
@@ -17,6 +17,13 @@ computer first: Lite's stage and core are portable C++ with nothing board-specif
   stage announces what a character can do as Standard's does (its `ready` event), for the core to plan with.
 - **AI services.** The language models (OpenAI-compatible services and Claude), every voice service Standard has,
   and listening through a service or on the board itself (L-010).
+- **Talking.** Standard's conversation, rewritten: what was heard to the model, the reply cut into sentences as it
+  streams (its feelings, gestures, timers and alarms), each sentence's sound fetched while the one before plays, the
+  mouth's shapes and the gestures on time with the sound, interrupting at once (the button, or the person's voice
+  with echo cancellation), failures said with a tone; and taking turns (the listening button, push to talk, the
+  time to answer). The speech text, the instructions and the syllable timing match recordings of Standard's own
+  exactly. `lite-host converse` plays a whole conversation in real time into a video with its sound, the board's
+  own listening model hearing the person and stand-ins for the AI services.
 - **The board.** The firmware shows the test character on the screen; it is built for the chip on every push.
 
 ## Every Standard feature, and Lite's
@@ -28,7 +35,7 @@ end. "Not on Lite" says why.
 |---|---|---|---|
 | **Setting up** | Wi-Fi from a hotspot and a QR card on the screen; the settings page at companion.local | – | 2: the board's hotspot, QR codes drawn on its screen, Wi-Fi also typed on the touch screen |
 | **Settings page** | Characters, voices, AI services, memory, your day, updates, backups, licences | – | 1: the same API routes (so Character Studio's "Send to device" works with both), the page served from flash |
-| **Talking** | Listen button, tap, its name (wake word) | Listening ready (services and on the board) | 1: the conversation loop; 2: the microphones, echo cancellation, the button and taps; 3: its name as wake word, by BabyTalk's phrase scorer on the same model (any name, no training, no fee) |
+| **Talking** | Listen button, tap, its name (wake word) | The conversation and taking turns, as Standard's, checked with stand-in services; listening through a service or on the board | 2: the microphones, echo cancellation, the button and taps; 3: its name as wake word, by BabyTalk's phrase scorer on the same model (any name, no training, no fee) |
 | **Captions, microphone off shown** | Text and icons over the character | – | 1: the stage's overlays; 2: the microphone switch |
 | **Asking for things** | Timers, alarms, weather, the time, what it remembers | – | 1 |
 | **Touch** | Reactions where it is touched, effects (touch edition) | The director's touch reactions | 1: where a touch lands on the puppet, the reactions and effects, as Standard's touch edition; 2: the touch chip |

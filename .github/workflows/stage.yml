@@ -66,6 +66,22 @@ jobs:
           cmake --build build-32
           LITE_REQUIRE_SPEECH_MODEL=1 ./build-32/tests/lite-tests
 
+      # The conversation's threads (the model's writer, the voice's fetcher, the player, the listener), checked for
+      # data races.
+      - name: The conversation's threads with the thread checker
+        if: matrix.compiler == 'gcc'
+        env:
+          CHECKERS: -fsanitize=thread -fno-omit-frame-pointer -O1
+        run: |
+          cmake -S . -B build-tsan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$CHECKERS" \
+            -DCMAKE_CXX_FLAGS="$CHECKERS"
+          cmake --build build-tsan
+          # The thread checker cannot map its shadow memory with the runner's full address randomisation.
+          sudo sysctl -w vm.mmap_rnd_bits=28
+          for part in conversation listening speaker stage_link; do
+            TSAN_OPTIONS="halt_on_error=1" LITE_REQUIRE_SPEECH_MODEL=1 ./build-tsan/tests/lite-tests $part
+          done
+
       # The C code is checked too, but for one check: BabyTalk's reference kernels shift negative numbers left
       # (third_party/babytalk/PINNED.md), which C leaves undefined and GCC, the chip's compiler, defines.
       - name: Tests with the address and undefined-behaviour checkers

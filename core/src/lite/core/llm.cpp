@@ -262,6 +262,22 @@ void Anthropic::data(std::string_view d, const std::function<void(std::string_vi
     }
 }
 
+Outcome Anthropic::refused(int status, std::string_view body) const {
+    if (status == 401) return {false, "Anthropic refused the key. Check the key in Settings.", false};
+    if (status == 403) return {false, "this Anthropic key may not use " + model_, false};
+    if (status == 404) return {false, "Anthropic does not know the model " + model_, false};
+    if (status == 429) return {false, "Anthropic is rate-limiting this key; try again shortly", true};
+    if (status == 400) {
+        json::Value data;
+        std::string message = "bad request";
+        if (json::parse(body, data) && data["error"]["message"].is_string()) message = data["error"]["message"].string();
+        return {false, "Anthropic refused the request: " + message, false};
+    }
+    return {false, "Anthropic had a server error (" + std::to_string(status) + ")", status >= 500};
+}
+
+Outcome Anthropic::unreachable(std::string_view) const { return {false, "Anthropic could not be reached", true}; }
+
 bool Anthropic::feed(std::string_view bytes, const std::function<void(std::string_view)>& on_text) {
     sse_.feed(bytes, [&](std::string_view d) { data(d, on_text); });
     return outcome_.ok;

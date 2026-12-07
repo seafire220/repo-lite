@@ -39,6 +39,8 @@ public:
     virtual bool feed(std::string_view bytes, const Sink& on_sound) = 0;
     // The reply's end: the last sound, and how it went.
     virtual Outcome finish(const Sink& on_sound) = 0;
+    // Who speaks, in the owner's messages ("ElevenLabs could not be reached ...").
+    virtual std::string service() const { return "The voice service"; }
 
     // Choosing a voice: the requests that list the account's voices (none for a service whose voices are named
     // by hand), then the voices read from their replies (in the same order; an empty reply for one that failed).

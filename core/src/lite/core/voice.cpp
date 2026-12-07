@@ -116,6 +116,7 @@ private:
 
 class ElevenLabsVoice : public RawVoice {
 public:
+    std::string service() const override { return "ElevenLabs"; }
     ElevenLabsVoice(std::string key, std::string voice, std::string model)
         : key_(std::move(key)), voice_(std::move(voice)), model_(model.empty() ? "eleven_flash_v2_5" : std::move(model)) {}
     bool request(std::string_view text, Request& r, Outcome& why) const override {
@@ -157,6 +158,7 @@ private:
 
 class CartesiaVoice : public RawVoice {
 public:
+    std::string service() const override { return "Cartesia"; }
     CartesiaVoice(std::string key, std::string voice, std::string model)
         : key_(std::move(key)), voice_(std::move(voice)), model_(model.empty() ? "sonic-3.6" : std::move(model)) {}
     bool request(std::string_view text, Request& r, Outcome& why) const override {
@@ -213,6 +215,7 @@ private:
 
 class FishAudioVoice : public RawVoice {
 public:
+    std::string service() const override { return "Fish Audio"; }
     FishAudioVoice(std::string key, std::string voice, std::string model)
         : key_(std::move(key)), voice_(std::move(voice)), model_(model.empty() ? "s2.1-pro" : std::move(model)) {}
     bool request(std::string_view text, Request& r, Outcome& why) const override {
@@ -262,6 +265,7 @@ private:
 
 class DeepgramVoice : public RawVoice {
 public:
+    std::string service() const override { return "Deepgram"; }
     DeepgramVoice(std::string key, std::string voice, std::string model)
         : key_(std::move(key)), voice_(strip(!voice.empty() ? voice : !model.empty() ? model : "flux-hannah-en")) {}
     bool request(std::string_view text, Request& r, Outcome& why) const override {
@@ -284,6 +288,7 @@ private:
 // Inworld AI: a line of JSON for each piece, its sound in base64; an error line ends the reply.
 class InworldVoice : public Voice {
 public:
+    std::string service() const override { return "Inworld AI"; }
     InworldVoice(std::string key, std::string voice, std::string model)
         : key_(std::move(key)), voice_(std::move(voice)), model_(model.empty() ? "inworld-tts-2" : std::move(model)) {}
     bool request(std::string_view text, Request& r, Outcome& why) const override {
@@ -370,6 +375,7 @@ private:
 // MiniMax: server-sent events, each with a piece of the sound in hex (or, from some accounts, one JSON reply).
 class MiniMaxVoice : public Voice {
 public:
+    std::string service() const override { return "MiniMax"; }
     MiniMaxVoice(std::string key, std::string voice, std::string model)
         : key_(std::move(key)), voice_(std::move(voice)), model_(model.empty() ? "speech-2.8-turbo" : std::move(model)) {}
     bool request(std::string_view text, Request& r, Outcome& why) const override {
@@ -488,6 +494,7 @@ private:
 // Google Cloud: one JSON reply, the sound in base64 (a WAV file, whose samples are taken).
 class GoogleVoice : public Voice {
 public:
+    std::string service() const override { return "Google Cloud"; }
     GoogleVoice(std::string key, std::string voice)
         : key_(std::move(key)), voice_(strip(voice.empty() ? std::string("en-US-Chirp3-HD-Aoede") : voice)) {}
     bool request(std::string_view text, Request& r, Outcome& why) const override {

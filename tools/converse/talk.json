@@ -1,0 +1,14 @@
+{
+ "note": "A conversation for lite-host converse (host/converse.cpp): the person's recordings are Lite's test recordings (fixtures/speech/, the Kokoro voice); the replies are what a stand-in for the AI service says. Times are seconds from the start; a turn should begin after the reply before it has ended (without echo cancellation the character does not listen while it speaks).",
+ "persona": "You are Mika, a cheerful, curious companion who lives on your owner's desk. You speak in short, warm sentences.",
+ "listen_at": 0.5,
+ "turns": [
+  {"at": 1.0, "say": "fixtures/speech/03.wav", "heard": "Hello there, how are you feeling this evening?",
+   "reply": "[happy] I'm feeling wonderful, thank you for asking! [wave] It's so nice to hear your voice. How was your day?"},
+  {"at": 12.0, "say": "fixtures/speech/02.wav", "heard": "Tell me a story about a dragon who loves to bake bread.",
+   "reply": "[thinking] Hmm, let me think. [nod] Once upon a time, a little dragon named Ember lit her oven with one tiny puff. [happy] Her bread was always perfectly golden, and the whole village came to share it!"},
+  {"at": 30.0, "say": "fixtures/speech/01.wav", "heard": "Please set an alarm for seven thirty tomorrow morning.",
+   "reply": "[alarm 07:30 wake up] [happy] Done! I'll wake you at half past seven. Sleep well!"}
+ ],
+ "end": 42.0
+}

@@ -1,0 +1,82 @@
+// The core's link to the stage that draws the character (the main project's core/companion/stage_link.py, ported).
+// Commands go out as Standard's own JSON lines ({"state": "speaking"}, {"mouth": 0.42}, {"emotion": "happy",
+// "intensity": 1.0} ...); what the character can do comes back in the stage's "ready" event, for the conversation
+// to plan with.
+//
+// On the board the stage runs in the same program, drawn by another task: the lines wait in a StageLink::Lines
+// queue that the drawing task empties before each frame (lite-host does the same). Safe to use from any thread.
+#pragma once
+
+#include <functional>
+#include <map>
+#include <mutex>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "lite/core/planner.hpp"
+
+namespace lite::core {
+
+extern const std::vector<std::string> kDefaultGestures;   // nod, shake, bow, tilt: until the stage says
+
+class StageLink {
+public:
+    using Send = std::function<bool(const std::string& line)>;
+    explicit StageLink(Send send = nullptr) : send_(std::move(send)) {}
+    void set_send(Send send);
+
+    // What the stage says, a JSON line: its "ready" and "library" events tell what the character can do.
+    void event(std::string_view line);
+
+    bool send(const std::string& line);
+    void state(std::string_view name);
+    void mouth(double level);
+    void perform(const Plan& plan);   // a sentence starts: its syllables' mouth shapes and the movements tied to them
+    void syllable(int k);
+    void blink();
+    void express(std::string_view emotion, double intensity = 1.0);   // only when the feeling changes
+    bool gesture(std::string_view name, double intensity = 1.0);      // only one this character can make
+    void random_gestures(bool on);
+    void temperament(double energy, double expressiveness);
+    void gestures_off(const std::set<std::string>& names);
+    void clock(double hour);
+    void poke();
+    void heard(double level);
+
+    // What the character can do, as the stage last said (copies: it may change at any time).
+    std::vector<std::string> gestures() const;
+    std::set<std::string> disabled() const;
+    std::map<std::string, float> strokes() const;
+    std::vector<std::string> emotions() const;
+    std::vector<std::string> actions() const;
+    std::vector<std::string> params() const;
+    std::string expression() const;
+
+    // Lines waiting for the drawing task.
+    class Lines {
+    public:
+        bool put(const std::string& line);
+        std::vector<std::string> take();   // all waiting, in order
+
+    private:
+        std::mutex mutex_;
+        std::vector<std::string> lines_;
+    };
+
+private:
+    mutable std::mutex mutex_;
+    Send send_;
+    std::string expression_ = "neutral";
+    std::vector<std::string> gestures_ = kDefaultGestures, emotions_, actions_, params_;
+    std::set<std::string> disabled_;
+    std::map<std::string, float> strokes_;
+
+    bool send_locked(const std::string& line);
+};
+
+// A number as Standard's JSON writes round(x, places): the shortest form, "1.0" for a whole one.
+std::string json_number(double value, int places);
+
+}  // namespace lite::core

@@ -16,6 +16,11 @@
 //   lite-host listen MODEL.mmrt RECORDING.wav...
 //                                             the words the board's own listening hears in each recording (16-bit
 //                                             mono WAV at 16 kHz), and how long it took on this computer
+//   lite-host converse PUPPET.lpup LIBRARY.json SCRIPT.json OUT_DIR [--model MODEL.mmrt] [--voice DIR]
+//                      [--size WxH] [--background RRGGBB] [--shot full|upper|bust] [--sentences]
+//                                             the character in a conversation through Lite's own conversation
+//                                             loop, with stand-ins for the person and the AI services, in real
+//                                             time, into a video with its sound (converse.cpp)
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -50,7 +55,9 @@ int usage() {
         "  lite-host play PUPPET.lpup LIBRARY.json SCRIPT.jsonl OUT_DIR [--size WxH] [--frames N] [--every K]\n"
         "                 [--view X0,Y0,X1,Y1] [--background RRGGBB] [--still] [--fixed-dt S] [--capture-at T1,T2,...]\n"
         "                 [--exit-after S] [--background-picture FILE]\n"
-        "  lite-host listen MODEL.mmrt RECORDING.wav...\n",
+        "  lite-host listen MODEL.mmrt RECORDING.wav...\n"
+        "  lite-host converse PUPPET.lpup LIBRARY.json SCRIPT.json OUT_DIR [--model MODEL.mmrt] [--voice DIR]\n"
+        "                     [--size WxH] [--background RRGGBB] [--shot full|upper|bust] [--sentences]\n",
         stderr);
     return 2;
 }
@@ -373,6 +380,8 @@ int listen(int argc, char** argv) {
 
 }  // namespace
 
+int converse(int argc, char** argv);   // converse.cpp
+
 int main(int argc, char** argv) {
     if (argc < 2) return usage();
     std::string command = argv[1];
@@ -380,6 +389,10 @@ int main(int argc, char** argv) {
     if (command == "frames") return frames(argc, argv);
     if (command == "bench") return bench(argc, argv);
     if (command == "play") return play(argc, argv);
+    if (command == "converse") {
+        const int status = converse(argc, argv);
+        return status == 2 ? usage() : status;
+    }
     if (command == "listen") return listen(argc, argv);
     return usage();
 }

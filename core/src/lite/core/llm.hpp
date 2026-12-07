@@ -73,6 +73,19 @@ public:
     virtual bool feed(std::string_view bytes, const std::function<void(std::string_view)>& on_text) = 0;
     // The reply's end: the last words, and how it went.
     virtual Outcome finish(const std::function<void(std::string_view)>& on_text) = 0;
+
+    // Who answers, in the owner's messages.
+    virtual std::string service() const { return "The language model"; }
+    // What the conversation fits its instructions and memories into (tokens it reads at once, and a reply's
+    // longest), and how long it waits for the first words, in seconds (Standard's FIRST_WORDS_TIMEOUT).
+    virtual int context() const { return 32000; }
+    virtual int max_tokens() const { return 400; }
+    virtual double patience() const { return 20.0; }
+    // The error for an HTTP status the service answered with, and for no answer at all.
+    virtual Outcome refused(int status, std::string_view body) const { return status_error(service(), status, body); }
+    virtual Outcome unreachable(std::string_view why) const {
+        return {false, service() + " could not be reached (" + std::string(why) + ")", true};
+    }
 };
 
 // Chat completions on any OpenAI-compatible service (OpenAI, Groq, OpenRouter, Gemini's compatible API, a server
@@ -85,11 +98,21 @@ public:
     void begin() override;
     bool feed(std::string_view bytes, const std::function<void(std::string_view)>& on_text) override;
     Outcome finish(const std::function<void(std::string_view)>& on_text) override;
+    std::string service() const override { return service_; }
+    int context() const override { return context_; }
+    int max_tokens() const override { return max_tokens_; }
+    double patience() const override { return patience_; }
+    // A model on the owner's own computer reads less at once and is slower to start (Standard's LOCAL_CONTEXT and
+    // LOCAL_PATIENCE: 8192 tokens, 120 seconds).
+    void set_context(int tokens) { context_ = tokens > 0 ? tokens : 32000; }
+    void set_patience(double seconds) { patience_ = seconds > 0 ? seconds : 20.0; }
 
 private:
     std::string base_url_, key_, model_, service_;
     float temperature_;
     int max_tokens_;
+    int context_ = 32000;
+    double patience_ = 20.0;
     SseReader sse_;
     ThinkFilter thinking_;
     Outcome outcome_;
@@ -107,6 +130,11 @@ public:
     void begin() override;
     bool feed(std::string_view bytes, const std::function<void(std::string_view)>& on_text) override;
     Outcome finish(const std::function<void(std::string_view)>& on_text) override;
+    std::string service() const override { return "Anthropic"; }
+    int max_tokens() const override { return max_tokens_; }
+    // In the words Standard gives the errors of Anthropic's own library.
+    Outcome refused(int status, std::string_view body) const override;
+    Outcome unreachable(std::string_view why) const override;
     const std::string& model() const { return model_; }
 
     static constexpr const char* default_model = "claude-opus-5-5";

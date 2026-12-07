@@ -34,16 +34,41 @@ const char* const kFamilyRules =
 const char* const kFamilyReminder = "(Family-safe mode is on: keep this reply suitable for a young child.)";
 const char* const kFamilyMemoryRule = "Family-safe mode is on: write nothing unsuitable for a young child.";
 
+bool is_space(char32_t c) {
+    return (c >= 0x09 && c <= 0x0D) || (c >= 0x1C && c <= 0x20) || c == 0x85 || c == 0xA0 || c == 0x1680 ||
+           (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000;
+}
+
+std::string py_strip(std::string_view text) {
+    const std::u32string u = to_u32(text);
+    size_t a = 0, b = u.size();
+    while (a < b && is_space(u[a])) ++a;
+    while (b > a && is_space(u[b - 1])) --b;
+    return to_utf8(std::u32string_view(u).substr(a, b - a));
+}
+
+std::string py_words(std::string_view text) {
+    const std::u32string u = to_u32(text);
+    std::u32string out;
+    for (size_t i = 0; i < u.size();) {
+        if (is_space(u[i])) {
+            ++i;
+            continue;
+        }
+        size_t j = i;
+        while (j < u.size() && !is_space(u[j])) ++j;
+        if (!out.empty()) out += U' ';
+        out.append(u, i, j - i);
+        i = j;
+    }
+    return to_utf8(out);
+}
+
 namespace {
 
 using U = std::u32string;
 using UV = std::u32string_view;
 
-// Python's str.isspace().
-bool is_space(char32_t c) {
-    return (c >= 0x09 && c <= 0x0D) || (c >= 0x1C && c <= 0x20) || c == 0x85 || c == 0xA0 || c == 0x1680 ||
-           (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000;
-}
 bool is_digit(char32_t c) {
     return (c >= '0' && c <= '9') || (c >= 0x660 && c <= 0x669) || (c >= 0x6F0 && c <= 0x6F9) ||
            (c >= 0x966 && c <= 0x96F) || (c >= 0xFF10 && c <= 0xFF19);

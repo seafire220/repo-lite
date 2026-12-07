@@ -99,4 +99,9 @@ private:
 std::u32string to_u32(std::string_view s);
 std::string to_utf8(std::u32string_view s);
 
+// Python's str.isspace(), str.strip(), and " ".join(text.split()).
+bool is_space(char32_t c);
+std::string py_strip(std::string_view text);
+std::string py_words(std::string_view text);
+
 }  // namespace lite::core
