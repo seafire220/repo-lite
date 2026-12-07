@@ -6,7 +6,7 @@
 
 #include "lite/core/files.hpp"
 #include "lite/core/speech_text.hpp"
-#include "miniz.h"
+#include "miniz/miniz.h"   // the pinned copy (third_party/miniz), not the chip ROM's cut-down one
 
 namespace lite::core {
 

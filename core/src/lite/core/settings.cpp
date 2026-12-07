@@ -298,7 +298,9 @@ bool FileSecrets::put(std::string_view name, std::string_view value) {
     if (value.empty()) all.erase(name);
     else all.set(name, Value::make_string(std::string(value)));
     const bool ok = files::write(path_, json::dump(all));
+#if !defined(ESP_PLATFORM)
     ::chmod(path_.c_str(), 0600);   // only the device's own user may read it (on a computer; FAT has no owners)
+#endif
     return ok;
 }
 
