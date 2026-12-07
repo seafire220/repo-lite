@@ -1,5 +1,5 @@
-// A small JSON reader: the puppet file's index, the animation library, settings and the core's messages.
-// Parsed into a tree once; objects keep their members in order. Input is never trusted: nesting is limited and
+// A small JSON reader (and writer): the puppet file's index, the animation library, settings and the core's
+// messages and files. Parsed into a tree once; objects keep their members in order. Input is never trusted: nesting is limited and
 // every error is reported, never thrown.
 #pragma once
 
@@ -49,6 +49,34 @@ public:
         out.string_ = std::move(v);
         return out;
     }
+    static Value make_bool(bool v) {
+        Value out;
+        out.kind_ = Kind::Bool;
+        out.bool_ = v;
+        return out;
+    }
+    static Value make_array(std::vector<Value> items = {}) {
+        Value out;
+        out.kind_ = Kind::Array;
+        out.items_ = std::move(items);
+        return out;
+    }
+    static Value make_object() {
+        Value out;
+        out.kind_ = Kind::Object;
+        return out;
+    }
+
+    // Changing a value (for the files the core keeps: settings, memories, conversations).
+    // An object's member, added at the end or replaced where it is; a null value becomes an object first.
+    Value& set(std::string_view key, Value v);
+    // An object's member taken away; false if it had none.
+    bool erase(std::string_view key);
+    // An item added to an array; a null value becomes an array first.
+    void push(Value v);
+    Value* find(std::string_view key);
+    std::vector<Value>& items() { return items_; }
+    std::vector<std::pair<std::string, Value>>& members() { return members_; }
 
 private:
     friend class Parser;
@@ -65,5 +93,10 @@ bool parse(std::string_view text, Value& out, std::string* error = nullptr, int 
 
 // A JSON string literal, quotes included (for writing messages).
 std::string quote(std::string_view text);
+
+// A value as JSON text, on one line. Whole numbers are written without a decimal point (as Python writes its
+// integers); others in the shortest form that reads back the same.
+std::string dump(const Value& value);
+std::string number_text(double v);
 
 }  // namespace lite::json

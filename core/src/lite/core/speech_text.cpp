@@ -990,4 +990,7 @@ std::vector<Piece> Splitter::flush() {
     return out;
 }
 
+bool py_is_letter(char32_t c) { return is_letter(c); }
+char32_t py_lower(char32_t c) { return lower(c); }
+
 }  // namespace lite::core

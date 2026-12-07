@@ -56,5 +56,8 @@ jobs:
           key: standard-stage-${{ steps.source.outputs.sha }}
           restore-keys: standard-stage-
 
+      - name: The memory's recording (conversations, memories, the diary, what each reply is given)
+        run: python tools/record_standard/record_memory.py main-project --check
+
       - name: The animation director's recording
         run: python tools/record_standard/record_director.py main-project --check

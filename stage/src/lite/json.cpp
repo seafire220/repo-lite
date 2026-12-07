@@ -26,6 +26,36 @@ const Value& Value::operator[](std::string_view key) const {
     return found ? *found : null_value();
 }
 
+Value* Value::find(std::string_view key) {
+    if (kind_ != Kind::Object) return nullptr;
+    for (auto& [name, value] : members_)
+        if (name == key) return &value;
+    return nullptr;
+}
+
+Value& Value::set(std::string_view key, Value v) {
+    if (kind_ == Kind::Null) kind_ = Kind::Object;
+    for (auto& [name, value] : members_)
+        if (name == key) return value = std::move(v);
+    members_.emplace_back(std::string(key), std::move(v));
+    return members_.back().second;
+}
+
+bool Value::erase(std::string_view key) {
+    for (auto it = members_.begin(); it != members_.end(); ++it) {
+        if (it->first == key) {
+            members_.erase(it);
+            return true;
+        }
+    }
+    return false;
+}
+
+void Value::push(Value v) {
+    if (kind_ == Kind::Null) kind_ = Kind::Array;
+    items_.push_back(std::move(v));
+}
+
 const Value& Value::operator[](size_t index) const {
     if (kind_ != Kind::Array || index >= items_.size()) return null_value();
     return items_[index];
@@ -286,6 +316,61 @@ std::string quote(std::string_view text) {
         }
     }
     return out + "\"";
+}
+
+}  // namespace lite::json
+
+namespace lite::json {
+
+std::string number_text(double v) {
+    if (!std::isfinite(v)) return "null";
+    char text[40];
+    if (v == std::floor(v) && std::fabs(v) < 9007199254740992.0) {
+        std::snprintf(text, sizeof text, "%.0f", v);
+        return std::strcmp(text, "-0") == 0 ? "0" : text;
+    }
+    for (int digits = 1; digits <= 17; ++digits) {
+        std::snprintf(text, sizeof text, "%.*g", digits, v);
+        if (std::strtod(text, nullptr) == v) break;
+    }
+    return text;
+}
+
+namespace {
+
+void write(const Value& v, std::string& out) {
+    switch (v.kind()) {
+        case Value::Kind::Null: out += "null"; break;
+        case Value::Kind::Bool: out += v.boolean() ? "true" : "false"; break;
+        case Value::Kind::Number: out += number_text(v.number()); break;
+        case Value::Kind::String: out += quote(v.string()); break;
+        case Value::Kind::Array:
+            out += '[';
+            for (size_t i = 0; i < v.items().size(); ++i) {
+                if (i) out += ", ";
+                write(v.items()[i], out);
+            }
+            out += ']';
+            break;
+        case Value::Kind::Object:
+            out += '{';
+            for (size_t i = 0; i < v.members().size(); ++i) {
+                if (i) out += ", ";
+                out += quote(v.members()[i].first);
+                out += ": ";
+                write(v.members()[i].second, out);
+            }
+            out += '}';
+            break;
+    }
+}
+
+}  // namespace
+
+std::string dump(const Value& value) {
+    std::string out;
+    write(value, out);
+    return out;
 }
 
 }  // namespace lite::json

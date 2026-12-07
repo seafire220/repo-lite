@@ -2,9 +2,11 @@
 add_library(lite_core STATIC
   src/lite/core/audio.cpp
   src/lite/core/conversation.cpp
+  src/lite/core/files.cpp
   src/lite/core/listen.cpp
   src/lite/core/listening.cpp
   src/lite/core/llm.cpp
+  src/lite/core/memory.cpp
   src/lite/core/onboard.cpp
   src/lite/core/planner.cpp
   src/lite/core/net.cpp

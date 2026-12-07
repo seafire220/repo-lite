@@ -103,5 +103,9 @@ std::string to_utf8(std::u32string_view s);
 bool is_space(char32_t c);
 std::string py_strip(std::string_view text);
 std::string py_words(std::string_view text);
+// A letter, as near as the speech rules need Python's [^\W\d_] (Latin, Greek, Cyrillic, Hebrew, Arabic, the Indic
+// scripts, kana, CJK, Hangul); a character in lower case (ASCII and Latin-1, as far as Lite lowers them).
+bool py_is_letter(char32_t c);
+char32_t py_lower(char32_t c);
 
 }  // namespace lite::core
