@@ -41,10 +41,11 @@ jobs:
       - name: The speech planner's recording
         run: python tools/record_standard/record_planner.py main-project --check
 
-      # numpy, as on a computer where the recording is made (Standard's syllable timing uses it when it is there).
+      # numpy, as on a computer where the recording is made (Standard's syllable timing uses it when it is there);
+      # aiohttp, which Standard's conversation imports (for its services; nothing is fetched).
       - name: The conversation's recording (sentences, tags, instructions, syllable timing)
         run: |
-          python -m pip install --quiet numpy
+          python -m pip install --quiet numpy aiohttp
           python tools/record_standard/record_speech.py main-project --check
 
       - uses: actions/cache@v4
