@@ -1,6 +1,7 @@
 # The core: the conversation, the speech planner and memory. Nothing here is board-specific.
 add_library(lite_core STATIC
   src/lite/core/audio.cpp
+  src/lite/core/characters.cpp
   src/lite/core/conversation.cpp
   src/lite/core/files.cpp
   src/lite/core/listen.cpp
@@ -12,6 +13,7 @@ add_library(lite_core STATIC
   src/lite/core/net.cpp
   src/lite/core/prompt.cpp
   src/lite/core/search.cpp
+  src/lite/core/settings.cpp
   src/lite/core/speech_text.cpp
   src/lite/core/stage_link.cpp
   src/lite/core/syllables.cpp
@@ -20,6 +22,6 @@ add_library(lite_core STATIC
 )
 target_include_directories(lite_core PUBLIC src)
 find_package(Threads REQUIRED)
-target_link_libraries(lite_core PUBLIC lite_stage Threads::Threads PRIVATE babytalk_stt)
+target_link_libraries(lite_core PUBLIC lite_stage Threads::Threads PRIVATE babytalk_stt miniz)
 target_include_directories(lite_core PRIVATE ${PROJECT_SOURCE_DIR}/third_party/babytalk)
 target_compile_options(lite_core PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)

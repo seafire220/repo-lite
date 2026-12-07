@@ -16,11 +16,18 @@ it (decision L-008, the main project's D-089). It follows Standard in three ways
    - `tools/record_standard/record_speech.py MAIN`: Standard's conversation on words and sound: replies streamed in
      pieces cut into sentences with their feelings, gestures, timers and alarms, the instructions a reply is given,
      family-safe softening, and where each syllable is heard in the four test recordings: `fixtures/speech_text.json`;
+   - `tools/record_standard/record_memory.py MAIN`: Standard's memory over a fortnight with one character (turns,
+     goodbyes, quiet gaps, new days, a long conversation summed up as it goes, memories, plans to ask about, the
+     diary, what each reply is given, the model's work with canned answers), the files after each step:
+     `fixtures/memory.json`;
+   - `tools/record_standard/record_store.py MAIN`: Standard's settings store on 68 changes, accepted or refused,
+     and keys kept, refused, shown and taken out of text: `fixtures/store.json`.
+   The **Standard's recordings** check makes these five again from the commit in `shared/SOURCE` and fails if
+   they differ: when the copy is refreshed and Standard's director, planner, conversation, memory or settings
+   changed, the recording is made again and Lite's rewrite is made to match it.
+   The stage's drawings are recorded from Standard's built stage (STAGE), and compared picture by picture:
    - `tools/record_standard/record_frames.py STAGE`: Standard's stage drawing the test character in 16 poses:
-     `fixtures/frames/`.
-   The **Standard's recordings** check makes the first three again from the commit in `shared/SOURCE` and fails if
-   they differ: when the copy is refreshed and Standard's director, planner or conversation changed, the recording is
-   made again and Lite's rewrite is made to match it.
+     `fixtures/frames/`;
    - `tools/record_standard/record_frames.py STAGE fixtures/rig --warm-up 4 --hold 3`: the same for the
      hand-rigged test character (`fixtures/rig/`): masks, blend modes, a composite, two-axis settings and the
      drawing order changing, as Standard's own renderer draws them;

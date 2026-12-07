@@ -14,6 +14,7 @@ licence texts) ship with the device, as Standard's do (its docs/34-licences.md);
 | LVGL, and Espressif's adapter for it (`lvgl/lvgl`, `espressif/esp_lvgl_adapter`) | MIT, Apache-2.0 | Keep the notices |
 | The sound driver (`espressif/esp_codec_dev`) | Espressif's modified MIT | Use it only with Espressif chips (Lite's board is one); keep its notice |
 | BabyTalk's speech-to-text engine (`third_party/babytalk/`: its inference runtime, front end and decoding) | MIT (Thomas Lackner); parts of its runtime adapted from Espressif's ESP-DL (MIT) | Keep the notice |
+| miniz (`third_party/miniz/`: the zip reader and inflate that open character files) | MIT (Rich Geldreich, RAD Game Tools, Valve Software) | Keep the notice |
 | Lite's own code (`stage/`, `core/`, `firmware/`) | The owner's (all rights reserved) | |
 
 The animation library (`shared/stage/motions/library.json`) and everything else from the main project is the
@@ -31,6 +32,7 @@ owner's own work.
 |---|---|---|
 | stb_image, stb_image_write | MIT (or public domain) | `host/` (the Linux runner and tests) |
 | The test recordings (`fixtures/speech/`), spoken by the Kokoro voice | Apache-2.0 (the voice) | `tests/` only |
+| The Kokoro voice, for the demonstration conversation's replies (`tools/converse/make_voice.py`, through sherpa-onnx; it reads English through espeak-ng's data, which is GPL) | Apache-2.0 (the voice and sherpa-onnx), GPL-3.0 (espeak-ng's data) | Only on a computer, to make recordings; neither is ever in the firmware or the repository |
 | Character Studio's chain and its dependencies (numpy, Pillow, SciPy, the See-through model, the image2live2d rigger) | As listed in the main project's docs/34-licences.md | `studio/`, Character Studio Lite, on the buyer's computer |
 
 ## Never

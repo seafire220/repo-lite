@@ -10,6 +10,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 add_subdirectory(third_party/babytalk)
+add_subdirectory(third_party/miniz)
 add_subdirectory(stage)
 add_subdirectory(core)
 add_subdirectory(host)

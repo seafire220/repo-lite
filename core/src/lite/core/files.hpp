@@ -18,6 +18,9 @@ bool append(const std::string& path, std::string_view data);
 bool exists(const std::string& path);
 bool remove(const std::string& path);   // the file and anything left of an unfinished write
 bool make_dirs(const std::string& path);
+bool is_dir(const std::string& path);
+bool rename(const std::string& from, const std::string& to);   // a file or a folder, to a name not taken
+bool remove_tree(const std::string& path);                     // a folder and all in it (true if it was there)
 std::vector<std::string> list(const std::string& dir);   // names in a folder, sorted (no "." or "..")
 std::string join(const std::string& dir, const std::string& name);
 

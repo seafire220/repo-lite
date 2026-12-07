@@ -1,0 +1,134 @@
+{
+ "characters": {
+  "good.char": "accepted",
+  "not-a-zip.char": "this is not a character file (not a zip file)",
+  "extra-file.char": "a Lite character holds no file called notes.txt",
+  "too-large.char": "persona.md is too large",
+  "zip-bomb.char": "studio/report.json is suspiciously compressed; it was refused",
+  "no-persona.char": "a Lite character needs persona.md",
+  "for-standard.char": "this character was made for the Raspberry Pi or TV box device; convert it with Character Studio Lite",
+  "bad-id.char": "the character id must be 1-48 lowercase letters, digits or dashes",
+  "no-name.char": "the character needs a name of 1 to 60 characters",
+  "key-in-persona.char": "persona.md appears to contain an API key or password; it was refused",
+  "not-json.char": "voice.json is not valid JSON (Expecting property name enclosed in double quotes: line 1 column 2 (char 1))",
+  "not-utf8.char": "persona.md is not UTF-8 text",
+  "old-puppet.char": "the Lite puppet is format 1; this reads format 2 (make it again with Character Studio Lite)",
+  "damaged-puppet.char": "the Lite puppet is damaged: its sizes do not add up",
+  "not-a-puppet.char": "visual/lite.lpup is not a Lite puppet",
+  "two-pictures.char": "a Lite character has one picture behind it, not two",
+  "picture-too-large.char": "ui/background.jpg is 1920 x 1080 pixels; at most 1280 on a side (Character Studio Lite makes it smaller)",
+  "not-a-picture.char": "ui/background.jpg is not a JPEG picture",
+  "wrong-setting.char": "visual/puppet.map.json: head_yaw names a setting the puppet does not have (NoSuchParam)",
+  "bad-setting.char": "visual/puppet.map.json: head_yaw must name a setting (\"param\") or be null"
+ },
+ "secrets": [
+  [
+   "sk-abcdefghijklmnopqrstuvwxyz",
+   true
+  ],
+  [
+   "sk-ant-api03-ABCDEFGHIJKLMNOPQRST",
+   true
+  ],
+  [
+   "sk-short",
+   false
+  ],
+  [
+   "task-abcdefghijklmnopqrstuvwxyz",
+   true
+  ],
+  [
+   "sk_car_0123456789abcdef",
+   true
+  ],
+  [
+   "my sk_car_0123456789abcdef",
+   true
+  ],
+  [
+   "xsk_car_0123456789abcdef",
+   false
+  ],
+  [
+   "sk_0123456789abcdef0123456789abcdef",
+   true
+  ],
+  [
+   "sk_0123456789ABCDEF0123456789ABCDEF",
+   false
+  ],
+  [
+   "AIzaBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+   true
+  ],
+  [
+   "AIzaBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+   false
+  ],
+  [
+   "gsk_a1a1a1a1a1a1a1a1a1a1",
+   true
+  ],
+  [
+   "xai-ZZZZZZZZZZZZZZZZZZZZ",
+   true
+  ],
+  [
+   "sk_live_xxxxxxxxxxxxxxxx",
+   true
+  ],
+  [
+   "pk_test_xxxxxxxxxxxxxxxx",
+   true
+  ],
+  [
+   "sk_live_xxxxxxxxxxxxxxx",
+   false
+  ],
+  [
+   "{\"api_key\": \"abcdefgh\"}",
+   true
+  ],
+  [
+   "{\"API-KEY\" : \"abcdefg\"}",
+   false
+  ],
+  [
+   "{\"password\":\"hunter22\"}",
+   true
+  ],
+  [
+   "{\"Token\": \n \"12345678\"}",
+   true
+  ],
+  [
+   "{\"apikey\": \"1234567\"}",
+   false
+  ],
+  [
+   "api_key = abcdefghijklmnop",
+   true
+  ],
+  [
+   "XI-API-KEY:abcdefghijklmnop",
+   true
+  ],
+  [
+   "apikey: short",
+   false
+  ],
+  [
+   "the api key is secret",
+   false
+  ],
+  [
+   "Café sk-éabcdefghijklmnopqrstuvwxyz",
+   false
+  ],
+  [
+   "émoji 😀 AIzaccccccccccccccccccccccccccccccc",
+   true
+  ]
+ ]
+}

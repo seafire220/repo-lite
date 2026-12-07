@@ -18,6 +18,10 @@ C++20 with nothing board-specific: the same code runs in the tests on a computer
 | `src/lite/core/listening.*` | Taking turns: the microphone's frames to the speech detector while listening is on, what was said recognised and replied to, push to talk, the button interrupting, the person's voice interrupting (with echo cancellation), the time to answer after speaking first | `device.py` (button, listen loop, `hear`) |
 | `src/lite/core/audio.*` | The speaker: sound played in real time, its loudness moving the mouth at the moment it is heard, markers run as the sound before them is heard; the notice tone; the speech detector | `audio.py` |
 | `src/lite/core/stage_link.*` | The commands to the stage, Standard's own JSON lines, and what the stage says the character can do; on the board, a queue the drawing task empties each frame | `stage_link.py` |
+| `src/lite/core/memory.*` | What a character remembers, on the microSD card: the recent turns and every turn ever said, the conversations that ended (a goodbye, 20 quiet minutes, a new day) with titles and summaries, what it knows (a short sentence each, with a category, how much it matters, its date), plans to ask about once their day has come, a diary, the owner's notes; what each reply is given, within the model's room; the model's work in the background (summing up, changing the memories, the diary). Recall by the words (Standard's recall by meaning needs a 32 MB model, too large for the chip) | `memory.py` |
+| `src/lite/core/characters.*` | The characters on the card: Lite's character files opened (a zip, through miniz) and checked as Character Studio Lite checks them, installed, replaced (what was chosen on this device kept), removed; what is chosen for each on the device | `characters.py`, Character Studio Lite's `lite_package.py` |
+| `src/lite/core/settings.*` | The settings (Standard's names and limits, every change checked) and the buyer's keys (kept apart, never given back, taken out of anything logged) | `store.py` |
+| `src/lite/core/files.*` | Files written so a power cut leaves the old version or the new, on the card's FAT (which cannot rename onto a file) as on a computer | `store.write_atomic` |
 | `src/lite/core/net.*`, `search.*`, `threads.*` | The network as the core uses it (a request read as it arrives, stoppable at any moment: the board's HTTP client carries it); Tavily web search; threads with the board's stack sizes | `providers.py`, `search.py` |
 
 The buyer's keys go only into a request's headers; nothing meant for logs ever holds them (tested).
@@ -48,6 +52,17 @@ The buyer's keys go only into a request's headers; nothing meant for logs ever h
 - Taking turns: listening on and off, push to talk, the microphone off, the button and the person's voice
   interrupting (only with echo cancellation), recognition failing, the time to answer running out, and a test
   recording heard by the board's own model and replied to from end to end (`tests/test_listening.cpp`).
+- Memory against a recording of Standard's own (`fixtures/memory.json`): the small rules (words and stems, times
+  and dates in words, goodbyes, eleven of a model's answers read however it dresses them, categories guessed, the
+  fitting into the room) and 79 steps over a fortnight with one character, the results, the instructions the model
+  was given and the files after every step all the same (`tests/test_memory.cpp`); files that survive a power cut
+  part-way.
+- Characters: Lite's reader gives Character Studio Lite's own verdict on a good character file and nineteen broken
+  ones (not a zip, a file it may not hold, too large, a zip bomb, a key in the persona, a Standard character, a
+  damaged puppet, a picture too large ...), and Standard's on 27 texts that may hold a key; installing, replacing
+  and removing (`tests/test_characters.cpp`, `fixtures/characters/`).
+- Settings against a recording of Standard's store (`fixtures/store.json`): 68 changes accepted or refused in the
+  same words, keys kept, refused, shown only as set, taken out of text (`tests/test_settings.cpp`).
 - `lite-host converse` plays a whole conversation in real time into a video with its sound: the person's
   recordings through the "microphone", the board's own listening model, stand-ins for the AI and voice services
   (`tools/converse/`), and everything else Lite's own.
@@ -61,9 +76,8 @@ The buyer's keys go only into a request's headers; nothing meant for logs ever h
 
 ## Still to come
 
-The board's side of the conversation (its microphones and echo cancellation, its speaker, Wi-Fi and its HTTP
-client, the listening model loaded from the microSD card with its SHA-256 checked first, as
-`third_party/babytalk/PINNED.md` says), voice cloning from the settings page, memory on the microSD card, the
-character file (`.char`) read on the board, the settings and the settings page's API (so Character Studio's "Send to
-device" works as it does with Standard), and the everyday features (timers, alarms, weather, special days, the
-clock). The plan is `docs/07-road-to-standard.md`.
+The board's side (its microphones and echo cancellation, its speaker, Wi-Fi and its HTTP client, the microSD card,
+the keys in encrypted flash, the listening model loaded from the card with its SHA-256 checked first, as
+`third_party/babytalk/PINNED.md` says), voice cloning from the settings page, the settings page's API (so
+Character Studio's "Send to device" works as it does with Standard), and the everyday features (timers, alarms,
+weather, special days, the clock). The plan is `docs/07-road-to-standard.md`.

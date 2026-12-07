@@ -88,6 +88,25 @@ bool make_dirs(const std::string& path) {
     return true;
 }
 
+bool is_dir(const std::string& path) {
+    struct stat st{};
+    return ::stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+bool rename(const std::string& from, const std::string& to) { return std::rename(from.c_str(), to.c_str()) == 0; }
+
+bool remove_tree(const std::string& path) {
+    struct stat st{};
+#if defined(ESP_PLATFORM)
+    if (::stat(path.c_str(), &st) != 0) return false;   // FAT has no links
+#else
+    if (::lstat(path.c_str(), &st) != 0) return false;   // a link is removed, never followed
+#endif
+    if (!S_ISDIR(st.st_mode)) return std::remove(path.c_str()) == 0;
+    for (const auto& name : list(path)) remove_tree(join(path, name));
+    return ::rmdir(path.c_str()) == 0;
+}
+
 std::vector<std::string> list(const std::string& dir) {
     std::vector<std::string> out;
     DIR* d = ::opendir(dir.c_str());

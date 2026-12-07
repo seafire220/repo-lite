@@ -1,0 +1,1156 @@
+{
+ "note": "Made by tools/record_standard/record_store.py from the main project; do not edit.",
+ "changes": [
+  [
+   {
+    "volume": 0.5
+   },
+   {
+    "ok": true,
+    "groups": {
+     "volume": 0.5
+    }
+   }
+  ],
+  [
+   {
+    "llm": {
+     "provider": "groq",
+     "model": "llama-3.3-70b"
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "llm": {
+      "provider": "groq",
+      "model": "llama-3.3-70b",
+      "base_url": "",
+      "temperature": 0.8,
+      "max_tokens": 400,
+      "server": "ollama",
+      "context": 0
+     }
+    }
+   }
+  ],
+  [
+   {
+    "llm": {
+     "temperature": 0.6
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "llm": {
+      "provider": "groq",
+      "model": "llama-3.3-70b",
+      "base_url": "",
+      "temperature": 0.6,
+      "max_tokens": 400,
+      "server": "ollama",
+      "context": 0
+     }
+    }
+   }
+  ],
+  [
+   {
+    "nonsense": 1
+   },
+   {
+    "ok": false,
+    "why": "unknown settings: nonsense"
+   }
+  ],
+  [
+   {
+    "zz": 1,
+    "aa": 2
+   },
+   {
+    "ok": false,
+    "why": "unknown settings: aa, zz"
+   }
+  ],
+  [
+   {
+    "llm": "groq"
+   },
+   {
+    "ok": false,
+    "why": "llm must be an object"
+   }
+  ],
+  [
+   {
+    "speak_first": {
+     "on": "yes"
+    }
+   },
+   {
+    "ok": false,
+    "why": "speak_first.on must be true or false"
+   }
+  ],
+  [
+   {
+    "speak_first": {
+     "on": true,
+     "after_hours": 0.25
+    }
+   },
+   {
+    "ok": false,
+    "why": "speak_first.after_hours must be a number from 0.5 to 168"
+   }
+  ],
+  [
+   {
+    "speak_first": {
+     "after_hours": 4,
+     "quiet_from": 21,
+     "quiet_to": 7
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "speak_first": {
+      "on": false,
+      "after_hours": 4,
+      "quiet_from": 21,
+      "quiet_to": 7,
+      "morning": true
+     }
+    }
+   }
+  ],
+  [
+   {
+    "speak_first": {
+     "quiet_to": 24
+    }
+   },
+   {
+    "ok": false,
+    "why": "speak_first.quiet_to must be a number from 0 to 23"
+   }
+  ],
+  [
+   {
+    "speak_first": {
+     "quiet_from": true
+    }
+   },
+   {
+    "ok": false,
+    "why": "speak_first.quiet_from must be a number from 0 to 23"
+   }
+  ],
+  [
+   {
+    "captions": {
+     "on": 1
+    }
+   },
+   {
+    "ok": false,
+    "why": "captions.on must be true or false"
+   }
+  ],
+  [
+   {
+    "captions": {
+     "on": true,
+     "size": "huge"
+    }
+   },
+   {
+    "ok": false,
+    "why": "captions.size must be one of: normal, large"
+   }
+  ],
+  [
+   {
+    "captions": {
+     "size": "large"
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "captions": {
+      "on": false,
+      "heard": false,
+      "size": "large"
+     }
+    }
+   }
+  ],
+  [
+   {
+    "screen": {
+     "sleep_from": 25
+    }
+   },
+   {
+    "ok": false,
+    "why": "screen.sleep_from must be a number from 0 to 23"
+   }
+  ],
+  [
+   {
+    "screen": {
+     "brightness": 5
+    }
+   },
+   {
+    "ok": false,
+    "why": "screen.brightness must be a number from 10 to 100"
+   }
+  ],
+  [
+   {
+    "screen": {
+     "how": "dim",
+     "brightness": 40,
+     "sleep": true
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "screen": {
+      "sleep": true,
+      "sleep_from": 23,
+      "sleep_to": 7,
+      "how": "dim",
+      "brightness": 40
+     }
+    }
+   }
+  ],
+  [
+   {
+    "touch": {
+     "rotation": 45
+    }
+   },
+   {
+    "ok": false,
+    "why": "touch.rotation must be 0, 90, 180 or 270"
+   }
+  ],
+  [
+   {
+    "touch": {
+     "rotation": 90,
+     "reaction_cooldown": 4
+    }
+   },
+   {
+    "ok": false,
+    "why": "touch.reaction_cooldown must be a number from 5 to 600"
+   }
+  ],
+  [
+   {
+    "touch": {
+     "rotation": 180,
+     "auto_hide": 10
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "touch": {
+      "character_touch": true,
+      "spoken_reactions": true,
+      "reaction_cooldown": 25,
+      "effects": true,
+      "sounds": true,
+      "auto_hide": 10,
+      "rotation": 180
+     }
+    }
+   }
+  ],
+  [
+   {
+    "background": {
+     "choice": "Sunset!"
+    }
+   },
+   {
+    "ok": false,
+    "why": "background.choice must be the name of a background"
+   }
+  ],
+  [
+   {
+    "background": {
+     "choice": "my_photo_1",
+     "dim": 0.9
+    }
+   },
+   {
+    "ok": false,
+    "why": "background.dim must be a number from 0 to 0.8"
+   }
+  ],
+  [
+   {
+    "background": {
+     "choice": "my_photo_1",
+     "dim": 0.4,
+     "every": 0
+    }
+   },
+   {
+    "ok": false,
+    "why": "background.every must be a number from 1 to 240"
+   }
+  ],
+  [
+   {
+    "background": {
+     "every": 30
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "background": {
+      "choice": "auto",
+      "dim": 0.0,
+      "parallax": true,
+      "every": 30
+     }
+    }
+   }
+  ],
+  [
+   {
+    "weather": {
+     "units": "kelvin"
+    }
+   },
+   {
+    "ok": false,
+    "why": "weather.units must be one of: auto, celsius, fahrenheit"
+   }
+  ],
+  [
+   {
+    "weather": {
+     "provider": "darksky"
+    }
+   },
+   {
+    "ok": false,
+    "why": "weather.provider must be one of: , openweather, weatherapi"
+   }
+  ],
+  [
+   {
+    "weather": {
+     "provider": "openweather",
+     "units": "celsius"
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "weather": {
+      "provider": "openweather",
+      "place": {},
+      "units": "celsius"
+     }
+    }
+   }
+  ],
+  [
+   {
+    "weather": {
+     "place": {
+      "name": "Brisbane",
+      "label": "Brisbane, Australia",
+      "latitude": -27.47,
+      "longitude": 153.03
+     }
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "weather": {
+      "provider": "openweather",
+      "place": {
+       "name": "Brisbane",
+       "label": "Brisbane, Australia",
+       "latitude": -27.47,
+       "longitude": 153.03
+      },
+      "units": "celsius"
+     }
+    }
+   }
+  ],
+  [
+   {
+    "weather": {
+     "place": {
+      "name": "Nowhere",
+      "label": "x",
+      "latitude": 95,
+      "longitude": 0
+     }
+    }
+   },
+   {
+    "ok": false,
+    "why": "weather.place.latitude must be a number from -90 to 90"
+   }
+  ],
+  [
+   {
+    "weather": {
+     "place": {
+      "name": "Bad\nname",
+      "label": "x",
+      "latitude": 1,
+      "longitude": 1
+     }
+    }
+   },
+   {
+    "ok": false,
+    "why": "weather.place must be a town from the list"
+   }
+  ],
+  [
+   {
+    "weather": {
+     "place": {}
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "weather": {
+      "provider": "openweather",
+      "place": {
+       "name": "Brisbane",
+       "label": "Brisbane, Australia",
+       "latitude": -27.47,
+       "longitude": 153.03
+      },
+      "units": "celsius"
+     }
+    }
+   }
+  ],
+  [
+   {
+    "clock": {
+     "show": "sometimes"
+    }
+   },
+   {
+    "ok": false,
+    "why": "clock.show must be one of: off, idle, always"
+   }
+  ],
+  [
+   {
+    "clock": {
+     "show": "idle",
+     "hours": "24"
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "clock": {
+      "show": "idle",
+      "hours": "24",
+      "weather": true
+     }
+    }
+   }
+  ],
+  [
+   {
+    "wake_word": {
+     "phrase": "hey mika2"
+    }
+   },
+   {
+    "ok": false,
+    "why": "the wake phrase can only have letters"
+   }
+  ],
+  [
+   {
+    "wake_word": {
+     "phrase": "hey Mika-chan's"
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "wake_word": {
+      "on": false,
+      "phrase": "hey Mika-chan's",
+      "sensitivity": "normal"
+     }
+    }
+   }
+  ],
+  [
+   {
+    "wake_word": {
+     "phrase": "a very long wake phrase that goes on and on"
+    }
+   },
+   {
+    "ok": false,
+    "why": "wake_word.phrase must be a few words"
+   }
+  ],
+  [
+   {
+    "wake_word": {
+     "sensitivity": "extreme"
+    }
+   },
+   {
+    "ok": false,
+    "why": "wake_word.sensitivity must be one of: low, normal, high"
+   }
+  ],
+  [
+   {
+    "owner": {
+     "name": "Sam"
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "owner": {
+      "name": "Sam",
+      "birthday": ""
+     }
+    }
+   }
+  ],
+  [
+   {
+    "owner": {
+     "name": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+    }
+   },
+   {
+    "ok": false,
+    "why": "owner.name must be a name of up to 40 letters"
+   }
+  ],
+  [
+   {
+    "owner": {
+     "birthday": "02-29"
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "owner": {
+      "name": "Sam",
+      "birthday": "02-29"
+     }
+    }
+   }
+  ],
+  [
+   {
+    "owner": {
+     "birthday": "1990-02-30"
+    }
+   },
+   {
+    "ok": false,
+    "why": "owner.birthday must be a date: MM-DD, or YYYY-MM-DD"
+   }
+  ],
+  [
+   {
+    "owner": {
+     "birthday": "1985-06-15"
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "owner": {
+      "name": "Sam",
+      "birthday": "1985-06-15"
+     }
+    }
+   }
+  ],
+  [
+   {
+    "owner": {
+     "birthday": "13-01"
+    }
+   },
+   {
+    "ok": false,
+    "why": "owner.birthday must be a date: MM-DD, or YYYY-MM-DD"
+   }
+  ],
+  [
+   {
+    "owner": {
+     "birthday": ""
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "owner": {
+      "name": "Sam",
+      "birthday": ""
+     }
+    }
+   }
+  ],
+  [
+   {
+    "alarms": {
+     "wake_ups": [
+      {
+       "time": "07:30",
+       "label": "work",
+       "id": "abc1"
+      }
+     ]
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "alarms": {
+      "wake_ups": [
+       {
+        "time": "07:30",
+        "label": "work",
+        "id": "abc1",
+        "days": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6
+        ],
+        "on": true
+       }
+      ],
+      "repeat": true
+     }
+    }
+   }
+  ],
+  [
+   {
+    "alarms": {
+     "wake_ups": [
+      {
+       "time": "24:00",
+       "id": "x1"
+      }
+     ]
+    }
+   },
+   {
+    "ok": false,
+    "why": "each wake-up needs a time, HH:MM"
+   }
+  ],
+  [
+   {
+    "alarms": {
+     "wake_ups": [
+      {
+       "time": "06:15",
+       "days": [
+        0,
+        1,
+        1
+       ],
+       "id": "x2"
+      }
+     ]
+    }
+   },
+   {
+    "ok": false,
+    "why": "a wake-up's days must be numbers from 0 (Monday) to 6 (Sunday)"
+   }
+  ],
+  [
+   {
+    "alarms": {
+     "wake_ups": [
+      {
+       "time": "06:15",
+       "days": [
+        7
+       ],
+       "id": "x3"
+      }
+     ]
+    }
+   },
+   {
+    "ok": false,
+    "why": "a wake-up's days must be numbers from 0 (Monday) to 6 (Sunday)"
+   }
+  ],
+  [
+   {
+    "alarms": {
+     "wake_ups": [
+      {
+       "time": "06:15",
+       "days": [],
+       "id": "x4"
+      }
+     ]
+    }
+   },
+   {
+    "ok": false,
+    "why": "a wake-up's days must be numbers from 0 (Monday) to 6 (Sunday)"
+   }
+  ],
+  [
+   {
+    "alarms": {
+     "wake_ups": [
+      {
+       "time": "06:15",
+       "on": "yes",
+       "id": "x5"
+      }
+     ]
+    }
+   },
+   {
+    "ok": false,
+    "why": "a wake-up's label must be a few words, and on true or false"
+   }
+  ],
+  [
+   {
+    "alarms": {
+     "wake_ups": [
+      {
+       "time": "06:15",
+       "id": "Bad!"
+      }
+     ]
+    }
+   },
+   {
+    "ok": false,
+    "why": "a wake-up's id must be a few letters or digits"
+   }
+  ],
+  [
+   {
+    "alarms": {
+     "wake_ups": [
+      {
+       "time": "06:15",
+       "days": [
+        5,
+        6
+       ],
+       "label": "weekend",
+       "on": false,
+       "id": "we1"
+      }
+     ]
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "alarms": {
+      "wake_ups": [
+       {
+        "time": "06:15",
+        "days": [
+         5,
+         6
+        ],
+        "label": "weekend",
+        "on": false,
+        "id": "we1"
+       }
+      ],
+      "repeat": true
+     }
+    }
+   }
+  ],
+  [
+   {
+    "alarms": {
+     "wake_ups": [
+      {
+       "time": "6:15",
+       "id": "x6"
+      }
+     ]
+    }
+   },
+   {
+    "ok": false,
+    "why": "each wake-up needs a time, HH:MM"
+   }
+  ],
+  [
+   {
+    "alarms": {
+     "wake_ups": "07:00"
+    }
+   },
+   {
+    "ok": false,
+    "why": "alarms.wake_ups must be a list of at most 10 wake-ups"
+   }
+  ],
+  [
+   {
+    "alarms": {
+     "repeat": false
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "alarms": {
+      "wake_ups": [
+       {
+        "time": "06:15",
+        "days": [
+         5,
+         6
+        ],
+        "label": "weekend",
+        "on": false,
+        "id": "we1"
+       }
+      ],
+      "repeat": false
+     }
+    }
+   }
+  ],
+  [
+   {
+    "special_days": {
+     "dates": [
+      {
+       "date": "12-25",
+       "what": "Christmas"
+      }
+     ]
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "special_days": {
+      "on": true,
+      "holidays": true,
+      "festive": true,
+      "dates": [
+       {
+        "date": "12-25",
+        "what": "Christmas"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  [
+   {
+    "special_days": {
+     "dates": [
+      {
+       "date": "2026-12-31",
+       "what": "Party",
+       "once": true
+      }
+     ]
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "special_days": {
+      "on": true,
+      "holidays": true,
+      "festive": true,
+      "dates": [
+       {
+        "date": "2026-12-31",
+        "what": "Party",
+        "once": true
+       }
+      ]
+     }
+    }
+   }
+  ],
+  [
+   {
+    "special_days": {
+     "dates": [
+      {
+       "date": "12-31",
+       "what": "Party",
+       "once": true
+      }
+     ]
+    }
+   },
+   {
+    "ok": false,
+    "why": "a day that comes only once needs its year (YYYY-MM-DD)"
+   }
+  ],
+  [
+   {
+    "special_days": {
+     "dates": [
+      {
+       "date": "12-32",
+       "what": "Nothing"
+      }
+     ]
+    }
+   },
+   {
+    "ok": false,
+    "why": "each special day needs a date (MM-DD or YYYY-MM-DD) and what it is"
+   }
+  ],
+  [
+   {
+    "special_days": {
+     "dates": [
+      {
+       "date": "01-01",
+       "what": "   "
+      }
+     ]
+    }
+   },
+   {
+    "ok": false,
+    "why": "each special day needs a date (MM-DD or YYYY-MM-DD) and what it is"
+   }
+  ],
+  [
+   {
+    "special_days": {
+     "dates": [
+      {
+       "date": "01-01"
+      }
+     ]
+    }
+   },
+   {
+    "ok": false,
+    "why": "each special day needs a date (MM-DD or YYYY-MM-DD) and what it is"
+   }
+  ],
+  [
+   {
+    "special_days": {
+     "dates": [
+      {
+       "date": "1850-01-01",
+       "what": "Old"
+      }
+     ]
+    }
+   },
+   {
+    "ok": false,
+    "why": "each special day needs a date (MM-DD or YYYY-MM-DD) and what it is"
+   }
+  ],
+  [
+   {
+    "special_days": {
+     "on": false,
+     "holidays": "no"
+    }
+   },
+   {
+    "ok": false,
+    "why": "special_days.holidays must be true or false"
+   }
+  ],
+  [
+   {
+    "family_safe": {
+     "on": true
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "family_safe": {
+      "on": true
+     }
+    }
+   }
+  ],
+  [
+   {
+    "microphone": {
+     "muted": true
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "microphone": {
+      "muted": true
+     }
+    }
+   }
+  ],
+  [
+   {
+    "listening": {
+     "mode": "push",
+     "end_silence": 1.2
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "listening": {
+      "mode": "push",
+      "end_silence": 1.2,
+      "max_turn": 30.0,
+      "voice_interrupt": false
+     }
+    }
+   }
+  ],
+  [
+   {
+    "conversation": {
+     "history_turns": 20
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "conversation": {
+      "history_turns": 20,
+      "memory": true,
+      "web_search": true,
+      "gestures": true,
+      "random_gestures": true
+     }
+    }
+   }
+  ],
+  [
+   {
+    "active_character": "test-character"
+   },
+   {
+    "ok": true,
+    "groups": {
+     "active_character": "test-character"
+    }
+   }
+  ]
+ ],
+ "keys": [
+  [
+   "openai",
+   "sk-test-not-real-0123456789",
+   "kept"
+  ],
+  [
+   "groq",
+   "  gsk_test_not_real_abcdef  ",
+   "kept"
+  ],
+  [
+   "nope",
+   "x",
+   "unknown key name: nope"
+  ],
+  [
+   "anthropic",
+   "bad\nkey",
+   "that does not look like an API key"
+  ],
+  [
+   "anthropic",
+   "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+   "that does not look like an API key"
+  ],
+  [
+   "search",
+   "tvly-test-not-real",
+   "kept"
+  ],
+  [
+   "groq",
+   "",
+   "kept"
+  ]
+ ],
+ "status": {
+  "openai": true,
+  "anthropic": false,
+  "openai_compatible": false,
+  "elevenlabs": false,
+  "cartesia": false,
+  "fishaudio": false,
+  "inworld": false,
+  "minimax": false,
+  "deepgram": false,
+  "google_tts": false,
+  "groq": false,
+  "openrouter": false,
+  "search": true,
+  "local_llm": false,
+  "openweather": false,
+  "weatherapi": false
+ },
+ "redacted": [
+  "Error with key sk-test-not-real-0123456789 and tvly-test-not-real, not gsk_test_not_real_abcdef.",
+  "Error with key [openai key] and [search key], not gsk_test_not_real_abcdef."
+ ]
+}

@@ -24,6 +24,10 @@ computer first: Lite's stage and core are portable C++ with nothing board-specif
   time to answer). The speech text, the instructions and the syllable timing match recordings of Standard's own
   exactly. `lite-host converse` plays a whole conversation in real time into a video with its sound, the board's
   own listening model hearing the person and stand-ins for the AI services.
+- **Memory, characters, settings.** Standard's memory rewritten (conversations, what it knows, plans to ask about,
+  the diary, what each reply is given, the model's work), matching a recording of Standard's own over a fortnight
+  step by step; characters opened, checked and installed on the card as Character Studio Lite checks them; the
+  settings and keys with Standard's names and checks, matching its store change for change.
 - **The board.** The firmware shows the test character on the screen; it is built for the chip on every push.
 
 ## Every Standard feature, and Lite's
@@ -49,7 +53,7 @@ end. "Not on Lite" says why.
 | **Gestures** | The library, recorded with a phone, from video in Character Studio | The library; the stage plays gestures sent to it | 3: the phone page from the device (tracking runs in the phone's browser), video gestures carried by Character Studio Lite |
 | **Copy me, live camera** | From a phone app or the phone's camera | – | 3: phone apps over the network; the camera page over the board's own HTTPS |
 | **Animation tab** | Watch the controls, edit gestures | – | 3 |
-| **Memory** | Conversations kept, memories, recall by keyword and by meaning; speaking first | – | 1: on the microSD card, recall by keyword (Standard's meaning model is 32 MB, too large; the buyer's AI service can give meaning instead) |
+| **Memory** | Conversations kept, memories, recall by keyword and by meaning; speaking first | Standard's memory, on the card, recall by keyword (matches Standard's recording) | 1: speaking first (with the settings page); Standard's meaning model is 32 MB, too large: the buyer's AI service could give meaning instead |
 | **Your day** | About you, weather (own key), good morning, alarms and wake-ups, timers, special days | – | 1: with the time from the internet, kept by the chip's clock |
 | **Clock, photo frame** | While nobody is talking | – | 1: scenes on the stage; photos from the microSD card |
 | **Screen at night, family-safe mode** | Yes | – | 1; 2: the backlight |
