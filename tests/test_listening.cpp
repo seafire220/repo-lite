@@ -1,8 +1,9 @@
 // Taking turns (the main project's device.py: its button, its listening loop and `hear`, ported), with stand-in
 // services (fakes.hpp) and sound made for the test: listening on and off, push to talk, the microphone off, the
 // button and the person's voice interrupting the character, recognition failing, the time to answer running out,
-// someone noticed in the room (for speaking first), and, with the board's own listening model, a recording heard
-// and replied to from end to end.
+// someone noticed in the room (for speaking first), its name heard (the wake word, with a stand-in for the board's
+// model: the request after it, alone or in one breath, and the follow-up without it), and, with the board's own
+// listening model, a recording heard and replied to from end to end, and its name heard in a recording.
 #include <cstdlib>
 #include <cstring>
 
@@ -11,6 +12,7 @@
 #include "image.hpp"
 #include "lite/core/listening.hpp"
 #include "lite/core/onboard.hpp"
+#include "lite/core/wakeword.hpp"
 
 using namespace fakes;
 
@@ -87,6 +89,40 @@ struct Turns {
     void settle() {
         l->wait_heard();
         rig.c->wait();
+    }
+    bool has(const std::string& kind, const std::string& data) {
+        std::lock_guard lock(mutex);
+        for (const auto& [k, d] : events)
+            if (k == kind && d == data) return true;
+        return false;
+    }
+};
+
+// A stand-in for the board's model in the wake word: every utterance it is given scores `score`, with the words
+// ending `to` seconds in (or 0.1 s before its end).
+struct Wake {
+    std::mutex mutex;
+    int listened = 0;
+    double score = -40, to = -1;
+    std::shared_ptr<wakeword::Spotter> spotter = std::make_shared<wakeword::Spotter>(
+        wakeword::phrases("Aria"), [this](std::span<const int16_t> u) {
+            std::lock_guard lock(mutex);
+            ++listened;
+            wakeword::Spotter::Heard h;
+            h.score = static_cast<float>(score);
+            h.length = static_cast<double>(u.size()) / Listener::rate;
+            h.from = 0.3;
+            h.to = to < 0 ? h.length - 0.1 : to;
+            return h;
+        });
+    void hears(double s, double t = -1) {
+        std::lock_guard lock(mutex);
+        score = s;
+        to = t;
+    }
+    int count() {
+        std::lock_guard lock(mutex);
+        return listened;
     }
 };
 
@@ -304,3 +340,166 @@ TEST(listening_notices_someone_in_the_room_for_speaking_first) {
     CHECK(t.recognised.size() == 1);   // and nothing of it was sent to be recognised
 }
 
+
+TEST(listening_wakes_for_its_name) {
+    Rig rig;
+    rig.answers("It is ten o'clock.");
+    Turns t(rig);
+    std::atomic<double> now{1000};
+    t.l->clock = [&] { return now.load(); };
+    std::atomic<int> woke{0};
+    t.l->on_wake = [&] { ++woke; };
+    Wake w;
+    const auto said = room(0.3) + speech(0.8) + room(1.0);
+    feed(*t.l, said);
+    t.settle();
+    CHECK(w.count() == 0 && !t.l->listening());   // off: nothing listened for
+    t.l->set_wake(w.spotter);
+    // Other words: it stays as it is, and nothing is sent to be recognised.
+    feed(*t.l, said);
+    t.settle();
+    CHECK(w.count() == 1 && !t.l->listening() && woke == 0 && t.recognised.empty());
+    // Its name: it listens, as after the button (it looks up).
+    w.hears(-1);
+    feed(*t.l, said);
+    t.settle();
+    CHECK(w.count() == 2 && woke == 1 && t.l->listening() && t.l->state() == "listening");
+    CHECK(t.has("wake word", "{\"phrase\":\"Hey Aria / Hi Aria / Hello Aria\"}"));
+    CHECK(rig.lines.has("{\"state\":\"listening\"}") && rig.lines.has("{\"poke\":true}"));
+    CHECK(t.recognised.empty());   // the words alone: nothing to recognise yet
+    // The request: heard and answered (the wake word does not listen meanwhile).
+    t.say_next("What time is it?");
+    feed(*t.l, room(0.3) + speech(1.0) + room(1.0));
+    t.settle();
+    REQUIRE(rig.memory.turns.size() == 1);
+    CHECK(rig.memory.turns[0].heard == "What time is it?" && w.count() == 2);
+    // After the reply it listens a while for a follow-up without the words (10 s), then stops.
+    CHECK(t.l->listening());
+    now = now + 9;
+    feed(*t.l, room(0.1));
+    CHECK(t.l->listening());
+    now = now + 2;
+    feed(*t.l, room(0.1));
+    CHECK(!t.l->listening() && t.l->state() == "idle");
+    // Woken, and then nothing said: it waits for the request a while (8 s), then stops.
+    feed(*t.l, said);
+    t.settle();
+    CHECK(woke == 2 && t.l->listening());
+    now = now + 7;
+    feed(*t.l, room(0.1));
+    CHECK(t.l->listening());
+    now = now + 2;
+    feed(*t.l, room(0.1));
+    CHECK(!t.l->listening() && t.l->state() == "idle" && rig.memory.turns.size() == 1);
+}
+
+TEST(listening_wakes_and_answers_in_one_breath) {
+    Rig rig;
+    rig.answers("Ten o'clock.");
+    Turns t(rig);
+    std::atomic<double> now{1000};
+    t.l->clock = [&] { return now.load(); };
+    Wake w;
+    t.l->set_wake(w.spotter);
+    // "Hey Aria, what time is it?": the words end early in what was said, so the rest is the request: the utterance
+    // is recognised, the words taken off, and the question answered at once.
+    w.hears(-1, 0.6);
+    t.say_next("Hey Aria, what time is it?");
+    const auto said = room(0.3) + speech(2.0) + room(1.0);
+    feed(*t.l, said);
+    t.settle();
+    REQUIRE(t.recognised.size() == 1);
+    REQUIRE(rig.memory.turns.size() == 1);
+    CHECK(rig.memory.turns[0].heard == "what time is it?");
+    now = now + 11;   // the follow-up's time runs out
+    feed(*t.l, room(0.1));
+    CHECK(!t.l->listening());
+    // Recognised as the words alone after all: it waits for the request.
+    t.say_next("Hey Aria.");
+    feed(*t.l, said);
+    t.settle();
+    CHECK(t.recognised.size() == 2 && rig.memory.turns.size() == 1 && t.l->listening() && t.l->state() == "listening");
+    now = now + 7;
+    feed(*t.l, room(0.1));
+    CHECK(t.l->listening());
+    now = now + 2;
+    feed(*t.l, room(0.1));
+    CHECK(!t.l->listening());
+}
+
+TEST(listening_wake_word_only_while_nobody_talks_with_it) {
+    Rig rig;
+    rig.answers("Hello.");
+    Turns t(rig);
+    Wake w;
+    w.hears(-1);
+    t.l->set_wake(w.spotter);
+    const auto said = room(0.3) + speech(0.8) + room(1.0);
+    // The microphone off: nothing at all.
+    t.l->set_muted(true);
+    feed(*t.l, said);
+    t.settle();
+    CHECK(w.count() == 0 && !t.l->listening());
+    t.l->set_muted(false);
+    // Listening already (the button): what is said is recognised, not listened to for the words.
+    t.l->button();
+    feed(*t.l, said);
+    t.settle();
+    CHECK(w.count() == 0 && t.recognised.size() == 1);
+    t.l->button();
+    CHECK(!t.l->listening());
+    // A wake word that cannot listen (no model): nothing.
+    t.l->set_wake(std::make_shared<wakeword::Spotter>(nullptr, wakeword::phrases("Aria")));
+    feed(*t.l, said);
+    t.settle();
+    CHECK(!t.l->listening());
+    // And none.
+    t.l->set_wake(nullptr);
+    feed(*t.l, said);
+    t.settle();
+    CHECK(w.count() == 0 && !t.l->listening() && t.recognised.size() == 1);
+}
+
+TEST(listening_on_the_board_wakes_for_its_name_end_to_end) {
+    std::vector<uint8_t> model;
+    if (!host::read_file(LITE_SPEECH_MODEL, model)) {
+        if (std::getenv("LITE_REQUIRE_SPEECH_MODEL")) CHECK(false);
+        else std::printf("  skipped: no speech model (tools/fetch_speech_model.sh fetches it)\n");
+        return;
+    }
+    OnBoardListener board;
+    std::string why;
+    REQUIRE(board.open(std::move(model), why));
+    const auto recording = [&](const std::string& name) {
+        std::string wav, pcm, error;
+        host::read_text(check::fixture("speech/" + name), wav);
+        wav_samples(wav, 16000, pcm, error);
+        std::vector<int16_t> s(pcm.size() / 2);
+        std::memcpy(s.data(), pcm.data(), s.size() * 2);
+        return s;
+    };
+    Rig rig;
+    rig.answers("It's ten o'clock.");
+    // Everything on the board: the wake word and what is said after it.
+    Listener l(*rig.c, rig.stage, [&](std::span<const int16_t> sound, std::string& words, const std::atomic<bool>&) {
+        std::string error;
+        if (!board.transcribe(sound, words, error)) return Outcome{false, error, false};
+        return Outcome{};
+    });
+    l.set_wake(std::make_shared<wakeword::Spotter>(&board, wakeword::phrases("Lucy Rose")));
+    // The name without a greeting: nothing.
+    feed(l, room(0.5) + recording("wake-03.wav") + room(1.0));
+    l.wait_heard();
+    CHECK(!l.listening() && rig.memory.turns.empty());
+    // "Hey Lucy, what time is it?", in one breath: answered at once.
+    feed(l, room(0.5) + recording("wake-02.wav") + room(1.0));
+    l.wait_heard();
+    rig.c->wait();
+    REQUIRE(rig.memory.turns.size() == 1);
+    std::printf("  heard \"%s\", replied \"%s\"\n", rig.memory.turns[0].heard.c_str(), rig.memory.turns[0].said.c_str());
+    // The words taken off what the board heard (it hears the rest with a word or two wrong: "what comime is you is
+    // it"), and the question answered.
+    const std::string& heard = rig.memory.turns[0].heard;
+    CHECK(heard.rfind("what ", 0) == 0 && heard.find("lucy") == std::string::npos && heard.find("hey") == std::string::npos);
+    CHECK(rig.memory.turns[0].said == "It's ten o'clock.");
+}

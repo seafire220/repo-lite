@@ -160,6 +160,9 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await page.check("#dev-speak-first");
   await page.selectOption("#dev-speak-after", "8");
   await page.fill("#dev-quiet-from", "23");
+  await page.check("#dev-wake");
+  await page.fill("#dev-wake-phrase", "hey  tomato face");
+  await page.selectOption("#dev-wake-sens", "high");
   await page.check("#dev-captions");
   await page.check("#dev-captions-heard");
   await page.check("#dev-sleep");
@@ -172,6 +175,11 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
     problems.push("speaking first was not kept as chosen: " + JSON.stringify(first));
   if (!kept.captions.on || !kept.captions.heard || !kept.screen.sleep || kept.screen.how !== "dim")
     problems.push("captions or the screen at night were not kept: " + JSON.stringify([kept.captions, kept.screen]));
+  const wake = kept.wake_word;
+  if (!wake.on || wake.phrase !== "hey  tomato face" || wake.sensitivity !== "high")
+    problems.push("the wake word was not kept as chosen: " + JSON.stringify(wake));
+  // The computer has no speech model loaded here: the page says why it cannot listen, as Standard's does.
+  await expectText("#dev-wake-status", "The wake word cannot listen: the wake-word model is not on this device");
   await page.check("#dev-family");
   await page.click("#btn-save-device");
   await expectText("#device-msg", "Saved.");
@@ -188,6 +196,11 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await page.click("#btn-mic");
   await expectText("#mic-status", "On.");
   await page.screenshot({ path: shots + "/7-device.png", fullPage: true });
+  await page.uncheck("#dev-wake");
+  await page.fill("#dev-wake-phrase", "");
+  await page.click("#btn-save-device");
+  await expectText("#device-msg", "Saved.");
+  if ((await settingsNow()).wake_word.on) problems.push("the wake word did not turn off");
 
   step("a backup, downloaded and restored");
   const fs = require("fs");

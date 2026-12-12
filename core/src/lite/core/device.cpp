@@ -433,8 +433,57 @@ std::shared_ptr<Device::Talk> Device::talk(std::string& why) {
     t->listener->set_muted(s["microphone"]["muted"].boolean(false));
     t->listener->on_presence = [this] { someone_near(); };
     t->listener->set_presence(day::truthy(s["speak_first"].find("on"), false));
+    t->listener->on_wake = [this] { activity(); };   // someone is there: a sleeping screen wakes
+    t->listener->set_wake(wake_spotter());
     talk_ = t;
     return t;
+}
+
+// ----- the wake word (Standard's wake_words, wake_listener, _build_wake)
+
+std::vector<std::string> Device::wake_words() {
+    const json::Value w = settings.get()["wake_word"];
+    const std::string id = active_id();
+    if (!w["on"].boolean(false) || id.empty()) return {};
+    json::Value m;
+    characters.manifest(id, m);
+    return wakeword::phrases(str_or_empty(m["name"]).string(), str_or_empty(w["phrase"]).string());
+}
+
+std::shared_ptr<wakeword::Spotter> Device::wake_spotter() {
+    const std::vector<std::string> words = wake_words();
+    const std::string sensitivity = str_or_empty(settings.get()["wake_word"]["sensitivity"]).string();
+    std::string key = (p_.board && p_.board->is_open() ? "model|" : "none|") + sensitivity;
+    for (const std::string& w : words) key += "|" + w;
+    std::shared_ptr<wakeword::Spotter> made;
+    {
+        std::lock_guard lock(wake_mutex_);
+        if (key == wake_key_) return words.empty() ? nullptr : wake_;
+        wake_key_ = key;
+        wake_.reset();
+        if (words.empty()) return nullptr;
+        made = wake_ = std::make_shared<wakeword::Spotter>(p_.board, words, sensitivity.empty() ? "normal" : sensitivity);
+    }
+    if (made->ready()) {
+        std::string listed;
+        for (const std::string& w : made->words()) listed += (listed.empty() ? "" : ", ") + wakeword::title(w);
+        emit("device", "{\"wake_word\":" + json::quote("listening for " + listed) + "}");
+    } else {
+        emit("error", "{\"message\":" + json::quote("the wake word cannot listen: " + made->error()) + "}");
+    }
+    return made;
+}
+
+json::Value Device::wake_status() {
+    json::Value v = json::Value::make_object();
+    json::Value words = json::Value::make_array();
+    for (const std::string& w : wake_words()) words.push(json::Value::make_string(wakeword::title(w)));
+    const bool on = !words.items().empty();
+    const auto spotter = on ? wake_spotter() : nullptr;
+    v.set("words", std::move(words));
+    v.set("ready", json::Value::make_bool(spotter && spotter->ready()));
+    v.set("error", json::Value::make_string(spotter ? spotter->error() : ""));
+    return v;
 }
 
 void Device::conversation_event(Talk* from, std::string_view kind, const std::string& data) {

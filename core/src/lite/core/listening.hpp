@@ -5,12 +5,17 @@
 // starts a recording and the next press sends it. The character looks up as someone starts speaking to it and
 // nods in their pauses (the stage's "heard" command, from the loudness). While nobody is talking with it, it can
 // notice that someone is there (speech-like sound for a moment, from its loudness alone: nothing is recorded or
-// sent), for speaking first.
+// sent), for speaking first; and listen for its name (the wake word, wakeword.hpp): each utterance of the room's
+// sound is heard once by the board's own model, and when it holds the words the character listens, as after the
+// button. Said in one breath ("hey Mika, what time is it?"), the request is answered at once, the words taken off
+// it; said alone, the character listens for the request a while; after its reply it listens a while more for a
+// follow-up without the words (Standard's _woken, hear and FOLLOW_UP_WINDOW).
 #pragma once
 
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -23,6 +28,7 @@
 #include "lite/core/channel.hpp"
 #include "lite/core/conversation.hpp"
 #include "lite/core/stage_link.hpp"
+#include "lite/core/wakeword.hpp"
 
 namespace lite::core {
 
@@ -58,6 +64,8 @@ public:
     void set_settings(const Settings& settings);
     // Notice someone in the room while nobody is talking with it (speaking first is on): `on_presence` then.
     void set_presence(bool watch);
+    // Listen for these words while nobody is talking with it (null: not at all).
+    void set_wake(std::shared_ptr<wakeword::Spotter> spotter);
     // The conversation's events, passed on by the device: they say when the character thinks and speaks.
     void conversation_event(std::string_view kind);
 
@@ -74,6 +82,8 @@ public:
     // Someone seems to be there: speech-like sound, long enough, while nobody was talking with it. From the
     // microphone's task: it must return at once.
     std::function<void()> on_presence;
+    // The wake words were heard (before the character listens): someone is there. From the wake word's own thread.
+    std::function<void()> on_wake;
     // The time, in seconds (fixed in tests).
     std::function<double()> clock;
 
@@ -91,16 +101,23 @@ private:
     bool listening_ = false, muted_ = false;
     double answer_until_ = 0;
     std::optional<std::vector<int16_t>> recording_;   // push to talk
+    std::shared_ptr<wakeword::Spotter> wake_;
+    bool wake_session_ = false;   // listening because of the wake word (follow-ups, then stop)
+    bool strip_wake_ = false;     // the next utterance heard starts with the wake words
+    int spots_ = 0;               // utterances waiting for the wake word, or being listened to
 
     Turn life_;   // stopped when the listener goes
     Channel<std::vector<int16_t>> heard_{life_};
+    Channel<std::vector<int16_t>> spot_{life_};
     std::atomic<int> waiting_{0};
-    std::thread hearing_;
+    std::thread hearing_, spotting_;
 
     double now() const;
     void set_state(const std::string& state);
     void event(std::string_view kind, const std::string& data);
     void hear(const std::vector<int16_t>& pcm);
+    void spot(const std::vector<int16_t>& pcm);
+    void woken(const std::vector<int16_t>& pcm, const wakeword::Spotter& spotter, const wakeword::Spotter::Heard& heard);
 };
 
 }  // namespace lite::core

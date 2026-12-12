@@ -182,3 +182,46 @@ those still hold here unless one of these says otherwise.
 - Why: the owner asked for Standard's everyday features on Lite. Following Standard's code and its words, checked
   against its recordings, keeps the two devices alike for the buyer, and the page and Character Studio work with
   both.
+
+## L-012 — The wake word on the board's own speech model
+
+- Date: 2026-12-12
+- Decision: of L-005's two candidates, neither: the wake word runs on the speech model the board already has for
+  listening (BabyTalk's Citrinet-256, L-010), with BabyTalk's own phrase scorer (`third_party/babytalk/stt/kws.*`,
+  MIT), which scores the model's output against the words' spellings. Any name works, given as text, with no
+  training, no fee and no second model in the board's memory. While nobody is talking with the character, the
+  room's sound is cut into utterances as for speaking first (speech-like sound, ended by 0.6 s of quiet or at 8 s),
+  and each is run through the model once and scored (`core/src/lite/core/wakeword.*`); the device's behaviour around
+  it is Standard's (`device.py`'s `_woken`, `hear` and its windows: "hey Mika, what time is it?" in one breath is
+  answered at once, the words taken off; the words alone, and it listens 8 s for the request; after a reply, 10 s
+  for a follow-up), and so are the settings, the page's controls and what the page shows. Standard's rules for the
+  words (`clean`, `phrases`, `after_wake`, difflib's similarity) are ported and checked against its own code
+  (`tools/record_standard/record_wakeword.py`), clean with a second table from Python's Unicode data
+  (`wake_table.inc`, 1,888 characters, the same notice as the folding table's). One difference Standard does not
+  need: an utterance is scored once it ends, so whether a request came with the words is told by where the words
+  ended in it (at most 0.26 s follows the words alone in Standard's test phrases, at least 0.54 s begins a question
+  after them; the cut is at 0.4 s): a request is sent to be recognised only when there is one.
+- How readily it hears them: the score it wakes from, low −6, normal −10, high −14 (BabyTalk's score: 0 when the
+  words are the model's best reading of the sound). Chosen with `tools/wake_check.py`, which makes Standard's own
+  test phrases (its `core/tools/wake_check.py`: Standard's voice, 40 of its speakers, room noise, and 16 minutes of
+  everyday sentences with near misses such as "hey Mike" and "hi Mia") and listens to them as the board does:
+
+  | Words | Low | Normal | High | Woken by everyday speech (normal) | Standard (normal) |
+  |---|---|---|---|---|---|
+  | hey/hi/hello Lucy | 94% | 98% | 99% | never | 96%, never |
+  | hey/hi/hello Oliver | 82% | 93% | 98% | never | 81%, never |
+  | hey/hi/hello Mika | 27% | 51% | 72% | only by "hello Micah" (at high, "hi Mia" and "Mika is my favourite character" too) | 66%, only by "hello Micah" |
+
+  Names spelt as they sound in English are heard as well as Standard hears them or better; a name the model writes
+  another way ("Mika" heard as "maka", "meika") less well, so the page says, as Standard's does, that names with
+  clear consonants work best, and the owner can type words as they sound ("hey meeka") or set it to hear more
+  readily. Extra spellings made up for each name were tried and helped "Mika" a little (to 59%), not enough to guess
+  them for every name. On this computer listening took 5% of one core over the whole sound; on the board BabyTalk's
+  author measures about 0.3 s for 2 s of speech, and it runs only on speech-like sound while the character is idle:
+  to be measured on the board (phase 2).
+- Not chosen: a port of Standard's spotter (sherpa-onnx's zipformer transducer, 3.3 million parameters: a second
+  model and its runtime on the chip, for no better accuracy on clear names), and Espressif's MultiNet (its English
+  model is trained on commands; names would need its phonetic spelling, and it is Espressif's licence only).
+- Why: the owner asked for Standard's features on Lite; this gives the wake word with what the board carries already,
+  free and private, and keeps Standard's behaviour.
+

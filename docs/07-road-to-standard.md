@@ -45,7 +45,7 @@ end. "Not on Lite" says why.
 |---|---|---|---|
 | **Setting up** | Wi-Fi from a hotspot and a QR card on the screen; the settings page at companion.local | – | 2: the board's hotspot, QR codes drawn on its screen, Wi-Fi also typed on the touch screen |
 | **Settings page** | Characters, voices, AI services, memory, your day, updates, backups, licences | Standard's routes and answers for what Lite has, and the page (home, characters, the persona form, memory, your day, AI services with tests, the device with backups, the password, the licences' notices), built into the firmware; `lite-host serve` on a computer | 1: each further section as its feature comes (backgrounds, movement); 2: served over the board's Wi-Fi |
-| **Talking** | Listen button, tap, its name (wake word) | The conversation and taking turns, as Standard's, checked with stand-in services; listening through a service or on the board | 2: the microphones, echo cancellation, the button and taps; 3: its name as wake word, by BabyTalk's phrase scorer on the same model (any name, no training, no fee) |
+| **Talking** | Listen button, tap, its name (wake word) | The conversation and taking turns, as Standard's, checked with stand-in services; listening through a service or on the board; its name as wake word (L-012), by BabyTalk's phrase scorer on the board's own speech model (any name, no training, no fee), with Standard's words, windows, settings and page, measured on Standard's test phrases | 2: the microphones, echo cancellation, the button and taps; the wake word's speed and hearing on the board |
 | **Captions, microphone off shown** | Text and icons over the character | Standard's pictures over the character, drawn alike (checked against 51 of Standard's own): captions turning their pages as the voice goes, what it heard, hints, the microphone-off sign; laid over the character by the stage as Standard's stage lays them | 2: the microphone switch |
 | **Asking for things** | Timers, alarms, weather, the time, what it remembers | Timers and alarms asked for in conversation (the model's own actions, as Standard's), ringing through the character; the time, today's special days, the weather and the day's plans in what the model is told | Done |
 | **Touch** | Reactions where it is touched, effects (touch edition) | The director's touch reactions | 1: where a touch lands on the puppet, the reactions and effects, as Standard's touch edition; 2: the touch chip |
@@ -91,8 +91,8 @@ touch, sound in and out with echo cancellation, Wi-Fi and its setup, the microSD
 updates, the free listening model loaded from the card (its SHA-256 checked first). Then measured: frames per
 second, memory, how well it hears over its own voice, start-up time and power.
 
-**Phase 3, once it works end to end.** Gestures recorded with a phone, copy me, the live camera, its name as wake
-word, the animation tab, USB.
+**Phase 3, once it works end to end.** Gestures recorded with a phone, copy me, the live camera, the animation tab,
+USB. (Its name as wake word is done: L-012.)
 
 ## Faults in the picture steps, carried from Standard
 

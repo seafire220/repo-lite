@@ -472,3 +472,34 @@ TEST(web_backgrounds_as_standards_are) {
     CHECK(b.call("DELETE", "/api/backgrounds/studio").body == "no such background of yours");
 }
 
+
+TEST(web_the_wake_word_says_what_it_listens_for) {
+    Bench b("lite-web-wake");
+    REQUIRE(b.call("POST", "/api/setup", "{\"password\":\"long enough\"}").status == 200);
+    REQUIRE(b.call("POST", "/api/characters", character_file("good.char")).status == 200);
+    // Off, as Standard's starts: nothing listened for.
+    Value w = b.json_of(b.call("GET", "/api/status"))["wake_word"];
+    CHECK(w["words"].size() == 0 && !w["ready"].boolean(true) && w["error"].string().empty());
+    // On: "hey", "hi" and "hello" before the character's first name; this bench has no speech model, so it says why
+    // it cannot listen, as Standard's page shows it, and says so once in what is happening.
+    REQUIRE(b.call("PUT", "/api/settings", "{\"wake_word\":{\"on\":true}}").status == 200);
+    w = b.json_of(b.call("GET", "/api/status"))["wake_word"];
+    REQUIRE(w["words"].size() == 3);
+    CHECK(w["words"][0].string() == "Hey Test" && w["words"][1].string() == "Hi Test" && w["words"][2].string() == "Hello Test");
+    CHECK(!w["ready"].boolean(true) && w["error"].string() == "the wake-word model is not on this device");
+    b.call("GET", "/api/status");
+    int said = 0;
+    const Value events = b.json_of(b.call("GET", "/api/events"));   // kept: the loop reads inside it
+    for (const Value& e : events["events"].items())
+        said += e["kind"].string() == "error" && e["data"]["message"].string() == "the wake word cannot listen: the wake-word model is not on this device";
+    CHECK(said == 1);
+    // The owner's own words, as they typed them; and the settings' own checks (Standard's).
+    REQUIRE(b.call("PUT", "/api/settings", "{\"wake_word\":{\"phrase\":\"  ok   computer \",\"sensitivity\":\"high\"}}").status == 200);
+    w = b.json_of(b.call("GET", "/api/status"))["wake_word"];
+    CHECK(w["words"].size() == 1 && w["words"][0].string() == "Ok Computer");
+    CHECK(b.call("PUT", "/api/settings", "{\"wake_word\":{\"sensitivity\":\"extreme\"}}").status == 400);
+    CHECK(b.call("PUT", "/api/settings", "{\"wake_word\":{\"phrase\":\"hey mika2\"}}").status == 400);
+    // Off again: nothing.
+    REQUIRE(b.call("PUT", "/api/settings", "{\"wake_word\":{\"on\":false}}").status == 200);
+    CHECK(b.json_of(b.call("GET", "/api/status"))["wake_word"]["words"].size() == 0);
+}

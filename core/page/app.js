@@ -141,6 +141,7 @@ function onEvent(e) {
   else if (e.kind === "character") { refreshCharacters(); api("GET", "/api/status").then(setStatus).catch(() => {}); }
   else if (e.kind === "button") text($("btn-listen"), e.did === "listen on" ? "Stop listening" : "Start listening");
   else if (e.kind === "microphone") showMicrophone(e);
+  else if (e.kind === "wake word") addLog("Heard its name:", e.phrase || "");
   if (e.kind === "memory" || e.kind === "replied") api("GET", "/api/status").then(setStatus).catch(() => {});
   // The memory tab, open while the memory changes (a conversation summed up, a reply kept): shown as it now is.
   if ((e.kind === "memory" || e.kind === "replied") && !$("memory").hidden) loadMemory().catch(() => {});
@@ -169,6 +170,12 @@ function setStatus(s) {
   if (s.version) text($("dev-version"), s.version);
   if (s.backlight !== undefined) $("dev-brightness-row").hidden = !s.backlight;
   if (s.ringing) showRinging(s.ringing);
+  if (s.wake_word) {
+    const w = s.wake_word;
+    text($("dev-wake-status"), w.error ? "The wake word cannot listen: " + w.error :
+      w.words.length ? "It listens for: " + w.words.join(", ") + (w.ready ? "." : " (getting ready).") +
+        " Say it clearly, then what you want, in one breath or after it looks up. Names with clear consonants work best." : "");
+  }
   if (s.providers) showSteps(s);
   if (s.timezone !== undefined) text($("tz-device"), s.timezone || "not set");
 }
@@ -659,6 +666,10 @@ async function loadSettings() {
   $("dev-speak-after").value = String(first.after_hours || 3);
   $("dev-quiet-from").value = first.quiet_from ?? 22;
   $("dev-quiet-to").value = first.quiet_to ?? 8;
+  const wake = s.wake_word || {};
+  $("dev-wake").checked = !!wake.on;
+  $("dev-wake-phrase").value = wake.phrase || "";
+  $("dev-wake-sens").value = wake.sensitivity || "normal";
   $("dev-family").checked = !!(s.family_safe || {}).on;
   $("dev-family-pw-row").hidden = true;
   renderKeys(await api("GET", "/api/keys"));
@@ -1082,6 +1093,7 @@ $("btn-save-device").addEventListener("click", async () => {
                       gestures: $("dev-gestures").checked },
       speak_first: { on: $("dev-speak-first").checked, after_hours: Number($("dev-speak-after").value),
                      quiet_from: Number($("dev-quiet-from").value), quiet_to: Number($("dev-quiet-to").value) },
+      wake_word: { on: $("dev-wake").checked, phrase: $("dev-wake-phrase").value.trim(), sensitivity: $("dev-wake-sens").value },
       captions: { on: $("dev-captions").checked, heard: $("dev-captions-heard").checked, size: $("dev-captions-size").value },
       screen: { sleep: $("dev-sleep").checked, how: $("dev-sleep-how").value, sleep_from: Number($("dev-sleep-from").value),
                 sleep_to: Number($("dev-sleep-to").value), brightness: Number($("dev-brightness").value) },
@@ -1092,6 +1104,7 @@ $("btn-save-device").addEventListener("click", async () => {
       $("dev-family-pw").value = "";
     }
     await loadSettings();
+    api("GET", "/api/status").then(setStatus).catch(() => {});   // what the wake word listens for now
     text($("device-msg"), "Saved.");
   } catch (err) { text($("device-msg"), err.message); }
 });

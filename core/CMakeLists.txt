@@ -27,6 +27,7 @@ add_library(lite_core STATIC
   src/lite/core/threads.cpp
   src/lite/core/voice.cpp
   src/lite/core/weather.cpp
+  src/lite/core/wakeword.cpp
   src/lite/core/web.cpp
   src/lite/core/zip_write.cpp
 )

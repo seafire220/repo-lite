@@ -36,8 +36,10 @@
 #include <vector>
 
 #include "image.hpp"
+#include "lite/core/audio.hpp"
 #include "lite/core/onboard.hpp"
 #include "lite/core/voice.hpp"
+#include "lite/core/wakeword.hpp"
 #include "lite/json.hpp"
 #include "lite/physics.hpp"
 #include "lite/puppet.hpp"
@@ -60,6 +62,7 @@ int usage() {
         "                 [--view X0,Y0,X1,Y1] [--background RRGGBB] [--still] [--fixed-dt S] [--capture-at T1,T2,...]\n"
         "                 [--exit-after S] [--background-picture FILE]\n"
         "  lite-host listen MODEL.mmrt RECORDING.wav...\n"
+        "  lite-host wake MODEL.mmrt WORDS RECORDING.wav|.raw...   (WORDS: \"hey mika|hi mika\"; JSON lines)\n"
         "  lite-host converse PUPPET.lpup LIBRARY.json SCRIPT.json OUT_DIR [--model MODEL.mmrt] [--voice DIR]\n"
         "                     [--size WxH] [--background RRGGBB] [--shot full|upper|bust] [--sentences]\n"
         "  lite-host serve [--data DIR] [--port N] [--home] [--page DIR] [--stand-in]\n",
@@ -388,6 +391,83 @@ int listen(int argc, char** argv) {
     return 0;
 }
 
+// The wake word on recordings, as the device listens for it (tools/wake_check.py measures it with this): the sound
+// cut into utterances as the listener cuts it (listening.cpp: speech-like sound, ended by 0.6 s of quiet or at 8 s),
+// each listened to by the wake word; for each recording, a JSON line with what each utterance scored.
+int wake(int argc, char** argv) {
+    if (argc < 5) return usage();
+    std::vector<uint8_t> model;
+    if (!host::read_file(argv[2], model)) {
+        std::fprintf(stderr, "cannot read %s\n", argv[2]);
+        return 1;
+    }
+    core::OnBoardListener listener;
+    std::string why;
+    if (!listener.open(model.data(), model.size(), why)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], why.c_str());
+        return 1;
+    }
+    std::vector<std::string> words;
+    std::string all = argv[3];
+    for (size_t at = 0; at <= all.size();) {
+        size_t bar = all.find('|', at);
+        if (bar == std::string::npos) bar = all.size();
+        words.push_back(all.substr(at, bar - at));
+        at = bar + 1;
+    }
+    core::wakeword::Spotter spotter(&listener, words);
+    if (!spotter.ready()) {
+        std::fprintf(stderr, "%s\n", spotter.error().c_str());
+        return 1;
+    }
+    // First, the score each sensitivity wakes from.
+    json::Value levels = json::Value::make_object();
+    for (const char* level : {"low", "normal", "high"})
+        levels.set(level, json::Value::make_number(core::wakeword::threshold(level)));
+    json::Value first = json::Value::make_object();
+    first.set("thresholds", std::move(levels));
+    std::printf("%s\n", json::dump(first).c_str());
+    for (int i = 4; i < argc; ++i) {
+        const std::string file = argv[i];
+        std::string bytes, pcm;
+        if (!host::read_text(file, bytes)) {
+            std::fprintf(stderr, "cannot read %s\n", file.c_str());
+            return 1;
+        }
+        if (file.size() > 4 && file.substr(file.size() - 4) == ".raw") pcm = bytes;
+        else if (!core::wav_samples(bytes, core::OnBoardListener::rate, pcm, why)) {
+            std::fprintf(stderr, "%s: %s\n", file.c_str(), why.c_str());
+            return 1;
+        }
+        std::vector<int16_t> samples(pcm.size() / 2);
+        std::memcpy(samples.data(), pcm.data(), samples.size() * 2);
+        samples.resize(samples.size() + core::OnBoardListener::rate, 0);   // quiet after it, so the last one ends
+        core::Detector presence(0.6, 8.0);
+        json::Value found = json::Value::make_array();
+        const size_t frame = core::OnBoardListener::rate / 50;
+        for (size_t at = 0; at + frame <= samples.size(); at += frame) {
+            const auto utterance = presence.feed(std::span<const int16_t>(samples).subspan(at, frame));
+            if (!utterance) continue;
+            const auto h = spotter.listen(*utterance);
+            json::Value u = json::Value::make_object();
+            u.set("score", json::Value::make_number(h.score));
+            u.set("from", json::Value::make_number(h.from));
+            u.set("to", json::Value::make_number(h.to));
+            u.set("length", json::Value::make_number(h.length));
+            u.set("heard", json::Value::make_string(h.heard));
+            u.set("ms", json::Value::make_number(h.ms));
+            found.push(std::move(u));
+        }
+        json::Value line = json::Value::make_object();
+        line.set("file", json::Value::make_string(file));
+        line.set("seconds", json::Value::make_number(static_cast<double>(pcm.size() / 2) / core::OnBoardListener::rate));
+        line.set("utterances", std::move(found));
+        std::printf("%s\n", json::dump(line).c_str());
+        std::fflush(stdout);
+    }
+    return 0;
+}
+
 }  // namespace
 
 int converse(int argc, char** argv);   // converse.cpp
@@ -405,6 +485,7 @@ int main(int argc, char** argv) {
         return status == 2 ? usage() : status;
     }
     if (command == "listen") return listen(argc, argv);
+    if (command == "wake") return wake(argc, argv);
     if (command == "serve") {
         const int status = serve(argc, argv);
         return status == 2 ? usage() : status;

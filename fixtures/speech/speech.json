@@ -17,5 +17,23 @@
    "file": "03.wav",
    "said": "Hello there, how are you feeling this evening?"
   }
+ ],
+ "wake": [
+  {
+   "file": "wake-00.wav",
+   "said": "Hey Lucy."
+  },
+  {
+   "file": "wake-01.wav",
+   "said": "Hi Lucy!"
+  },
+  {
+   "file": "wake-02.wav",
+   "said": "Hey Lucy, what time is it?"
+  },
+  {
+   "file": "wake-03.wav",
+   "said": "I told Lucy about the trip yesterday."
+  }
  ]
 }

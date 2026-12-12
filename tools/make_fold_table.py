@@ -5,20 +5,31 @@ general punctuation, letter-like symbols and Roman numerals, ligatures, full-wid
 and what it becomes (nothing, a space, or letters). A character not listed is kept as it is (a letter of another
 script: Python keeps those too). The board has no Unicode tables; this is the part of them the names need.
 
+And core/src/lite/core/wake_table.inc: what Standard's wake word makes of each character of the words it listens
+for (its wakeword.py's clean: NFKD, combining marks dropped, upper case, anything but A to Z and the apostrophe a
+space), for the same characters and the combining marks, the mathematical letters and the enclosed ones (names
+copied from a character card may be written in them). A character not listed becomes a space.
+
     python3 tools/make_fold_table.py [--check]
 
-Checked against Standard's fold on every town in the list and on typed names (tests/test_weather.cpp,
-fixtures/weather.json).
+Checked against Standard's fold, and its wake word's clean, on every town in the list and on typed names
+(tests/test_weather.cpp, fixtures/weather.json; tests/test_wakeword.cpp, fixtures/wakeword.json).
 """
 import os
+import re
 import sys
 import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "core", "src", "lite", "core", "fold_table.inc")
+WAKE_OUT = os.path.join(HERE, "..", "core", "src", "lite", "core", "wake_table.inc")
 RANGES = [(0x00A0, 0x036F), (0x0370, 0x052F), (0x1D00, 0x1DFF), (0x1E00, 0x1FFF), (0x2000, 0x218F),
           (0x2460, 0x24FF), (0x2C60, 0x2C7F), (0x3000, 0x303F), (0xA720, 0xA7FF), (0xFB00, 0xFB4F),
           (0xFE00, 0xFE6F), (0xFF00, 0xFFEF)]
+# The wake word's: the same, the combining marks' own blocks, the mathematical letters, the enclosed letters.
+WAKE_RANGES = RANGES + [(0x0080, 0x009F), (0x0483, 0x0489), (0x0591, 0x05C7), (0x0610, 0x061A), (0x064B, 0x065F),
+                        (0x1AB0, 0x1AFF), (0x20D0, 0x20FF), (0x2190, 0x245F), (0x2C00, 0x2C5F), (0x2D00, 0x2DFF),
+                        (0x1D400, 0x1D7FF), (0x1F100, 0x1F1FF)]
 
 
 def fold(text):
@@ -82,6 +93,51 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder."""
 
 
+def clean(text):
+    """Standard's own (core/companion/wakeword.py)."""
+    text = unicodedata.normalize("NFKD", text or "")
+    text = "".join(c for c in text if not unicodedata.combining(c)).upper()
+    text = re.sub(r"[^A-Z' ]+", " ", text)
+    return " ".join(text.split())
+
+
+def wake_piece(c):
+    """What clean makes of one character before the spaces are run together: clean works a character at a time
+    (NFKD only decomposes, and the marks it might reorder are dropped; upper case is a character's own)."""
+    text = unicodedata.normalize("NFKD", c)
+    text = "".join(x for x in text if not unicodedata.combining(x)).upper()
+    return re.sub(r"[^A-Z' ]+", " ", text)
+
+
+def wake_table():
+    rows = {}
+    for start, end in sorted(set(WAKE_RANGES)):
+        for cp in range(start, end + 1):
+            c = chr(cp)
+            if unicodedata.category(c) == "Cn":
+                continue
+            piece = wake_piece(c)
+            if piece != " ":
+                rows[cp] = piece
+    return sorted(rows.items())
+
+
+def render_wake(rows):
+    lines = ["// Made by tools/make_fold_table.py from Python %s's Unicode data (%s); do not edit." %
+             (".".join(map(str, sys.version_info[:2])), unicodedata.unidata_version),
+             "// Made from the Unicode Character Database, whose notice is in fold_table.inc and docs/05-licences.md.",
+             "//",
+             "// Each character beyond ASCII that Standard's wake word keeps something of, and what (\"\" for nothing:",
+             "// a combining mark); any other becomes a space.",
+             "struct WakeEntry {", "    char32_t from;", "    const char* to;", "};",
+             "constexpr WakeEntry kWakeTable[] = {"]
+    for cp, piece in rows:
+        assert all(ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ' " for ch in piece)
+        lines.append("    {0x%04X, \"%s\"}," % (cp, piece))
+    lines.append("};")
+    return "\n".join(lines) + "\n"
+
+
 def render(rows):
     lines = ["// Made by tools/make_fold_table.py from Python %s's Unicode data (%s); do not edit." %
              (".".join(map(str, sys.version_info[:2])), unicodedata.unidata_version),
@@ -101,17 +157,19 @@ def render(rows):
 
 
 def main(argv):
-    text = render(table())
+    made = [(OUT, render(table())), (WAKE_OUT, render_wake(wake_table()))]
     if "--check" in argv:
-        with open(OUT, encoding="utf-8") as f:
-            if f.read() != text:
-                print("core/src/lite/core/fold_table.inc is not what this Python makes: run tools/make_fold_table.py")
-                return 1
-        print("fold_table.inc is up to date")
+        for path, text in made:
+            with open(path, encoding="utf-8") as f:
+                if f.read() != text:
+                    print("%s is not what this Python makes: run tools/make_fold_table.py" % os.path.relpath(path))
+                    return 1
+        print("fold_table.inc and wake_table.inc are up to date")
         return 0
-    with open(OUT, "w", encoding="utf-8") as f:
-        f.write(text)
-    print("wrote %s (%d characters)" % (os.path.relpath(OUT), len(table())))
+    for path, text in made:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        print("wrote %s (%d characters)" % (os.path.relpath(path), text.count("\n    {")))
     return 0
 
 

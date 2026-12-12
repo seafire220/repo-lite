@@ -35,6 +35,7 @@
 #include "lite/core/settings.hpp"
 #include "lite/core/stage_link.hpp"
 #include "lite/core/voice.hpp"
+#include "lite/core/wakeword.hpp"
 #include "lite/core/weather.hpp"
 
 namespace lite::core {
@@ -148,6 +149,10 @@ public:
     // rings. Returns at once.
     void someone_near();
     double answer_window = 30;   // how long it listens for an answer after speaking first (Standard's)
+    // The wake word (Standard's wake_words and status): the words it listens for now (none when it is off), and
+    // for the page whether it is ready, and why not.
+    std::vector<std::string> wake_words();
+    json::Value wake_status();
     // The weather (Standard's weather.py), for the page, the character and a wake-up; the device's time zone (the
     // setting the page sets from the phone's; else, on a computer, the computer's).
     const std::string& data_folder() const { return p_.data; }
@@ -213,6 +218,12 @@ private:
     double last_activity_ = 0;
     std::string clock_key_;     // what the clock shows now ("" for nothing)
     json::Value applied_;       // the settings last put in effect, to see what a change changed
+    // The wake word's listener, made again only when its words or how readily it hears them change (Standard's
+    // reload_wake); shared with the listener that uses it.
+    std::mutex wake_mutex_;
+    std::shared_ptr<wakeword::Spotter> wake_;
+    std::string wake_key_;
+    std::shared_ptr<wakeword::Spotter> wake_spotter();
     bool quiet();
     void caption(const std::string& text);
     void set_screen(const std::string& mode);

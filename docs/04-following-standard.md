@@ -21,10 +21,14 @@ it (decision L-008, the main project's D-089). It follows Standard in three ways
      diary, what each reply is given, the model's work with canned answers), the files after each step:
      `fixtures/memory.json`;
    - `tools/record_standard/record_store.py MAIN`: Standard's settings store on 68 changes, accepted or refused,
-     and keys kept, refused, shown and taken out of text: `fixtures/store.json`.
-   The **Standard's recordings** check makes these five again from the commit in `shared/SOURCE` and fails if
-   they differ: when the copy is refreshed and Standard's director, planner, conversation, memory or settings
-   changed, the recording is made again and Lite's rewrite is made to match it.
+     and keys kept, refused, shown and taken out of text: `fixtures/store.json`;
+   - and the same for the guided persona form, the owner's day, the weather, the pictures over the character, the
+     backgrounds and the wake word's rules (`record_persona.py`, `record_day.py`, `record_weather.py`,
+     `record_overlays.py`, `record_backgrounds.py` with `record_backgrounds_rules.py`, `record_wakeword.py`; each
+     file's own notes say what it records).
+   The **Standard's recordings** check makes these again from the commit in `shared/SOURCE` and fails if they
+   differ: when the copy is refreshed and Standard's code changed, the recording is made again and Lite's rewrite
+   is made to match it.
    The stage's drawings are recorded from Standard's built stage (STAGE), and compared picture by picture:
    - `tools/record_standard/record_frames.py STAGE`: Standard's stage drawing the test character in 16 poses:
      `fixtures/frames/`;

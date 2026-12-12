@@ -18,7 +18,7 @@ licence texts) ship with the device, as Standard's do (its docs/34-licences.md);
 | The time zone tables (`third_party/tzdata/`: `zone1970.tab` and `zone.tab` from IANA's time zone database) | Public domain | Nothing |
 | stb_truetype (`third_party/stb_truetype/`: the font rasteriser for the words over the character) | MIT (Sean Barrett), or the public domain | Keep the notice |
 | The DejaVu fonts, Sans and Sans Bold (`third_party/dejavu/`: the words over the character, as on Standard) | Bitstream Vera's licence, with DejaVu's changes in the public domain and the Arev fonts' notice | Keep the notices with every copy (under *Notices* below); not sold by themselves; a changed font not called Bitstream or Vera |
-| The accent-folding table for searching towns (`core/src/lite/core/fold_table.inc`, made by `tools/make_fold_table.py` from the Unicode Character Database, through Python's `unicodedata`) | Unicode License v3 (Unicode, Inc.) | Keep its copyright and permission notice: under *Notices* below, and at the head of the table's file |
+| The accent-folding table for searching towns (`core/src/lite/core/fold_table.inc`) and the wake word's table of characters (`core/src/lite/core/wake_table.inc`), both made by `tools/make_fold_table.py` from the Unicode Character Database, through Python's `unicodedata` | Unicode License v3 (Unicode, Inc.) | Keep its copyright and permission notice: under *Notices* below, and at the head of the folding table's file |
 | The towns for the weather (the main project's `core/companion/data/places.tsv.gz`, from GeoNames' cities15000; from `shared/`, built into the firmware) | CC BY 4.0 (GeoNames) | **Credit**, a link to the licence, and that it was changed (cut down to a few fields): "Towns from GeoNames (geonames.org), CC BY 4.0." on the settings page's *Your day* tab, as Standard's |
 | Lite's own code (`stage/`, `core/`, `firmware/`), the settings page (`core/page/`) among it | The owner's (all rights reserved) | |
 
@@ -237,7 +237,8 @@ given a different name.
 $Id$
 ```
 
-The accent-folding table is made from the Unicode Character Database, under this notice (its file carries it too):
+The accent-folding table and the wake word's table are made from the Unicode Character Database, under this notice
+(the folding table's file carries it too):
 
 ```
 UNICODE LICENSE V3

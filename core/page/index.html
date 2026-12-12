@@ -322,6 +322,11 @@
     <label>…after being apart for <select id="dev-speak-after"><option value="1">an hour</option><option value="3">3 hours</option>
       <option value="8">8 hours</option><option value="24">a day</option></select>, but never between
       <input type="number" id="dev-quiet-from" min="0" max="23" step="1"> and <input type="number" id="dev-quiet-to" min="0" max="23" step="1"> o'clock</label>
+    <label><input type="checkbox" id="dev-wake"> Wake word: start listening when I say its name, as well as with the button</label>
+    <label>…the words <input id="dev-wake-phrase" maxlength="40" placeholder="hey, then its name"></label>
+    <label>…how readily it hears them <select id="dev-wake-sens"><option value="low">less (fewer false starts)</option>
+      <option value="normal">usual</option><option value="high">more (for a quiet voice)</option></select></label>
+    <p class="muted" id="dev-wake-status"></p>
     <label><input type="checkbox" id="dev-family"> Family-safe: every reply suitable for children, whatever the
       character's description says</label>
     <label><input type="checkbox" id="dev-captions"> Captions: write what the character says on the screen</label>

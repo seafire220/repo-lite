@@ -32,11 +32,28 @@ Listener::Listener(Conversation& conversation, StageLink& stage, Recognise recog
             }
         }
     });
+    // The wake word's own: the model takes a moment over an utterance, and the microphone's task must not wait.
+    spotting_ = start_thread("wake word", kNetStack, [this] {
+        for (;;) {
+            std::vector<int16_t> pcm;
+            const auto got = spot_.take(pcm, after(3600));
+            if (got == Channel<std::vector<int16_t>>::Got::Closed) return;
+            if (got == Channel<std::vector<int16_t>>::Got::Item) {
+                spot(pcm);
+                {
+                    std::lock_guard lock(mutex_);
+                    --spots_;
+                }
+                --waiting_;
+            }
+        }
+    });
 }
 
 Listener::~Listener() {
     life_.stop();
     hearing_.join();
+    spotting_.join();
 }
 
 double Listener::now() const {
@@ -78,6 +95,7 @@ void Listener::set_muted(bool muted) {
     if (muted) {
         recording_.reset();   // nothing is recorded while the microphone is off
         detector_.reset();
+        presence_.reset();
     }
 }
 
@@ -90,7 +108,16 @@ void Listener::set_settings(const Settings& settings) {
 void Listener::conversation_event(std::string_view kind) {
     if (kind == "heard") set_state("thinking");
     else if (kind == "saying") set_state("speaking");
-    else if (kind == "replied") set_state(listening() ? "listening" : "idle");
+    else if (kind == "replied") {
+        bool on;
+        {
+            std::lock_guard lock(mutex_);
+            on = listening_;
+            // Woken by its name: a follow-up needs no wake word for a while.
+            if (wake_session_ && listening_) answer_until_ = now() + wakeword::kFollowUp;
+        }
+        set_state(on ? "listening" : "idle");
+    }
 }
 
 void Listener::listen_for_answer(double seconds) {
@@ -98,6 +125,7 @@ void Listener::listen_for_answer(double seconds) {
         std::lock_guard lock(mutex_);
         if (muted_) return;
         listening_ = true;
+        wake_session_ = false;
         answer_until_ = now() + seconds;
     }
     set_state("listening");
@@ -148,6 +176,7 @@ void Listener::button() {
     {
         std::lock_guard lock(mutex_);
         listening_ = !listening_;
+        wake_session_ = false;
         answer_until_ = 0;
         on = listening_;
     }
@@ -158,7 +187,7 @@ void Listener::button() {
 
 void Listener::frame(std::span<const int16_t> samples) {
     std::optional<float> level;
-    std::optional<std::vector<int16_t>> utterance;
+    std::optional<std::vector<int16_t>> utterance, spoken;
     bool stop_listening = false, interrupt = false, someone = false;
     {
         std::lock_guard lock(mutex_);
@@ -170,15 +199,26 @@ void Listener::frame(std::span<const int16_t> samples) {
             const bool busy = state_ == "thinking" || state_ == "speaking";
             if (answer_until_ > 0 && listening_ && !detector_.speaking && now() > answer_until_ && state_ == "listening") {
                 answer_until_ = 0;   // nothing more said: stop listening, as before
+                wake_session_ = false;
                 listening_ = false;
                 stop_listening = true;
             }
             if (!listening_ || (busy && !settings_.voice_interrupt)) {
                 detector_.reset();   // without echo cancellation, its own voice is not listened to
-                // The sound in the room, utterance by utterance: someone there, for speaking first.
-                if (presence_watch_ && !busy) {
-                    const auto sound = presence_.feed(samples);
-                    someone = sound && static_cast<double>(sound->size()) / rate >= day::kPresenceSeconds;
+                // The sound in the room, utterance by utterance: someone there, for speaking first; and what the
+                // wake word listens to.
+                const bool wake = wake_ && wake_->ready() && !busy && !listening_;
+                const bool speak_first = presence_watch_ && !busy;
+                if (wake || speak_first) {
+                    auto sound = presence_.feed(samples);
+                    if (sound) {
+                        someone = speak_first && static_cast<double>(sound->size()) / rate >= day::kPresenceSeconds;
+                        // At most two waiting: if the model falls behind, the room's sound is not piled up.
+                        if (wake && spots_ < 2) {
+                            ++spots_;
+                            spoken = std::move(*sound);
+                        }
+                    }
                 } else {
                     presence_.reset();
                 }
@@ -206,13 +246,71 @@ void Listener::frame(std::span<const int16_t> samples) {
         ++waiting_;
         if (!heard_.put(std::move(*utterance))) --waiting_;
     }
+    if (spoken) {
+        ++waiting_;
+        if (!spot_.put(std::move(*spoken))) {
+            --waiting_;
+            std::lock_guard lock(mutex_);
+            --spots_;
+        }
+    }
     if (someone && on_presence) on_presence();
 }
 
 void Listener::set_presence(bool watch) {
     std::lock_guard lock(mutex_);
     presence_watch_ = watch;
-    if (!watch) presence_.reset();
+    if (!watch && !wake_) presence_.reset();
+}
+
+void Listener::set_wake(std::shared_ptr<wakeword::Spotter> spotter) {
+    std::lock_guard lock(mutex_);
+    wake_ = std::move(spotter);
+    if (!wake_ && !presence_watch_) presence_.reset();
+}
+
+void Listener::spot(const std::vector<int16_t>& pcm) {
+    std::shared_ptr<wakeword::Spotter> spotter;
+    {
+        std::lock_guard lock(mutex_);
+        // Not while it listens already (the button, or the words in an utterance before this one), nor while it
+        // thinks or speaks, nor with the microphone off.
+        if (!wake_ || listening_ || muted_ || state_ != "idle") return;
+        spotter = wake_;
+    }
+    const wakeword::Spotter::Heard heard = spotter->listen(pcm);
+    if (heard.woken && !life_.stopped()) woken(pcm, *spotter, heard);
+}
+
+void Listener::woken(const std::vector<int16_t>& pcm, const wakeword::Spotter& spotter, const wakeword::Spotter::Heard& heard) {
+    // The wake words were heard: listen (Standard's _woken). If they went on speaking after the utterance that held
+    // them, what they are saying goes on into what is heard; if the request came in the same breath, the utterance
+    // is heard, the words taken off it (hear).
+    {
+        std::lock_guard lock(mutex_);
+        if (listening_ || muted_ || state_ != "idle") return;
+        listening_ = true;
+        wake_session_ = true;
+        answer_until_ = now() + wakeword::kWindow;
+        if (presence_.speaking) {
+            detector_.speaking = true;
+            detector_.frames = presence_.frames;
+            detector_.noise = presence_.noise;
+        }
+        presence_.reset();
+        if (heard.more) strip_wake_ = true;
+    }
+    std::string phrase;
+    for (const std::string& w : spotter.words()) phrase += (phrase.empty() ? "" : " / ") + wakeword::title(w);
+    event("wake word", "{\"phrase\":" + json::quote(phrase) + "}");
+    if (on_wake) on_wake();
+    stage_.poke();
+    set_state("listening");
+    stage_.state("listening");
+    if (heard.more) {
+        ++waiting_;
+        if (!heard_.put(pcm)) --waiting_;
+    }
 }
 
 void Listener::hear(const std::vector<int16_t>& pcm) {
@@ -229,6 +327,25 @@ void Listener::hear(const std::vector<int16_t>& pcm) {
         stage_.state(back);
         if (notice) notice();
         return;
+    }
+    if (!py_strip(words).empty()) {
+        // Woken in the middle of this: "hey Mika, what time is it?" asks the question at once; "hey Mika" alone
+        // waits for it.
+        std::vector<std::string> wake_words;
+        {
+            std::lock_guard lock(mutex_);
+            if (strip_wake_) {
+                strip_wake_ = false;
+                wake_words = wake_ ? wake_->words() : std::vector<std::string>{};
+            }
+        }
+        if (!wake_words.empty()) {
+            words = wakeword::after_wake(words, wake_words);
+            if (words.empty()) {
+                std::lock_guard lock(mutex_);
+                answer_until_ = now() + wakeword::kWindow;
+            }
+        }
     }
     if (py_strip(words).empty()) {
         set_state(back);
