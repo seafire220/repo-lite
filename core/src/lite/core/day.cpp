@@ -1,5 +1,6 @@
 #include "lite/core/day.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <ctime>
@@ -361,6 +362,59 @@ std::optional<Next> next_wake_up(const json::Value& settings, double now) {
         }
     }
     return best;
+}
+
+// ----- speaking first (Standard's device.py: GREETING_PROMPT, MORNING_PROMPT, greet)
+
+namespace {
+
+const char* const kGreetingPrompt =
+    "(Nothing has been said yet. You hear someone nearby, most likely them, after %s without talking. Speak first: "
+    "greet them warmly and briefly, one or two short sentences, in your own way. If a plan of theirs has had its day, "
+    "you may ask how it went.)";
+const char* const kMorningPrompt =
+    "(Nothing has been said yet. It is morning, and you hear someone nearby, most likely them, for the first time "
+    "today. Speak first: wish them good morning, warmly and in your own way, in two or three short sentences. Mention "
+    "the weather simply, as a friend would, and one of their plans for today if they have any. If today is a special "
+    "day for them, wish them well for it.)";
+
+// Python's round() to a whole number, as %d prints it (halves to even).
+long long py_round(double x) { return static_cast<long long>(std::nearbyint(x)); }
+
+}  // namespace
+
+Greeting greeting(const json::Value& settings, double t, double last_turn, double last_greeting) {
+    Greeting g;
+    const Value& opts = group(settings, "speak_first");
+    if (!truthy(opts.find("on"), false)) return g;
+    // Quiet hours, compared as the setting is (it may have a fraction, as Python compares it).
+    auto setting = [&](const char* name, double missing) {
+        const Value* v = opts.find(name);
+        return v && v->is_number() ? v->number() : missing;
+    };
+    const int hour = local_of(t).tm_hour;
+    const double from = setting("quiet_from", 22), to = setting("quiet_to", 8);
+    if (from <= to ? (from <= hour && hour < to) : (hour >= from || hour < to)) return g;
+    const double last = std::max(last_turn, last_greeting);
+    volatile double apart = t - last;   // stored at each step, as Python's doubles are (a 32-bit x87 build keeps more)
+    g.apart = apart;
+    g.morning = truthy(opts.find("morning"), true) && kMorningFrom <= hour && hour < kMorningTo &&
+                (last == 0 || memory::talk_day(last) != memory::talk_day(t));
+    if (!g.morning && g.apart < setting("after_hours", 3) * 3600) return g;
+    g.greet = true;
+    if (g.morning) {
+        g.prompt = kMorningPrompt;
+        return g;
+    }
+    volatile double days = g.apart / 86400;
+    volatile double hours = g.apart / 3600;
+    std::string gap;
+    if (days >= 1.5) gap = "about " + std::to_string(py_round(days)) + " days";
+    else if (g.apart < 30 * 86400) gap = "about " + std::to_string(std::max(1LL, py_round(hours))) + " hours";
+    else gap = "a long time";
+    g.prompt = kGreetingPrompt;
+    g.prompt.replace(g.prompt.find("%s"), 2, gap);
+    return g;
 }
 
 }  // namespace lite::core::day

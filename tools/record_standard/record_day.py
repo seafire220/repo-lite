@@ -9,9 +9,12 @@ holidays, with the switches off and on; the festive picture; the time in words f
 character says when a timer, an alarm or a wake-up rings without the language model, and the hint on the screen;
 whether an hour is within a span; and the daily wake-ups: which ring at each moment of a week (each once a day, on
 its days, within five minutes of its time) and which comes next; the time as the alarm prompts say it ("7 am"), the
-prompts themselves, and how often and how long it rings. All in UTC. The result goes to fixtures/day.json.
+prompts themselves, and how often and how long it rings; and speaking first (Device.greet): whether it greets
+someone heard at each hour of a day, after each time apart, with each choice, and again a minute later, with the
+prompt it gives the model. All in UTC. The result goes to fixtures/day.json.
 With --check, nothing is written: it fails if the recording is not what MAIN gives now.
 """
+import asyncio
 import datetime
 import json
 import os
@@ -73,6 +76,9 @@ def record():
     out["prompts"] = {kind: RING_PROMPTS[kind] % {"time": "7:30 am", "label": "the bins"} for kind in sorted(RING_PROMPTS)}
     out["ring"] = {"times": RING_TIMES, "again": RING_AGAIN, "louder": RING_LOUDER, "wait": RING_WAIT,
                    "answer": ANSWER_WINDOW, "late": WAKE_LATE}
+    out["greet_choices"] = GREET_CHOICES
+    out["greetings"] = greetings(base)
+    out["greeting"] = {"presence": PRESENCE_SECONDS, "morning_hours": list(MORNING_HOURS), "answer": ANSWER_WINDOW}
     return out
 
 
@@ -111,6 +117,65 @@ def wake_ups(base):
     return {"wake_ups": WAKE_UPS, "rang": steps, "next": nexts}
 
 
+GREET_CHOICES = [
+    {"on": False},
+    {"on": True},
+    {"on": True, "morning": False},
+    {"on": True, "after_hours": 1, "quiet_from": 0, "quiet_to": 0},
+    {"on": True, "after_hours": 24, "quiet_from": 23, "quiet_to": 5},
+    {"on": True, "after_hours": 8, "quiet_from": 22, "quiet_to": 8, "morning": True},
+]
+# Seconds since the last thing said (None: nothing ever was), round the edges of the rules and of Python's rounding.
+GREET_APART = [None, 0, 1800, 5400, 9000, 4 * 3600, 9 * 3600, 30 * 3600, 129600, 216000, 3 * 86400, 40 * 86400]
+
+
+def greeter(choices, last_turn):
+    """Standard's device as greet() sees it: idle, a character on the screen, nothing ringing; the model's reply
+    recorded, not fetched."""
+    told = []
+
+    class Talk:
+        busy = False
+
+        def start(self, text, prompt=None):
+            told.append(prompt)
+            done = asyncio.get_running_loop().create_future()
+            done.set_result(types.SimpleNamespace(error=None, interrupted=False))
+            return done
+
+    async def weather_now():
+        return None
+
+    settings = {"speak_first": choices, "listening": {"mode": "auto"}}
+    fake = types.SimpleNamespace(
+        store=types.SimpleNamespace(settings=lambda: settings), muted=False, state="idle", conversation=None,
+        active_id=lambda: "aria", rings=[], last_greeting=0.0, listening=False, answer_until=0.0,
+        memory=lambda cid: types.SimpleNamespace(last_turn_time=lambda: last_turn), make_conversation=lambda: Talk(),
+        emit=lambda kind, data: told.append({kind: data}), weather_now=weather_now,
+        set_state=lambda state: None, stage=types.SimpleNamespace(state=lambda state: None))
+    return fake, told
+
+
+def greetings(base):
+    out = []
+    for i, choices in enumerate(GREET_CHOICES):
+        for hour in range(24):
+            t = base + hour * 3600 + 17 * 60
+            for apart in GREET_APART:
+                fake, told = greeter(choices, 0 if apart is None else t - apart)
+                tries = []
+                for later in (0, 60):
+                    del told[:]
+                    asyncio.run(Device.greet(fake, t + later))
+                    prompts = [x for x in told if not isinstance(x, dict)]
+                    events = [x["speaking first"] for x in told if isinstance(x, dict) and "speaking first" in x]
+                    tries.append({"prompt": prompts[0] if prompts else None, "event": events[0] if events else None,
+                                  "listened": fake.listening})
+                    fake.listening = False
+                out.append({"choices": i, "t": t, "apart": apart, "tries": tries})
+    return out
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
@@ -120,10 +185,11 @@ def main(argv):
     sys.path.insert(0, os.path.join(os.path.abspath(argv[1]), "core"))
     global easter, on, festive, time_in_words, ring_line, ring_hint, within_hours, Device, clock_words
     global RING_PROMPTS, RING_TIMES, RING_AGAIN, RING_LOUDER, RING_WAIT, ANSWER_WINDOW, WAKE_LATE
+    global PRESENCE_SECONDS, MORNING_HOURS
     from companion.special_days import easter, on, festive  # noqa: E402  (the main project's)
     from companion.device import time_in_words, ring_line, ring_hint, within_hours, Device  # noqa: E402
     from companion.device import RING_PROMPTS, RING_TIMES, RING_AGAIN, RING_LOUDER, RING_WAIT  # noqa: E402
-    from companion.device import ANSWER_WINDOW, WAKE_LATE  # noqa: E402
+    from companion.device import ANSWER_WINDOW, WAKE_LATE, PRESENCE_SECONDS, MORNING_HOURS  # noqa: E402
     from companion.weather import clock_words  # noqa: E402
     now = json.loads(json.dumps(record()))
     if "--check" in argv:

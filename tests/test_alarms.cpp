@@ -1,6 +1,7 @@
 // Timers, alarms and daily wake-ups (the device's part of core/src/lite/core/day.*, as Standard's device.py), with
 // stand-in services and the ringing's waits made short: asked for in a reply, kept across a restart, said by the
 // character in the model's words then in fixed lines, again until answered (by speaking, or the button), cancelled.
+// And speaking first: someone heard in the room, greeted with good morning or after a while apart, as Standard's.
 #include <algorithm>
 #include <filesystem>
 
@@ -49,7 +50,7 @@ struct AlarmRig {
                 json::parse(r.body, body);
                 const auto& messages = body["messages"];
                 const std::string last = messages[messages.size() - 1]["content"].string();
-                if (last.rfind("(The ", 0) == 0) {
+                if (last.rfind("(", 0) == 0) {   // what the device tells the model: an alarm rang, someone came back
                     std::lock_guard lock(mutex);
                     prompts.push_back(last);
                     return {200, sse("[happy] Time's up, Sam!")};
@@ -211,3 +212,86 @@ TEST(alarms_cancelled_kept_across_a_restart_and_said_without_a_model) {
         told = told || (kind == "error" && v["message"].string() == "the alarm: no language model is chosen yet");
     CHECK(told);
 }
+
+namespace {
+
+// The microphone at 16 kHz, 20 ms at a time: a quiet room, and someone speaking.
+void hear(Device& d, double seconds, bool speech) {
+    std::vector<int16_t> s(320);
+    const int frames = static_cast<int>(seconds / 0.02);
+    for (int f = 0; f < frames; ++f) {
+        for (size_t i = 0; i < s.size(); ++i) {
+            const double n = static_cast<double>(f * 320 + static_cast<int>(i));
+            s[i] = speech ? static_cast<int16_t>(7000 * (0.55 + 0.45 * std::sin(n / 509.0)) * std::sin(n * 0.0746))
+                          : static_cast<int16_t>(20 * std::sin(n * 0.37));
+        }
+        d.frame(s);
+    }
+}
+
+}  // namespace
+
+TEST(alarms_speaking_first_greets_whoever_comes_back) {
+    AlarmRig rig("lite-alarms-greet");
+    std::string why;
+    Value change, merged;
+    // Off (as it comes): someone heard, nothing said.
+    rig.now = 1796632200;   // Monday 08:30 (quiet hours, as they come, last until 8)
+    hear(*rig.device, 0.5, false);
+    hear(*rig.device, 1.2, true);
+    hear(*rig.device, 1.0, false);
+    rig.device->wait();
+    CHECK(rig.told().empty());
+    // On: the first time it hears anyone this morning, good morning (and then it listens for an answer).
+    REQUIRE(json::parse("{\"speak_first\":{\"on\":true}}", change) && rig.device->settings.update(change, merged, why));
+    rig.device->changed();
+    hear(*rig.device, 0.5, false);
+    hear(*rig.device, 0.3, true);   // a cough: not someone there
+    hear(*rig.device, 1.0, false);
+    rig.device->wait();
+    CHECK(rig.told().empty());
+    hear(*rig.device, 1.2, true);
+    hear(*rig.device, 1.0, false);
+    rig.wait_told(1);
+    rig.device->wait();
+    REQUIRE(rig.told().size() == 1);
+    CHECK(rig.told()[0].rfind("(Nothing has been said yet. It is morning, and you hear someone nearby", 0) == 0);
+    bool said = false;
+    for (const auto& [kind, v] : rig.all_events())
+        said = said || (kind == "speaking first" && v["morning"].boolean() && v["apart"].number() == rig.now);
+    CHECK(said);   // nothing said ever before: apart since 1970, as Standard counts it
+    CHECK(rig.device->state() == "listening");
+    // A minute later, heard again: once is enough.
+    rig.now += 60;
+    hear(*rig.device, 0.1, false);
+    hear(*rig.device, 1.2, true);
+    hear(*rig.device, 1.0, false);
+    rig.device->wait();
+    CHECK(rig.told().size() == 1);
+    // The afternoon, hours after the greeting it said: greeted after a while apart.
+    rig.now = 1796659200;   // 16:00
+    hear(*rig.device, 0.1, false);   // (the time to answer ran out long ago)
+    CHECK(rig.device->state() == "idle");
+    hear(*rig.device, 1.2, true);
+    hear(*rig.device, 1.0, false);
+    rig.wait_told(2);
+    rig.device->wait();
+    REQUIRE(rig.told().size() == 2);
+    CHECK(rig.told()[1] == "(Nothing has been said yet. You hear someone nearby, most likely them, after about 8 hours without "
+                           "talking. Speak first: greet them warmly and briefly, one or two short sentences, in your own way. "
+                           "If a plan of theirs has had its day, you may ask how it went.)");
+    // Late at night (quiet hours), and with the microphone off: nothing.
+    rig.now = 1796686200;   // 23:30
+    hear(*rig.device, 0.1, false);
+    hear(*rig.device, 1.2, true);
+    hear(*rig.device, 1.0, false);
+    rig.device->wait();
+    CHECK(rig.told().size() == 2);
+    rig.now = 1796742000 + 3600;   // Tuesday 15:00
+    REQUIRE(json::parse("{\"microphone\":{\"muted\":true}}", change) && rig.device->settings.update(change, merged, why));
+    rig.device->changed();
+    rig.device->someone_near();
+    rig.device->wait();
+    CHECK(rig.told().size() == 2);
+}
+

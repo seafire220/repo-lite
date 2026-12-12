@@ -1,7 +1,8 @@
 // Taking turns (the main project's device.py: its button, its listening loop and `hear`, ported), with stand-in
 // services (fakes.hpp) and sound made for the test: listening on and off, push to talk, the microphone off, the
 // button and the person's voice interrupting the character, recognition failing, the time to answer running out,
-// and, with the board's own listening model, a recording heard and replied to from end to end.
+// someone noticed in the room (for speaking first), and, with the board's own listening model, a recording heard
+// and replied to from end to end.
 #include <cstdlib>
 #include <cstring>
 
@@ -275,3 +276,31 @@ TEST(listening_on_the_board_hears_and_replies_end_to_end) {
     CHECK(rig.memory.turns[0].said == "I'm feeling great, thank you!");
     CHECK(rig.lines.has("{\"emotion\":\"happy\",\"intensity\":1.0}"));
 }
+
+TEST(listening_notices_someone_in_the_room_for_speaking_first) {
+    Rig rig;
+    Turns t(rig);
+    std::atomic<int> noticed{0};
+    t.l->on_presence = [&] { ++noticed; };
+    feed(*t.l, room(0.5) + speech(1.2) + room(1.0));
+    CHECK(noticed == 0);   // not watched: speaking first is off
+    t.l->set_presence(true);
+    feed(*t.l, room(0.5) + speech(1.2) + room(1.0));
+    CHECK(noticed == 1);
+    feed(*t.l, room(0.5) + speech(0.3) + room(1.0));   // a cough, a door: too short
+    CHECK(noticed == 1);
+    // Not while someone is talking with it: that is a conversation.
+    rig.answers("Hello.");
+    t.l->button();
+    feed(*t.l, room(0.5) + speech(1.2) + room(1.0));
+    t.settle();
+    CHECK(noticed == 1 && t.recognised.size() == 1);
+    t.l->button();
+    feed(*t.l, room(0.5) + speech(1.2) + room(1.0));
+    CHECK(noticed == 2);
+    t.l->set_presence(false);
+    feed(*t.l, room(0.5) + speech(1.2) + room(1.0));
+    CHECK(noticed == 2);
+    CHECK(t.recognised.size() == 1);   // and nothing of it was sent to be recognised
+}
+

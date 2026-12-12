@@ -136,3 +136,38 @@ TEST(day_wake_ups_ring_as_standards_do) {
     }
     std::printf("  %zu wake-ups rung, %d of %zu next wake-ups alike with Standard's\n", steps.size(), alike, r["next"].size());
 }
+
+TEST(day_speaking_first_as_standard) {
+    const Value& r = recording();
+    CHECK(r["greeting"]["presence"].number() == day::kPresenceSeconds);
+    CHECK(r["greeting"]["morning_hours"][0].number() == day::kMorningFrom && r["greeting"]["morning_hours"][1].number() == day::kMorningTo);
+    int alike = 0, greeted = 0, mornings = 0;
+    for (const auto& c : r["greetings"].items()) {
+        Value settings = Value::make_object();
+        settings.set("speak_first", r["greet_choices"][static_cast<size_t>(c["choices"].number())]);
+        const double t = c["t"].number();
+        const double last_turn = c["apart"].is_null() ? 0 : t - c["apart"].number();
+        double last_greeting = 0;
+        bool same = true;
+        for (size_t k = 0; k < 2; ++k) {   // someone heard, then again a minute later
+            const Value& want = c["tries"][k];
+            const auto g = day::greeting(settings, t + 60.0 * static_cast<double>(k), last_turn, last_greeting);
+            if (want["prompt"].is_null()) {
+                same = same && !g.greet;
+                continue;
+            }
+            same = same && g.greet && g.prompt == want["prompt"].string() && g.morning == want["event"]["morning"].boolean() &&
+                   std::nearbyint(g.apart) == want["event"]["apart"].number() && want["listened"].boolean();
+            greeted += k == 0 && g.greet;
+            mornings += k == 0 && g.morning;
+            if (g.greet) last_greeting = t + 60.0 * static_cast<double>(k);
+        }
+        if (!same) std::printf("  differs: choices %d at %.0f, %s apart\n", static_cast<int>(c["choices"].number()), t,
+                               c["apart"].is_null() ? "never" : json::dump(c["apart"]).c_str());
+        alike += same;
+    }
+    CHECK(alike == static_cast<int>(r["greetings"].size()));
+    std::printf("  %d of %zu moments alike with Standard's (%d greeted, %d of them good mornings)\n", alike,
+                r["greetings"].size(), greeted, mornings);
+}
+

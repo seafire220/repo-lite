@@ -114,6 +114,11 @@ public:
     std::vector<Timer> timers();          // set by voice, soonest first
     std::vector<std::string> ringing();   // ringing now, or waiting to
     day::Ringing ring_timing;             // how often and how long (Standard's; shorter in tests)
+    // Someone seems to be in the room (the listener heard speech-like sound while nobody was talking with it): the
+    // character may speak first (settings "speak_first", Standard's greet), on the ringing thread, when nothing
+    // rings. Returns at once.
+    void someone_near();
+    double answer_window = 30;   // how long it listens for an answer after speaking first (Standard's)
     // The weather (Standard's weather.py), for the page, the character and a wake-up; the device's time zone (the
     // setting the page sets from the phone's; else, on a computer, the computer's).
     const std::string& data_folder() const { return p_.data; }
@@ -183,6 +188,8 @@ private:
     std::deque<Ring> ring_queue_;
     std::vector<std::string> rings_;   // ringing now, or waiting to
     bool answered_ = false, ring_running_ = false;
+    bool greet_wanted_ = false, greeting_ = false;
+    double last_greeting_ = 0;   // when it last spoke first
     std::thread day_thread_, ring_thread_;
 
     void schedule(const std::string& label, double due, const std::string& kind);
@@ -192,6 +199,7 @@ private:
     void day_loop();
     void ring_loop();
     void ring_one(const Ring& r);
+    void greet(double t);
     void ring_call(const Ring& r, int attempt);
     bool say_fixed(const std::string& line);
     bool wait_answer(double seconds);

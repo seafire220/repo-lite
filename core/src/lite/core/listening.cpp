@@ -2,6 +2,7 @@
 
 #include <chrono>
 
+#include "lite/core/day.hpp"
 #include "lite/core/speech_text.hpp"
 #include "lite/core/threads.hpp"
 #include "lite/json.hpp"
@@ -158,7 +159,7 @@ void Listener::button() {
 void Listener::frame(std::span<const int16_t> samples) {
     std::optional<float> level;
     std::optional<std::vector<int16_t>> utterance;
-    bool stop_listening = false, interrupt = false;
+    bool stop_listening = false, interrupt = false, someone = false;
     {
         std::lock_guard lock(mutex_);
         if (muted_) return;
@@ -174,6 +175,13 @@ void Listener::frame(std::span<const int16_t> samples) {
             }
             if (!listening_ || (busy && !settings_.voice_interrupt)) {
                 detector_.reset();   // without echo cancellation, its own voice is not listened to
+                // The sound in the room, utterance by utterance: someone there, for speaking first.
+                if (presence_watch_ && !busy) {
+                    const auto sound = presence_.feed(samples);
+                    someone = sound && static_cast<double>(sound->size()) / rate >= day::kPresenceSeconds;
+                } else {
+                    presence_.reset();
+                }
             } else {
                 if (detector_.speaking) answer_until_ = 0;   // they answered: carry on as usual
                 const bool was_speaking = detector_.speaking;
@@ -198,6 +206,13 @@ void Listener::frame(std::span<const int16_t> samples) {
         ++waiting_;
         if (!heard_.put(std::move(*utterance))) --waiting_;
     }
+    if (someone && on_presence) on_presence();
+}
+
+void Listener::set_presence(bool watch) {
+    std::lock_guard lock(mutex_);
+    presence_watch_ = watch;
+    if (!watch) presence_.reset();
 }
 
 void Listener::hear(const std::vector<int16_t>& pcm) {

@@ -169,7 +169,9 @@ those still hold here unless one of these says otherwise.
   Standard makes from them (the weather's place until a town is chosen, the units, a 12- or 24-hour clock), and the
   page sets the device's zone from the phone's (Lite's own setting, `timezone`). Accented names are folded with a
   table made from Python's Unicode data (`core/src/lite/core/fold_table.inc`, 2,483 characters; its Unicode
-  notice is kept) in place of Unicode's full tables, which the chip does not have.
+  notice is kept) in place of Unicode's full tables, which the chip does not have. Speaking first and its morning
+  hello are Standard's too: someone is noticed from the sound's loudness alone (nothing recorded or sent), and the
+  rules are checked against Standard's own `greet`.
 - Decision, backups: Standard's backup with what Lite has (no animations of its own or background pictures yet), named
   as Lite's (`"product": "companion-lite"`), so neither kind restores on the other device: their characters differ.
   A backup is made and sent a piece at a time (chunked), so it never has to fit in the board's 32 MB at once, only

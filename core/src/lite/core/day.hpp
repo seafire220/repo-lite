@@ -72,4 +72,21 @@ std::optional<Next> next_wake_up(const json::Value& settings, double now);
 // Python's truthiness, for a setting that may be missing (the default then).
 bool truthy(const json::Value* v, bool missing);
 
+// Speaking first (settings "speak_first"; Standard's Device.greet): when someone seems to be back after a while, or
+// is heard for the first time in the morning, the character greets them without being asked, then listens a while
+// for an answer. Someone "is heard" when the microphone hears speech-like sound for this long while nobody is
+// talking with it (only its loudness: nothing is recorded or sent).
+constexpr double kPresenceSeconds = 0.8;
+constexpr int kMorningFrom = 5, kMorningTo = 12;   // the morning's hours, for the morning hello
+struct Greeting {
+    bool greet = false;
+    bool morning = false;   // the morning hello (the weather and today's plans), not the greeting after a while
+    double apart = 0;       // seconds since the last thing said, or since it last spoke first
+    std::string prompt;     // what the model is told
+};
+// Standard's rules, in its order, for someone heard at `t`: `last_turn`, when the last thing was said (0: never),
+// `last_greeting`, when it last spoke first. The device's own state (the microphone off, a conversation going, no
+// character, an alarm ringing) is the device's to check first.
+Greeting greeting(const json::Value& settings, double t, double last_turn, double last_greeting);
+
 }  // namespace lite::core::day

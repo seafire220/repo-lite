@@ -416,6 +416,8 @@ std::shared_ptr<Device::Talk> Device::talk(std::string& why) {
     };
     if (clock) t->listener->clock = [this] { return now(); };
     t->listener->set_muted(s["microphone"]["muted"].boolean(false));
+    t->listener->on_presence = [this] { someone_near(); };
+    t->listener->set_presence(day::truthy(s["speak_first"].find("on"), false));
     talk_ = t;
     return t;
 }
@@ -612,7 +614,7 @@ void Device::wait() {
         work_cv_.wait(lock, [&] { return closing_ || (wanted_.empty() && !working_); });
     }
     std::unique_lock lock(day_mutex_);
-    ring_cv_.wait(lock, [&] { return stopping_ || (ring_queue_.empty() && !ring_running_); });
+    ring_cv_.wait(lock, [&] { return stopping_ || (ring_queue_.empty() && !ring_running_ && !greet_wanted_ && !greeting_); });
 }
 
 void Device::start() {
@@ -807,8 +809,18 @@ void Device::ring(const std::string& label, std::string kind, int times) {
 void Device::ring_loop() {
     std::unique_lock lock(day_mutex_);
     while (!stopping_) {
-        ring_cv_.wait(lock, [&] { return stopping_ || !ring_queue_.empty(); });
+        ring_cv_.wait(lock, [&] { return stopping_ || !ring_queue_.empty() || greet_wanted_; });
         if (stopping_) break;
+        if (ring_queue_.empty()) {   // nothing rings: speaking first
+            greet_wanted_ = false;
+            greeting_ = true;
+            lock.unlock();
+            greet(now());
+            lock.lock();
+            greeting_ = false;
+            ring_cv_.notify_all();
+            continue;
+        }
         const Ring r = ring_queue_.front();
         ring_queue_.pop_front();
         ring_running_ = true;
@@ -861,6 +873,51 @@ void Device::ring_call(const Ring& r, int attempt) {
     }
     if (say_fixed(day::ring_line(r.kind, r.label, t, name, attempt, weather_line))) return;
     for (int i = 0; i < 3 && p_.speaker; ++i) p_.speaker->play(tone(), 24000);   // no voice at all: tones
+}
+
+// ----- speaking first (Standard's greet)
+
+void Device::someone_near() {
+    {
+        std::lock_guard lock(day_mutex_);
+        if (stopping_ || greet_wanted_ || greeting_ || !rings_.empty()) return;
+        greet_wanted_ = true;
+        if (!ring_thread_.joinable()) ring_thread_ = start_thread("ring", kReplyStack, [this] { ring_loop(); });
+    }
+    ring_cv_.notify_all();
+}
+
+void Device::greet(double t) {
+    const json::Value s = settings.get();
+    if (!day::truthy(s["speak_first"].find("on"), false) || s["microphone"]["muted"].boolean(false)) return;
+    if (const auto talking = current(); talking && (talking->listener->state() != "idle" || talking->conversation->busy())) return;
+    const std::string id = active_id();
+    if (id.empty() || !ringing().empty()) return;
+    double last_greeting;
+    {
+        std::lock_guard lock(day_mutex_);
+        last_greeting = last_greeting_;
+    }
+    const day::Greeting g = day::greeting(s, t, memory(id).last_turn_time(), last_greeting);
+    if (!g.greet) return;
+    std::string why;
+    const auto talking = talk(why);
+    if (!talking) return;
+    {
+        std::lock_guard lock(day_mutex_);
+        last_greeting_ = t;
+    }
+    emit("speaking first", event_of({{"apart", json::Value::make_number(std::nearbyint(g.apart))},
+                                     {"morning", json::Value::make_bool(g.morning)}}));
+    if (g.morning) {
+        weather_now();   // the weather it mentions, fetched now if it is due
+        if (talking->conversation->busy() || !ringing().empty()) return;   // someone started talking meanwhile
+    }
+    const Reply reply = talking->conversation->start("", g.prompt).get();
+    // Listen a little while for an answer, so they can just reply.
+    if (reply.error.empty() && !reply.interrupted && str_or_empty(settings.get()["listening"]["mode"]).string() != "push" &&
+        !talking->listener->listening())
+        talking->listener->listen_for_answer(answer_window);
 }
 
 bool Device::say_fixed(const std::string& line) {

@@ -1,8 +1,9 @@
 // The settings page in a browser, step by step as an owner uses it: set a password, add a character, write its
 // persona with the guided form, choose and test the AI services, talk, look at the memory, set up the day (the
-// weather with its key and town, a wake-up, an alarm tried and stopped), change the device's settings, download a
-// backup and restore it, change the password, log out and in, and fit a phone's screen. Against lite-host serve --stand-in
-// (docs/07, "Trying the settings page on a computer"); CI runs it (.github/workflows/page.yml).
+// weather with its key and town, a wake-up, an alarm tried and stopped, good morning), change the device's settings
+// (speaking first among them), download a backup and restore it, change the password, log out and in, and fit a
+// phone's screen. Against lite-host serve --stand-in (docs/07, "Trying the settings page on a computer"); CI runs it
+// (.github/workflows/page.yml).
 //
 //   node tools/check_page/check.js http://127.0.0.1:8085 fixtures/characters/good.char OUT_DIR [NAME] [SCALE]
 //
@@ -113,6 +114,8 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await page.click("#day-place-list li button >> nth=0");
   await expectText("#day-place", "Perth, Western Australia, Australia");
   await page.click("#btn-day-add-wake");
+  if (!(await page.isChecked("#day-morning"))) problems.push("good morning is not on as it comes");
+  await page.uncheck("#day-morning");
   await page.click("#btn-day-weather-check");
   await expectText("#day-weather-msg", "The character would say: The weather in Perth", 20000);
   await expectText("#day-next", "Next wake-up:");
@@ -126,6 +129,16 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
 
   step("the device");
   await page.click('#tabs button[data-tab="device"]');
+  const settingsNow = () => page.evaluate(async () => (await fetch("/api/settings", { headers: { "X-Companion": "1" } })).json());
+  if ((await settingsNow()).speak_first.morning !== false) problems.push("good morning, turned off on Your day, was not kept");
+  await page.check("#dev-speak-first");
+  await page.selectOption("#dev-speak-after", "8");
+  await page.fill("#dev-quiet-from", "23");
+  await page.click("#btn-save-device");
+  await expectText("#device-msg", "Saved.");
+  const first = (await settingsNow()).speak_first;
+  if (!first.on || first.after_hours !== 8 || first.quiet_from !== 23 || first.quiet_to !== 8 || first.morning !== false)
+    problems.push("speaking first was not kept as chosen: " + JSON.stringify(first));
   await page.check("#dev-family");
   await page.click("#btn-save-device");
   await expectText("#device-msg", "Saved.");

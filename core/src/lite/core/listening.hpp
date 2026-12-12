@@ -3,7 +3,9 @@
 // heard, is recognised and replied to. Speaking over the character stops it when the microphones take its own
 // voice out (echo cancellation, which the board has), and is ignored otherwise. With push to talk, the button
 // starts a recording and the next press sends it. The character looks up as someone starts speaking to it and
-// nods in their pauses (the stage's "heard" command, from the loudness).
+// nods in their pauses (the stage's "heard" command, from the loudness). While nobody is talking with it, it can
+// notice that someone is there (speech-like sound for a moment, from its loudness alone: nothing is recorded or
+// sent), for speaking first.
 #pragma once
 
 #include <atomic>
@@ -54,6 +56,8 @@ public:
     void listen_for_answer(double seconds);
     void set_muted(bool muted);
     void set_settings(const Settings& settings);
+    // Notice someone in the room while nobody is talking with it (speaking first is on): `on_presence` then.
+    void set_presence(bool watch);
     // The conversation's events, passed on by the device: they say when the character thinks and speaks.
     void conversation_event(std::string_view kind);
 
@@ -67,6 +71,9 @@ public:
     std::function<void(std::string_view kind, const std::string& data)> on_event;
     // A short tone when listening failed (the device plays it on the speaker).
     std::function<void()> notice;
+    // Someone seems to be there: speech-like sound, long enough, while nobody was talking with it. From the
+    // microphone's task: it must return at once.
+    std::function<void()> on_presence;
     // The time, in seconds (fixed in tests).
     std::function<double()> clock;
 
@@ -78,6 +85,8 @@ private:
     mutable std::mutex mutex_;
     Settings settings_;
     Detector detector_;
+    Detector presence_{0.6, 8.0};   // Standard's: an utterance ends after 0.6 s of quiet, or at 8 s
+    bool presence_watch_ = false;
     std::string state_ = "idle";
     bool listening_ = false, muted_ = false;
     double answer_until_ = 0;

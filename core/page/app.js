@@ -513,6 +513,11 @@ async function loadSettings() {
   $("dev-memory").checked = !!s.conversation.memory;
   $("dev-search").checked = s.conversation.web_search !== false;
   $("dev-gestures").checked = s.conversation.gestures !== false;
+  const first = s.speak_first || {};
+  $("dev-speak-first").checked = !!first.on;
+  $("dev-speak-after").value = String(first.after_hours || 3);
+  $("dev-quiet-from").value = first.quiet_from ?? 22;
+  $("dev-quiet-to").value = first.quiet_to ?? 8;
   $("dev-family").checked = !!(s.family_safe || {}).on;
   $("dev-family-pw-row").hidden = true;
   renderKeys(await api("GET", "/api/keys"));
@@ -679,6 +684,7 @@ async function loadDay() {
   $("day-bmonth").value = b.m; $("day-bday").value = b.d; $("day-byear").value = b.y;
   $("day-wx-provider").value = weather.provider || "";
   $("day-units").value = weather.units || "auto";
+  $("day-morning").checked = (s.speak_first || {}).morning !== false;
   day.place = undefined;
   $("day-place-find").hidden = true;
   $("day-repeat").checked = alarms.repeat !== false;
@@ -841,6 +847,7 @@ function dayChanges() {
       id: w.id || Math.random().toString(16).slice(2, 10), time: w.time || "07:00",
       days: w.days || [0, 1, 2, 3, 4, 5, 6], label: (w.label || "").trim(), on: w.on !== false })) },
     special_days: { on: $("day-special").checked, holidays: $("day-holidays").checked, dates },
+    speak_first: { morning: $("day-morning").checked },
   };
   if (day.place !== undefined) changes.weather.place = day.place;
   return changes;
@@ -925,6 +932,8 @@ $("btn-save-device").addEventListener("click", async () => {
                    voice_interrupt: $("dev-voice_interrupt").checked },
       conversation: { memory: $("dev-memory").checked, web_search: $("dev-search").checked,
                       gestures: $("dev-gestures").checked },
+      speak_first: { on: $("dev-speak-first").checked, after_hours: Number($("dev-speak-after").value),
+                     quiet_from: Number($("dev-quiet-from").value), quiet_to: Number($("dev-quiet-to").value) },
     });
     const family = $("dev-family").checked;
     if (family !== !!(state.settings.family_safe || {}).on) {
