@@ -225,3 +225,23 @@ those still hold here unless one of these says otherwise.
 - Why: the owner asked for Standard's features on Lite; this gives the wake word with what the board carries already,
   free and private, and keeps Standard's behaviour.
 
+## L-013 — The live camera's HTTPS: the device's own certificate, made with each platform's TLS library
+
+- Date: 2026-12-12
+- Decision: as Standard's `tls.py` (a phone's browser lets the recorder page use its camera live only over a secure
+  connection, so the device makes its own self-signed certificate the first time the owner turns the live camera on,
+  to the rules phones apply: P-256, SHA-256, at most 825 days, its names and address in subjectAltName, for server
+  authentication, made again a month before it runs out, and serves only the phone's pages over it), but without
+  Standard's `openssl` command, which neither the board nor a plain computer build has. The core keeps Standard's
+  rules (`web.*`: when it starts and stops, what the page shows, the links phones are given, the phone's pages alone
+  over it, on again at start-up); the server around it makes the certificate and talks TLS: on the board, ESP-IDF's
+  mbedTLS and its HTTPS server on port 443 (`firmware/main/tls.*`, `web_server.*`); on a computer, OpenSSL
+  (`host/tls.*`, `lite-host serve --tls-port`, 8443 by default), when it was there to build with. Both are
+  Apache-2.0. The key stays in the settings folder on the card; backups never hold it.
+- Why: the same behaviour as Standard's on both, with the libraries each already has; nothing new in the firmware
+  beyond ESP-IDF's own parts.
+- Checked: the core's rules with a stand-in (`tests/test_gestures.cpp`); on a computer, the certificate against the
+  rules and a real TLS connection (`tests/test_live_motion.cpp`), the page's switch and the recorder over HTTPS in a
+  browser (`tools/check_page/check.js`), and Copy me from Chromium's stand-in camera over a secure WebSocket with
+  MediaPipe itself (`tools/check_page/record_check.js --camera ... --https`). On the board, built (the firmware's CI);
+  it runs once the board serves the page (phase 2), and needs the clock set from the internet first.

@@ -36,6 +36,10 @@ std::string pbkdf2_sha256(std::string_view password, std::string_view salt, uint
 // Random bytes from the best source there is (the board's hardware generator; the system's on a computer).
 void random_bytes(std::span<uint8_t> out);
 std::string random_token(size_t bytes = 32);   // hex
+// Base64 (RFC 4648), as PEM files hold it: what is not of the alphabet (line ends) is passed over; false if broken.
+bool base64_decode(std::string_view text, std::string& out);
+// A certificate's SHA-256 fingerprint as phones show it (AB:CD:...), from its PEM; "" if it cannot be read.
+std::string certificate_fingerprint(std::string_view pem);
 
 std::string hex(std::string_view bytes);
 std::string hex(const Digest& d);

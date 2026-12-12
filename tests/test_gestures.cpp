@@ -303,6 +303,7 @@ struct GestureBench {
         core::Web::Page page;
         if (phone) {
             page = [](const std::string& n, std::string& body) {
+                if (n == "licences.txt") return host::read_text(check::fixture("../docs/05-licences.md"), body);
                 const std::string from = n == "record.html" ? "record.html" : n == "record.js" ? "record.js"
                                        : n == "record.css" ? "style.css" : "";
                 return !from.empty() && host::read_text(check::shared("core/companion/console/" + from), body);
@@ -778,4 +779,75 @@ TEST(gestures_copied_live_as_standards_are) {
     int live_events = 0;
     for (const auto& e : all["events"].items()) live_events += e["kind"].string() == "live";
     CHECK(live_events > 3);
+}
+
+// ----- the live camera's HTTPS (Standard's tls.py and its rules): the server around the core makes the certificate
+// and serves (a stand-in here); the core turns it on and off, says how it stands, gives phones https links while it
+// is on, answers only the phone's pages over it, and starts it again at start-up if the owner left it on.
+
+TEST(gestures_the_live_cameras_https_as_standards_is) {
+    GestureBench b("lite-gestures-https", true);
+    std::string certificate;
+    host::read_text(check::fixture("tls/test-cert.pem"), certificate);
+    int started = 0, stopped = 0;
+    std::vector<std::string> named;
+    std::string refuse;
+    b.web->https.start = [&](const std::vector<std::string>& addresses, std::string& cert, int& port, std::string& why) {
+        if (!refuse.empty()) return why = refuse, false;
+        ++started;
+        named = addresses;
+        cert = certificate;
+        port = 8443;
+        return true;
+    };
+    b.web->https.stop = [&] { ++stopped; };
+    const auto status = [&] { return b.json_of(b.call("GET", "/api/live")); };
+    CHECK(status()["https"]["available"].boolean(false) && !status()["https"]["on"].boolean(true) && status()["https"]["port"].is_null());
+    // Turned on: the certificate's fingerprint as phones show it, and the recorder's link over https.
+    json::Value s = b.json_of(b.call("PUT", "/api/live", R"({"camera": true})"));
+    CHECK(started == 1 && named.size() == 1 && named[0] == "192.168.1.30");
+    CHECK(s["camera"].boolean(false) && s["https"]["on"].boolean(false) && s["https"]["port"].number() == 8443);
+    CHECK(s["https"]["fingerprint"].string() ==
+          "F6:33:98:76:27:3F:14:FB:7F:4B:EA:AC:B1:0D:3D:34:28:60:9B:F3:BC:FF:B3:30:05:F9:D9:CE:81:5E:0F:E3");   // as OpenSSL says
+    const json::Value rec = b.json_of(b.call("POST", "/api/record", "{}", "lite.local:8080"));
+    CHECK(rec["links"][0].string() == "https://192.168.1.30:8443/r/" + rec["code"].string() &&
+          rec["links"][1].string() == "https://lite.local:8443/r/" + rec["code"].string());
+    // Over it, the phone's pages alone (Standard's PHONE_ONLY).
+    const auto over_https = [&](const std::string& path) {
+        core::HttpRequest r;
+        r.method = "GET";
+        r.path = path;
+        r.remote = "192.168.1.44";
+        r.headers["host"] = "192.168.1.30:8443";
+        r.phone_only = true;
+        core::HttpResponse out = b.web->handle(r);
+        if (out.stream) out.stream([&](std::string_view piece) {
+            out.body += piece;
+            return true;
+        });
+        return out;
+    };
+    CHECK(over_https("/api/status").status == 404 && over_https("/").status == 404 && over_https("/api/live").status == 404);
+    CHECK(over_https("/r/" + rec["code"].string()).status == 200 && over_https("/r/" + rec["code"].string() + "/info").status == 200);
+    CHECK(over_https("/static/record.js").status == 200 && over_https("/licences").status == 200);
+    CHECK(header(over_https("/r/" + rec["code"].string()), "Content-Security-Policy").find("wss://192.168.1.30:8443") != std::string::npos);
+    // Turned on again: nothing more; off: stopped, and the links are plain again.
+    b.call("PUT", "/api/live", R"({"camera": true})");
+    CHECK(started == 1);
+    s = b.json_of(b.call("PUT", "/api/live", R"({"camera": false})"));
+    CHECK(stopped == 1 && !s["https"]["on"].boolean(true) && !s["camera"].boolean(true));
+    CHECK(b.json_of(b.call("POST", "/api/record", "{}"))["links"][0].string().rfind("http://192.168.1.30/r/", 0) == 0);
+    // A certificate that cannot be made: said in Standard's words, and the camera left off.
+    refuse = "openssl could not make the certificate";
+    const auto failed = b.call("PUT", "/api/live", R"({"camera": true})");
+    CHECK(failed.status == 503 && failed.body == "the live camera could not start: openssl could not make the certificate");
+    CHECK(!status()["camera"].boolean(true) && status()["https"]["error"].string() == "openssl could not make the certificate");
+    // At start-up, on again if the owner left it on.
+    refuse.clear();
+    json::Value change, merged;
+    std::string why;
+    json::parse(R"({"live": {"camera": true}})", change);
+    REQUIRE(b.device->settings.update(change, merged, why));
+    b.web->start();
+    CHECK(started == 2 && status()["https"]["on"].boolean(false) && status()["https"]["error"].string().empty());
 }

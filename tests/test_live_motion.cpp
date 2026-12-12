@@ -5,8 +5,10 @@
 // made steady; and whole sessions of copying replayed step by step with a stand-in clock and stage: what the stage is
 // sent, whether the settings page is told, what each step answers, and the status after it.
 #include <algorithm>
+#include <atomic>
 #include <cfloat>
 #include <cmath>
+#include <thread>
 
 #include "check.hpp"
 #include "image.hpp"
@@ -248,3 +250,108 @@ TEST(live_the_computers_websocket_answers_as_rfc_6455_says) {
     const std::string longer(300, 'x');
     CHECK(host::websocket_text(longer).substr(0, 4) == std::string("\x81\x7e\x01\x2c", 4) && host::websocket_text(longer).size() == 304);
 }
+
+// ----- the live camera's HTTPS on a computer (host/tls.*, with OpenSSL; the board does the same with mbedTLS): the
+// certificate made to Standard's rules and kept, and a connection made to it as a phone's browser makes one.
+
+#if defined(LITE_HAVE_OPENSSL)
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <openssl/ssl.h>
+#include <openssl/x509v3.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <filesystem>
+
+#include "lite/core/crypto.hpp"
+#include "tls.hpp"
+
+TEST(live_the_computers_https_as_standards_rules_say) {
+    const std::string folder = check::scratch("lite-tls");
+    std::filesystem::remove_all(folder);
+    std::string cert, key, why;
+    REQUIRE(host::ensure_certificate(folder, {"192.168.1.30", "192.168.1.30", ""}, cert, key, why));
+    // Made to the rules phones apply: P-256, SHA-256, the names and the address, for a server, 825 days.
+    BIO* bio = BIO_new_mem_buf(cert.data(), static_cast<int>(cert.size()));
+    X509* x = PEM_read_bio_X509(bio, nullptr, nullptr, nullptr);
+    BIO_free(bio);
+    REQUIRE(x != nullptr);
+    CHECK(X509_get_signature_nid(x) == NID_ecdsa_with_SHA256);
+    EVP_PKEY* pub = X509_get0_pubkey(x);
+    char curve[64] = "";
+    size_t curve_length = 0;
+    EVP_PKEY_get_utf8_string_param(pub, "group", curve, sizeof curve, &curve_length);
+    CHECK(std::string(curve) == "prime256v1");
+    auto* names = static_cast<GENERAL_NAMES*>(X509_get_ext_d2i(x, NID_subject_alt_name, nullptr, nullptr));
+    std::vector<std::string> dns, ips;
+    for (int i = 0; names && i < sk_GENERAL_NAME_num(names); ++i) {
+        const GENERAL_NAME* n = sk_GENERAL_NAME_value(names, i);
+        if (n->type == GEN_DNS) dns.emplace_back(reinterpret_cast<const char*>(ASN1_STRING_get0_data(n->d.dNSName)));
+        if (n->type == GEN_IPADD && ASN1_STRING_length(n->d.iPAddress) == 4) {
+            const unsigned char* b = ASN1_STRING_get0_data(n->d.iPAddress);
+            ips.push_back(std::to_string(b[0]) + "." + std::to_string(b[1]) + "." + std::to_string(b[2]) + "." + std::to_string(b[3]));
+        }
+    }
+    GENERAL_NAMES_free(names);
+    CHECK(dns == (std::vector<std::string>{"companion.local", "companion"}) && ips == std::vector<std::string>{"192.168.1.30"});
+    CHECK((X509_get_extended_key_usage(x) & XKU_SSL_SERVER) && (X509_get_key_usage(x) & KU_DIGITAL_SIGNATURE) && !X509_check_ca(x));
+    int days = 0, seconds = 0;
+    ASN1_TIME_diff(&days, &seconds, X509_get0_notBefore(x), X509_get0_notAfter(x));
+    CHECK(days == host::kTlsDays);
+    X509_free(x);
+    // Kept (the key readable by its owner alone), and the same one given while it has more than a month to run.
+    CHECK((std::filesystem::status(folder + "/phone-key.pem").permissions() & std::filesystem::perms::others_read) ==
+          std::filesystem::perms::none);
+    std::string again, again_key;
+    REQUIRE(host::ensure_certificate(folder, {"192.168.1.30"}, again, again_key, why));
+    CHECK(again == cert && again_key == key);
+    // A connection as a phone's browser makes one: the certificate it shows is the one made, and the request reaches
+    // the device's own answering.
+    std::atomic<int> served{0};
+    auto server = host::TlsServer::start(0, false, cert, key, [&](host::Connection& c, const std::string& remote) {
+        char buffer[512];
+        const long n = c.read(buffer, sizeof buffer);
+        if (n > 0 && std::string_view(buffer, static_cast<size_t>(n)).rfind("GET /r HTTP/1.1", 0) == 0 && remote == "127.0.0.1") ++served;
+        c.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+    }, why);
+    REQUIRE(server != nullptr);
+    SSL_CTX* ctx = SSL_CTX_new(TLS_client_method());
+    SSL* ssl = SSL_new(ctx);
+    const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in at{};
+    at.sin_family = AF_INET;
+    at.sin_port = htons(static_cast<uint16_t>(server->port()));
+    at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    REQUIRE(::connect(fd, reinterpret_cast<sockaddr*>(&at), sizeof at) == 0);
+    SSL_set_fd(ssl, fd);
+    REQUIRE(SSL_connect(ssl) == 1);
+    X509* shown = SSL_get1_peer_certificate(ssl);
+    REQUIRE(shown != nullptr);
+    unsigned char* der = nullptr;
+    const int der_length = i2d_X509(shown, &der);
+    const auto digest = crypto::sha256(std::string_view(reinterpret_cast<const char*>(der), static_cast<size_t>(der_length)));
+    OPENSSL_free(der);
+    X509_free(shown);
+    char hex[3];
+    std::string fingerprint;
+    for (size_t i = 0; i < digest.size(); ++i) {
+        std::snprintf(hex, sizeof hex, "%02X", digest[i]);
+        fingerprint += (i ? ":" : "") + std::string(hex);
+    }
+    CHECK(fingerprint == crypto::certificate_fingerprint(cert));
+    const std::string request = "GET /r HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n";
+    SSL_write(ssl, request.data(), static_cast<int>(request.size()));
+    std::string answer;
+    char buffer[512];
+    for (int n; (n = SSL_read(ssl, buffer, sizeof buffer)) > 0;) answer.append(buffer, static_cast<size_t>(n));
+    CHECK(answer.rfind("HTTP/1.1 200 OK", 0) == 0 && answer.ends_with("ok"));
+    SSL_free(ssl);
+    SSL_CTX_free(ctx);
+    ::close(fd);
+    for (int i = 0; i < 100 && served == 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    CHECK(served == 1);
+    server.reset();
+    std::filesystem::remove_all(folder);
+}
+#endif

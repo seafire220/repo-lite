@@ -132,6 +132,13 @@ The buyer's keys go only into a request's headers; nothing meant for logs ever h
   floating point keeps extra precision (32-bit x86), the last bits of some angles differ from Standard's and a
   20-second recording's head roll is thinned to 157 keys instead of 149: the same movement within 0.04 (the test
   allows twice the thinning's 0.025, and the rounding). The board's maths library may differ in the same way.
+- The live camera's HTTPS (L-013): Standard's rules with a stand-in for the server's part (turned on and off, the
+  certificate's fingerprint as phones show it, https links, the phone's pages alone over it, on again at start-up,
+  failures in Standard's words: `tests/test_gestures.cpp`); on a computer, the certificate OpenSSL makes checked
+  against the rules phones apply, kept and reused, and a real TLS connection to `lite-host serve`'s HTTPS
+  (`tests/test_live_motion.cpp`); in a browser, the page's switch and Standard's recorder over it on an emulated
+  phone (`tools/check_page/check.js`), and Copy me from Chromium's stand-in camera over a secure WebSocket
+  (`record_check.js --camera ... --https`).
 - Copy me against a recording of Standard's (`fixtures/live.json`, `tools/record_standard/record_live.py`): 36 phone
   addresses checked and written alike, 32 packets from the two apps read alike (good, odd and broken ones) and made
   into controls, mirrored and flipped controls, uneven frames made steady, and 547 steps of whole sessions of copying

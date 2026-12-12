@@ -13,3 +13,5 @@ CONFIG_HTTPD_MAX_REQ_HDR_LEN=2048
 CONFIG_HTTPD_MAX_URI_LEN=1024
 # The phone's live camera (Copy me) sends its movement over a WebSocket.
 CONFIG_HTTPD_WS_SUPPORT=y
+# The live camera's HTTPS (Standard's tls.py): the phone's pages over a certificate the device makes itself.
+CONFIG_ESP_HTTPS_SERVER_ENABLE=y

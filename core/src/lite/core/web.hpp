@@ -35,6 +35,7 @@ struct HttpRequest {
     std::map<std::string, std::string> headers;   // names in lower case
     std::string body;
     std::string remote;                           // the caller's address
+    bool phone_only = false;                      // came over the device's own HTTPS: the phone's pages alone
 };
 
 struct HttpResponse {
@@ -68,6 +69,21 @@ public:
     // An event for the page (the device's on_event hands them here).
     void event(std::string_view kind, const std::string& data);
     std::function<double()> clock;
+
+    // The device's own HTTPS, for a phone's live camera (Standard's tls.py): a phone's browser lets a page use its
+    // camera live only over a secure connection, so the device makes its own certificate (self-signed) and serves
+    // the phone's pages over it while the owner has the live camera on. The server around the core does it (the
+    // board's, with mbedTLS and ESP-IDF's HTTPS server; lite-host serve's, with OpenSSL): `start` makes the
+    // certificate, or keeps the one it has until a month before it runs out, naming the device's addresses, and
+    // serves; it gives the certificate (PEM) and the port, or false with why. Requests that come over it carry
+    // `phone_only`. Unset: the device does not offer the live camera.
+    struct Https {
+        std::function<bool(const std::vector<std::string>& addresses, std::string& certificate, int& port, std::string& why)> start;
+        std::function<void()> stop;
+    };
+    Https https;
+    // At start-up: the live camera's HTTPS again, if the owner left it on.
+    void start();
 
     // The page's password (kept as PBKDF2-HMAC-SHA256 with a random salt).
     bool has_password();
@@ -114,6 +130,13 @@ private:
     std::mutex app_mutex_;
     std::unique_ptr<phone_apps::AppLink> app_link_;
     std::string app_error_, tls_error_;
+    // The live camera's HTTPS while on: its port and certificate (Standard's tls_runner, tls_port, tls_cert).
+    std::mutex tls_mutex_;
+    bool tls_on_ = false;
+    int tls_port_ = 0;
+    std::string tls_cert_;
+    bool start_tls(std::string& why);
+    void stop_tls();
     void live_changed();
     json::Value live_status();
     void stop_app();

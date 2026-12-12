@@ -1,12 +1,14 @@
 // lite-host serve: the device's settings page and its whole core on a computer, to try them before a board exists.
 //
-//   lite-host serve [--data DIR] [--port N] [--home] [--page DIR] [--stand-in]
+//   lite-host serve [--data DIR] [--port N] [--home] [--page DIR] [--stand-in] [--tls-port N]
 //
 // The page is at http://127.0.0.1:8080 (with --home, on every address the computer has, so a phone on the same
 // network can open it). The device keeps its files (settings, keys, characters, memories) in DIR (lite-data by
 // default). The AI services are the real ones, reached with libcurl, with the keys typed on the page; with
 // --stand-in, a stand-in answers instead (a model that repeats what it heard, a voice of beeps), to try the page
-// without accounts. Nothing is drawn and nothing is heard: the character's words appear on the page.
+// without accounts. Nothing is drawn and nothing is heard: the character's words appear on the page. The live camera's
+// HTTPS (for a phone's camera in the recorder page) is on port 8443 while the owner has it on (--tls-port, 0 for
+// none; the board's is 443), when OpenSSL was there to build with.
 //
 // Computer-only: libcurl is never in the firmware (the board's own HTTP client carries the same requests there).
 #include <arpa/inet.h>
@@ -35,7 +37,11 @@
 #include <vector>
 
 #include "image.hpp"
+#include "connection.hpp"
 #include "websocket.hpp"
+#if defined(LITE_HAVE_OPENSSL)
+#include "tls.hpp"
+#endif
 #include "lite/core/device.hpp"
 #include "lite/core/settings.hpp"
 #include "lite/core/speech_text.hpp"
@@ -233,6 +239,17 @@ bool send_all(int fd, std::string_view data) {
     return true;
 }
 
+lite::host::Connection plain_connection(int fd) {
+    lite::host::Connection c;
+    c.read = [fd](char* buffer, size_t size) { return static_cast<long>(::recv(fd, buffer, size, 0)); };
+    c.write = [fd](std::string_view data) { return send_all(fd, data); };
+    c.patience = [fd](int seconds) {
+        timeval wait{seconds, 0};
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof wait);
+    };
+    return c;
+}
+
 std::string address_of(const sockaddr_storage& a) {
     char text[INET6_ADDRSTRLEN] = "";
     if (a.ss_family == AF_INET) inet_ntop(AF_INET, &reinterpret_cast<const sockaddr_in&>(a).sin_addr, text, sizeof text);
@@ -240,13 +257,14 @@ std::string address_of(const sockaddr_storage& a) {
     return text;
 }
 
-void answer(core::Web& web, int fd, const std::string& remote) {
+void answer(core::Web& web, lite::host::Connection& c, const std::string& remote, bool phone_only = false) {
+    const auto send_all = [&](std::string_view data) { return c.write(data); };
     constexpr size_t kMaxHead = 32 * 1024, kMaxBody = 56u << 20;
     std::string data;
     char buffer[16384];
     size_t head_end = std::string::npos;
     while (head_end == std::string::npos) {
-        const ssize_t n = ::recv(fd, buffer, sizeof buffer, 0);
+        const long n = c.read(buffer, sizeof buffer);
         if (n <= 0) return;
         data.append(buffer, static_cast<size_t>(n));
         head_end = data.find("\r\n\r\n");
@@ -254,6 +272,7 @@ void answer(core::Web& web, int fd, const std::string& remote) {
     }
     core::HttpRequest request;
     request.remote = remote;
+    request.phone_only = phone_only;
     const std::string head = data.substr(0, head_end);
     size_t line_end = head.find("\r\n");
     const std::string first = head.substr(0, line_end);
@@ -278,13 +297,13 @@ void answer(core::Web& web, int fd, const std::string& remote) {
     if (auto it = request.headers.find("content-length"); it != request.headers.end())
         length = static_cast<size_t>(std::strtoull(it->second.c_str(), nullptr, 10));
     if (length > kMaxBody) {
-        send_all(fd, "HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        send_all("HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
         return;
     }
     request.body = data.substr(head_end + 4);
     const std::string past_head = request.body;   // (a WebSocket's first bytes, if any came with the request)
     while (request.body.size() < length) {
-        const ssize_t n = ::recv(fd, buffer, sizeof buffer, 0);
+        const long n = c.read(buffer, sizeof buffer);
         if (n <= 0) return;
         request.body.append(buffer, static_cast<size_t>(n));
     }
@@ -296,11 +315,11 @@ void answer(core::Web& web, int fd, const std::string& remote) {
         std::string kind = upgrade == request.headers.end() ? "" : upgrade->second;
         for (auto& c : kind) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         if (kind == "websocket" && key != request.headers.end()) {
-            if (send_all(fd, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+            if (send_all("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                              "Sec-WebSocket-Accept: " + lite::host::websocket_accept(key->second) + "\r\n\r\n"))
-                lite::host::websocket_serve(fd, length ? "" : past_head, out.socket->message);
+                lite::host::websocket_serve(c, length ? "" : past_head, out.socket->message);
         } else {
-            send_all(fd, "HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 30\r\n"
+            send_all("HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 30\r\n"
                          "Connection: close\r\n\r\nthis address is for WebSockets");
         }
         if (out.socket->closed) out.socket->closed();
@@ -312,9 +331,9 @@ void answer(core::Web& web, int fd, const std::string& remote) {
     reply += out.stream ? std::string("Transfer-Encoding: chunked\r\n") : "Content-Length: " + std::to_string(out.body.size()) + "\r\n";
     for (const auto& [name, value] : out.headers) reply += name + ": " + value + "\r\n";
     reply += "\r\n";
-    if (!send_all(fd, reply) || request.method == "HEAD") return;
+    if (!send_all(reply) || request.method == "HEAD") return;
     if (!out.stream) {
-        send_all(fd, out.body);
+        send_all(out.body);
         return;
     }
     bool open = true;
@@ -322,10 +341,10 @@ void answer(core::Web& web, int fd, const std::string& remote) {
         if (piece.empty()) return open;
         char size[24];
         std::snprintf(size, sizeof size, "%zx\r\n", piece.size());
-        open = open && send_all(fd, size) && send_all(fd, piece) && send_all(fd, "\r\n");
+        open = open && send_all(size) && send_all(piece) && send_all("\r\n");
         return open;
     });
-    if (open) send_all(fd, "0\r\n\r\n");
+    if (open) send_all("0\r\n\r\n");
 }
 
 // The stage, drawing nothing: the character on the screen, moved as on the board (the core's commands taken from a
@@ -438,7 +457,7 @@ std::string lan_address() {
 
 int serve(int argc, char** argv) {
     std::string data = "lite-data", page = LITE_PAGE, licences = LITE_LICENCES;
-    int port = 8080;
+    int port = 8080, tls_port = 8443;
     bool home = false, stand_in = false;
     for (int i = 2; i < argc; ++i) {
         const std::string a = argv[i];
@@ -447,6 +466,7 @@ int serve(int argc, char** argv) {
         else if (a == "--page" && i + 1 < argc) page = argv[++i];
         else if (a == "--home") home = true;
         else if (a == "--stand-in") stand_in = true;
+        else if (a == "--tls-port" && i + 1 < argc) tls_port = std::atoi(argv[++i]);
         else return 2;
     }
     std::filesystem::create_directories(data);
@@ -498,6 +518,32 @@ int serve(int argc, char** argv) {
         return lite::host::read_text(page + "/" + name, body);
     }, "lite (lite-host serve)");
     device.on_event = [&](std::string_view kind, const std::string& d) { web.event(kind, d); };
+#if defined(LITE_HAVE_OPENSSL)
+    // The live camera's HTTPS: the phone's pages alone, over a certificate this computer makes (Standard's tls.py).
+    std::mutex tls_mutex;
+    std::unique_ptr<lite::host::TlsServer> tls;
+    if (tls_port > 0) {
+        web.https.start = [&](const std::vector<std::string>& addresses, std::string& cert, int& at, std::string& why) {
+            std::string key;
+            if (!lite::host::ensure_certificate(data + "/settings/tls", addresses, cert, key, why)) return false;
+            auto server = lite::host::TlsServer::start(
+                tls_port, home, cert, key,
+                [&web](lite::host::Connection& c, const std::string& remote) { answer(web, c, remote, true); }, why);
+            if (!server) return false;
+            at = server->port();
+            std::lock_guard lock(tls_mutex);
+            tls = std::move(server);
+            return true;
+        };
+        web.https.stop = [&] {
+            std::unique_ptr<lite::host::TlsServer> going;
+            {
+                std::lock_guard lock(tls_mutex);
+                going = std::move(tls);
+            }
+        };
+    }
+#endif
     // With --home, a phone on the same Wi-Fi records a gesture at this computer's address, as at the board's.
     if (home) device.lan_address = [] { return lan_address(); };
     {
@@ -505,6 +551,7 @@ int serve(int argc, char** argv) {
         undrawn = std::make_unique<UndrawnStage>(device, shelf, LITE_ROOT "/shared/stage/motions/library.json");
     }
     device.start();
+    web.start();   // the live camera's HTTPS again, if it was left on
 
     const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
     const int yes = 1;
@@ -541,7 +588,8 @@ int serve(int argc, char** argv) {
         setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &patience, sizeof patience);
         ++open;
         std::thread([&web, &open, client, remote = address_of(peer)] {
-            answer(web, client, remote);
+            lite::host::Connection c = plain_connection(client);
+            answer(web, c, remote);
             ::close(client);
             --open;
         }).detach();

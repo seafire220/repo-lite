@@ -9,10 +9,14 @@
 // (the camera's page needs a secure context: this computer's own address is one).
 // Against lite-host serve --stand-in, on a computer only (not in CI: 25 MB of MediaPipe and a video).
 //
-//   node tools/check_page/record_check.js http://127.0.0.1:8087 fixtures/characters/good.char VIDEO OUT_DIR [NAME] [--camera FILE.y4m]
+// With --https, the live camera's HTTPS is turned on first, so the phone opens the recorder over the device's own
+// certificate (past its warning) and the movement goes over a secure WebSocket, as on a real phone.
+//
+//   node tools/check_page/record_check.js http://127.0.0.1:8087 fixtures/characters/good.char VIDEO OUT_DIR [NAME] [--camera FILE.y4m] [--https]
 const { chromium, devices } = require("playwright");
 const args = process.argv.slice(2);
 const cameraAt = args.indexOf("--camera"), camera = cameraAt >= 0 ? args.splice(cameraAt, 2)[1] : null;
+const httpsAt = args.indexOf("--https"), secure = httpsAt >= 0 && args.splice(httpsAt, 1).length > 0;
 const [base, charFile, video, shots] = args;
 const who = args[4] || "Test Character";
 (async () => {
@@ -32,12 +36,17 @@ const who = args[4] || "Test Character";
     await page.setInputFiles("#char-file", charFile);
     await expectText(page, "#char-list", who);
     await page.click('#tabs button[data-tab="animation"]');
+    if (secure) {
+      await page.click("#live-camera-box > summary");
+      await page.check("#live-camera");
+      await expectText(page, "#live-camera-msg", "On: the recorder's link now starts with https.");
+    }
     await page.click("#btn-rec-start");
     await page.waitForSelector("#rec-box:not([hidden])");
     const link = await page.getAttribute("#rec-link", "href");
     console.log("step: the link " + link);
 
-    const phone = await browser.newContext({ ...devices["Pixel 7"] });
+    const phone = await browser.newContext({ ...devices["Pixel 7"], ignoreHTTPSErrors: secure });
     const p = await phone.newPage();
     p.on("pageerror", (e) => problems.push("recorder page error: " + e.message));
     // (MediaPipe logs its own news as errors: "INFO: Created TensorFlow Lite XNNPACK delegate for CPU.")
@@ -80,7 +89,7 @@ const who = args[4] || "Test Character";
     await phone.close();
     if (camera) {
       // Copy me with the live camera: the recorder page's own camera, read by MediaPipe on the phone, sent live.
-      const live = await browser.newContext({ ...devices["Pixel 7"], permissions: ["camera"] });
+      const live = await browser.newContext({ ...devices["Pixel 7"], permissions: ["camera"], ignoreHTTPSErrors: secure });
       const l = await live.newPage();
       l.on("pageerror", (e) => problems.push("live camera page error: " + e.message));
       l.on("console", (m) => { if (m.type() === "error" && !m.text().startsWith("INFO:")) problems.push("live camera console: " + m.text()); });

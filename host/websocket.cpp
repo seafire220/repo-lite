@@ -1,9 +1,5 @@
 #include "websocket.hpp"
 
-#include <sys/socket.h>
-#include <sys/time.h>
-#include <unistd.h>
-
 #include <cstring>
 
 namespace lite::host {
@@ -11,15 +7,6 @@ namespace lite::host {
 namespace {
 
 uint32_t rotl(uint32_t x, int n) { return (x << n) | (x >> (32 - n)); }
-
-bool send_all(int fd, std::string_view data) {
-    while (!data.empty()) {
-        const ssize_t n = ::send(fd, data.data(), data.size(), MSG_NOSIGNAL);
-        if (n <= 0) return false;
-        data.remove_prefix(static_cast<size_t>(n));
-    }
-    return true;
-}
 
 std::string frame(uint8_t opcode, std::string_view payload) {
     std::string out;
@@ -100,18 +87,18 @@ std::string websocket_accept(std::string_view key) {
 
 std::string websocket_text(std::string_view text) { return frame(0x1, text); }
 
-void websocket_serve(int fd, std::string pending,
+void websocket_serve(Connection& c, std::string pending,
                      const std::function<bool(std::string_view message, std::string& reply)>& message) {
     constexpr size_t kMaxMessage = 64 * 1024;
-    timeval wait{60, 0};
-    ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof wait);
+    if (c.patience) c.patience(60);
+    const auto send_all = [&](std::string_view data) { return c.write(data); };
     std::string data = std::move(pending), whole;
     uint8_t kind = 0;   // the message's own type (text or binary), from its first frame
     // At least `n` bytes in `data`, or false when the connection ends.
     const auto need = [&](size_t n) {
         char buffer[16384];
         while (data.size() < n) {
-            const ssize_t got = ::recv(fd, buffer, sizeof buffer, 0);
+            const long got = c.read(buffer, sizeof buffer);
             if (got <= 0) return false;
             data.append(buffer, static_cast<size_t>(got));
         }
@@ -135,7 +122,7 @@ void websocket_serve(int fd, std::string pending,
             at = 10;
         }
         if (!masked || length > kMaxMessage || whole.size() + length > kMaxMessage) {   // a browser always masks
-            send_all(fd, frame(0x8, std::string("\x03\xf1", 2)));                     // 1009: too big / 1002
+            send_all(frame(0x8, std::string("\x03\xf1", 2)));                     // 1009: too big / 1002
             return;
         }
         if (!need(at + 4 + length)) return;
@@ -144,11 +131,11 @@ void websocket_serve(int fd, std::string pending,
         for (size_t i = 0; i < payload.size(); ++i) payload[i] = static_cast<char>(payload[i] ^ key[i % 4]);
         data.erase(0, at + 4 + static_cast<size_t>(length));
         if (opcode == 0x8) {   // closing: say so back
-            send_all(fd, frame(0x8, payload.substr(0, 2)));
+            send_all(frame(0x8, payload.substr(0, 2)));
             return;
         }
         if (opcode == 0x9) {
-            if (!send_all(fd, frame(0xA, payload))) return;
+            if (!send_all(frame(0xA, payload))) return;
             continue;
         }
         if (opcode == 0xA) continue;
@@ -170,9 +157,9 @@ void websocket_serve(int fd, std::string pending,
         std::string reply;
         const bool more = message(whole, reply);
         whole.clear();
-        if (!reply.empty() && !send_all(fd, websocket_text(reply))) return;
+        if (!reply.empty() && !send_all(websocket_text(reply))) return;
         if (!more) {
-            send_all(fd, frame(0x8, std::string("\x03\xe8", 2)));   // 1000: done
+            send_all(frame(0x8, std::string("\x03\xe8", 2)));   // 1000: done
             return;
         }
     }

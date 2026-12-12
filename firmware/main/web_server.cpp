@@ -8,7 +8,9 @@
 #include <string_view>
 
 #include "esp_http_server.h"
+#include "esp_https_server.h"
 #include "esp_log.h"
+#include "tls.hpp"
 #include "lwip/sockets.h"
 #include "sdkconfig.h"
 
@@ -32,6 +34,14 @@ namespace lite::firmware {
 namespace {
 
 const char* TAG = "web";
+
+// Which server a request came to: the settings page's (plain, port 80), or the live camera's HTTPS (port 443),
+// which answers the phone's pages alone.
+struct Site {
+    core::Web* web = nullptr;
+    bool phone_only = false;
+};
+Site plain_site, secure_site;
 constexpr size_t kMaxBody = 48u << 20;   // a character file at its largest (the core says so too)
 
 std::string_view text(const char* start, const char* end) {
@@ -97,6 +107,7 @@ std::string remote_of(httpd_req_t* req) {
 // The request as the core takes it, but for its body.
 core::HttpRequest request_of(httpd_req_t* req) {
     core::HttpRequest r;
+    r.phone_only = static_cast<Site*>(req->user_ctx)->phone_only;
     r.method = method_name(req->method);
     const std::string_view uri(req->uri);
     const size_t q = uri.find('?');
@@ -135,7 +146,7 @@ void end_live(void* context) {   // the connection closed, however it ended
 }
 
 esp_err_t live_socket(httpd_req_t* req) {
-    auto* web = static_cast<core::Web*>(req->user_ctx);
+    core::Web* web = static_cast<Site*>(req->user_ctx)->web;
     if (req->method == HTTP_GET) {
         const core::HttpResponse out = web->handle(request_of(req));
         if (!out.socket) return ESP_FAIL;   // a link that has ended, another site's page: closed again
@@ -173,7 +184,7 @@ bool match_uri(const char* reference, const char* uri, size_t match_upto) {
 }
 
 esp_err_t answer(httpd_req_t* req) {
-    auto* web = static_cast<core::Web*>(req->user_ctx);
+    core::Web* web = static_cast<Site*>(req->user_ctx)->web;
     core::HttpRequest r = request_of(req);
     if (req->content_len > kMaxBody) {
         httpd_resp_set_status(req, status_line(413));
@@ -221,7 +232,72 @@ core::Web::Page page_files() {
     };
 }
 
+namespace {
+
+// The live camera's WebSocket and every page, on `server`, for `site`.
+bool register_handlers(httpd_handle_t server, Site& site, std::string& why) {
+    httpd_uri_t live = {};   // the live camera's WebSocket first: handlers are matched in the order registered
+    live.uri = kLiveUri;
+    live.method = HTTP_GET;
+    live.handler = live_socket;
+    live.user_ctx = &site;
+    live.is_websocket = true;
+    if (const esp_err_t e = httpd_register_uri_handler(server, &live); e != ESP_OK) return why = esp_err_to_name(e), false;
+    for (const httpd_method_t method : {HTTP_GET, HTTP_POST, HTTP_PUT, HTTP_DELETE}) {
+        httpd_uri_t uri = {};
+        uri.uri = "/*";
+        uri.method = method;
+        uri.handler = answer;
+        uri.user_ctx = &site;
+        if (const esp_err_t e = httpd_register_uri_handler(server, &uri); e != ESP_OK) return why = esp_err_to_name(e), false;
+    }
+    return true;
+}
+
+// The live camera's HTTPS while on: its server, and the certificate and key it was started with.
+httpd_handle_t secure_server = nullptr;
+std::string secure_cert, secure_key;
+
+}  // namespace
+
+void offer_https(core::Web& web, std::string folder) {
+    secure_site = Site{&web, true};
+    web.https.start = [folder](const std::vector<std::string>& addresses, std::string& cert, int& port, std::string& why) {
+        if (secure_server) return why = "it is on already", false;
+        if (!ensure_certificate(folder, addresses, secure_cert, secure_key, why)) return false;
+        httpd_ssl_config_t config = HTTPD_SSL_CONFIG_DEFAULT();
+        config.servercert = reinterpret_cast<const uint8_t*>(secure_cert.c_str());
+        config.servercert_len = secure_cert.size() + 1;
+        config.prvtkey_pem = reinterpret_cast<const uint8_t*>(secure_key.c_str());
+        config.prvtkey_len = secure_key.size() + 1;
+        config.port_secure = 443;
+        config.httpd.uri_match_fn = match_uri;
+        config.httpd.stack_size = 24 * 1024;
+        config.httpd.ctrl_port = ESP_HTTPD_DEF_CTRL_PORT + 1;   // the settings page's server has the usual one
+        config.httpd.max_open_sockets = 3;                       // each TLS connection takes tens of kilobytes
+        config.httpd.lru_purge_enable = true;
+        config.httpd.max_resp_headers = 12;
+        httpd_handle_t server = nullptr;
+        if (const esp_err_t e = httpd_ssl_start(&server, &config); e != ESP_OK) return why = esp_err_to_name(e), false;
+        if (!register_handlers(server, secure_site, why)) {
+            httpd_ssl_stop(server);
+            return false;
+        }
+        secure_server = server;
+        cert = secure_cert;
+        port = 443;
+        ESP_LOGI(TAG, "the live camera's HTTPS answers on port 443");
+        return true;
+    };
+    web.https.stop = [] {
+        if (!secure_server) return;
+        httpd_ssl_stop(secure_server);
+        secure_server = nullptr;
+    };
+}
+
 bool start_web(core::Web& web, std::string& why) {
+    plain_site = Site{&web, false};
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.uri_match_fn = match_uri;
     config.stack_size = 24 * 1024;     // the core answers on this task: JSON, memory, a model's test
@@ -231,22 +307,7 @@ bool start_web(core::Web& web, std::string& why) {
     config.send_wait_timeout = 30;
     httpd_handle_t server = nullptr;
     if (const esp_err_t e = httpd_start(&server, &config); e != ESP_OK) return why = esp_err_to_name(e), false;
-    // The live camera's WebSocket first: handlers are matched in the order they were registered.
-    httpd_uri_t live = {};
-    live.uri = kLiveUri;
-    live.method = HTTP_GET;
-    live.handler = live_socket;
-    live.user_ctx = &web;
-    live.is_websocket = true;
-    if (const esp_err_t e = httpd_register_uri_handler(server, &live); e != ESP_OK) return why = esp_err_to_name(e), false;
-    for (const httpd_method_t method : {HTTP_GET, HTTP_POST, HTTP_PUT, HTTP_DELETE}) {
-        httpd_uri_t uri = {};
-        uri.uri = "/*";
-        uri.method = method;
-        uri.handler = answer;
-        uri.user_ctx = &web;
-        if (const esp_err_t e = httpd_register_uri_handler(server, &uri); e != ESP_OK) return why = esp_err_to_name(e), false;
-    }
+    if (!register_handlers(server, plain_site, why)) return false;
     ESP_LOGI(TAG, "the settings page answers on port %d", config.server_port);
     return true;
 }

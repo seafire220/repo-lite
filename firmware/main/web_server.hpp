@@ -4,6 +4,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "lite/core/web.hpp"
 
@@ -14,5 +15,9 @@ core::Web::Page page_files();
 
 // Answers the page on port 80 from now on; false (and why) when the server could not start.
 bool start_web(core::Web& web, std::string& why);
+
+// The live camera's HTTPS (Standard's tls.py): gives `web` what it needs to serve the phone's pages on port 443 over
+// a certificate made on the device (kept in `folder`, on the card), while the owner has the live camera on.
+void offer_https(core::Web& web, std::string folder);
 
 }  // namespace lite::firmware

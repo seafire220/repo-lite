@@ -266,7 +266,11 @@ HttpResponse Web::handle(const HttpRequest& r) {
     } else {
         bool blocked = false;
         const bool api = r.path.rfind("/api/", 0) == 0;
-        if (api || r.path.rfind("/r/", 0) == 0) {
+        if (r.phone_only && r.path.rfind("/r", 0) != 0 && r.path.rfind("/static/", 0) != 0 && r.path.rfind("/licences", 0) != 0) {
+            out = text(404, "not found");   // the device's own HTTPS serves the phone's recorder alone
+            blocked = true;
+        }
+        if (!blocked && (api || r.path.rfind("/r/", 0) == 0)) {
             // (A phone recording a gesture needs no login: its link's one-time code stands for one.)
             const bool reading = r.method == "GET" || r.method == "HEAD";
             auto header = r.headers.find("x-companion");
@@ -377,7 +381,14 @@ std::vector<std::string> Web::phone_links(const HttpRequest& r) {
         name = host.substr(0, colon);
         port = host.substr(colon + 1);
     }
-    const std::string suffix = !port.empty() && port != "80" ? ":" + port : "";
+    std::string scheme = "http", suffix = !port.empty() && port != "80" ? ":" + port : "";
+    {
+        std::lock_guard lock(tls_mutex_);   // over the device's own HTTPS while the live camera is on
+        if (tls_on_) {
+            scheme = "https";
+            suffix = tls_port_ == 443 ? "" : ":" + std::to_string(tls_port_);
+        }
+    }
     std::vector<std::string> names;
     if (device_.lan_address)
         if (std::string a = device_.lan_address(); !a.empty()) names.push_back(a);
@@ -385,7 +396,7 @@ std::vector<std::string> Web::phone_links(const HttpRequest& r) {
     if (names.empty()) names.push_back("192.168.4.1");   // the board's own network, while it is set up
     std::stable_partition(names.begin(), names.end(), [](const std::string& n) { return !local_name(n); });
     std::vector<std::string> out;
-    for (const auto& n : names) out.push_back("http://" + n + suffix);
+    for (const auto& n : names) out.push_back(scheme + "://" + n + suffix);
     return out;
 }
 
@@ -407,19 +418,58 @@ Value Web::live_status() {
         app.set("error", Value::make_string(app_error_));
         app.set("port", Value::make_number(which == "ifm" ? phone_apps::kIfmPort : phone_apps::kVtsPort));
     }
-    // The device's own HTTPS for the phone's live camera (Standard's tls.py): not on Lite yet.
-    Value https = Value::make_object();
-    https.set("on", Value::make_bool(false));
-    https.set("port", Value());
-    https.set("error", Value::make_string(tls_error_));
-    https.set("fingerprint", Value::make_string(""));
-    https.set("available", Value::make_bool(false));
+    // The device's own HTTPS for the phone's live camera (Standard's tls.py).
+    Value secure = Value::make_object();
+    {
+        std::lock_guard lock(tls_mutex_);
+        secure.set("on", Value::make_bool(tls_on_));
+        secure.set("port", tls_on_ ? Value::make_number(tls_port_) : Value());
+        secure.set("error", Value::make_string(tls_error_));
+        secure.set("fingerprint", Value::make_string(tls_on_ ? crypto::certificate_fingerprint(tls_cert_) : ""));
+        secure.set("available", Value::make_bool(static_cast<bool>(https.start)));
+    }
     Value v = Value::make_object();
     v.set("camera", settings["camera"]);
-    v.set("https", std::move(https));
+    v.set("https", std::move(secure));
     v.set("app", std::move(app));
     v.set("live", live_->status());
     return v;
+}
+
+bool Web::start_tls(std::string& why) {
+    // Serve the phone's recorder over the device's own HTTPS (for its live camera), naming its home address.
+    std::lock_guard lock(tls_mutex_);
+    if (tls_on_) return true;
+    if (!https.start) return why = "this device does not offer the live camera", false;
+    std::vector<std::string> addresses;
+    if (device_.lan_address)
+        if (std::string a = device_.lan_address(); !a.empty()) addresses.push_back(a);
+    std::string certificate;
+    int port = 0;
+    if (!https.start(addresses, certificate, port, why)) return false;
+    tls_on_ = true;
+    tls_port_ = port;
+    tls_cert_ = std::move(certificate);
+    tls_error_.clear();
+    return true;
+}
+
+void Web::stop_tls() {
+    std::lock_guard lock(tls_mutex_);
+    if (!tls_on_) return;
+    if (https.stop) https.stop();
+    tls_on_ = false;
+    tls_port_ = 0;
+}
+
+void Web::start() {
+    // Standard's on_startup: the live camera's HTTPS again, if the owner left it on.
+    if (!day::truthy(device_.settings.get()["live"].find("camera"), false)) return;
+    std::string why;
+    if (!start_tls(why)) {
+        std::lock_guard lock(tls_mutex_);
+        tls_error_ = why;
+    }
 }
 
 void Web::stop_app() {
@@ -863,13 +913,21 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
         if (const Value* mirror = changes.find("mirror")) live_->set_mirror(day::truthy(mirror, false));
         if (const Value* flip = changes.find("flip")) live_->set_flip(day::truthy(flip, false));
         if (const Value* camera = changes.find("camera"); camera && camera->is_bool() && camera->boolean()) {
-            // The live camera needs the device's own HTTPS (Standard's tls.py), which Lite does not offer yet.
-            tls_error_ = "this device does not offer the live camera";
-            Value off = Value::make_object(), group = Value::make_object();
-            group.set("camera", Value::make_bool(false));
-            off.set("live", std::move(group));
-            device_.settings.update(off, merged, problem);
-            return text(503, "the live camera could not start: " + tls_error_);
+            // The live camera: the device's own HTTPS started (its certificate made the first time).
+            std::string failed;
+            if (!start_tls(failed)) {
+                {
+                    std::lock_guard lock(tls_mutex_);
+                    tls_error_ = failed;
+                }
+                Value off = Value::make_object(), group = Value::make_object();
+                group.set("camera", Value::make_bool(false));
+                off.set("live", std::move(group));
+                device_.settings.update(off, merged, problem);
+                return text(503, "the live camera could not start: " + failed);
+            }
+        } else if (camera && camera->is_bool()) {
+            stop_tls();
         }
         live_changed();
         return reply(live_status());

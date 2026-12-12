@@ -2,9 +2,9 @@
 # settings page has a style.css of its own.
 configure_file(${CMAKE_CURRENT_LIST_DIR}/../../shared/core/companion/console/style.css ${CMAKE_CURRENT_BINARY_DIR}/record.css
                COPYONLY)
-idf_component_register(SRCS "main.cpp" "web_server.cpp"
+idf_component_register(SRCS "main.cpp" "web_server.cpp" "tls.cpp"
                        INCLUDE_DIRS "."
-                       REQUIRES lite esp_timer esp_lcd esp_http_server lwip
+                       REQUIRES lite esp_timer esp_lcd esp_http_server esp_https_server mbedtls lwip
                        EMBED_FILES "../../fixtures/fixture-small.lpup"
                                    "../../shared/stage/motions/library.json"
                        # The settings page (core/page) and the licences' notices it shows (docs/05-licences.md).

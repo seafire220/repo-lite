@@ -7,7 +7,7 @@ licence texts) ship with the device, as Standard's do (its docs/34-licences.md);
 
 | Part | Licence | What it asks |
 |---|---|---|
-| ESP-IDF (Espressif's framework: FreeRTOS, drivers, networking, its web server for the settings page, TLS) | Apache-2.0 (FreeRTOS: MIT; lwIP: BSD-3-Clause; mbedTLS: Apache-2.0) | Keep the notices; state changes to its files (we make none) |
+| ESP-IDF (Espressif's framework: FreeRTOS, drivers, networking, its web servers for the settings page and the live camera's HTTPS, TLS and the certificate the device makes for it, through mbedTLS) | Apache-2.0 (FreeRTOS: MIT; lwIP: BSD-3-Clause; mbedTLS: Apache-2.0) | Keep the notices; state changes to its files (we make none) |
 | Waveshare's board package for the 7B (`waveshare/esp32_p4_wifi6_touch_lcd_7b`) | Apache-2.0 | Keep the notices |
 | The screen's driver (`espressif/esp_lcd_ek79007`) | Apache-2.0 | Keep the notices |
 | The touch driver (`espressif/esp_lcd_touch_gt911`) | Apache-2.0 | Keep the notices |
@@ -39,6 +39,7 @@ owner's own work, but for the towns (GeoNames', above).
 | Part | Licence | Where |
 |---|---|---|
 | stb_image, stb_image_write | MIT (or public domain) | `host/` (the Linux runner and tests) |
+| OpenSSL (libssl, libcrypto) | Apache-2.0 | `host/` (`lite-host serve`'s HTTPS for the live camera, and the certificate it makes; the board does the same with ESP-IDF's mbedTLS) |
 | libcurl | curl's licence (MIT-style) | `host/` (`lite-host serve`'s way to the AI services on a computer; the board's own HTTP client does it there) |
 | Playwright and its Chromium | Apache-2.0, BSD-3-Clause | `tools/check_page/` (the settings page's check in a browser, on a computer and in CI) |
 | The test recordings (`fixtures/speech/`), spoken by the Kokoro voice | Apache-2.0 (the voice) | `tests/` only |

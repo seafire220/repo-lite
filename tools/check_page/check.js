@@ -12,7 +12,7 @@
 //   node tools/check_page/check.js http://127.0.0.1:8085 fixtures/characters/good.char OUT_DIR [NAME] [SCALE]
 //
 // OUT_DIR gets a picture of each step. NAME is the character's name in its file ("Test Character" by default).
-const { chromium } = require("playwright");
+const { chromium, devices } = require("playwright");
 const fs0 = require("fs");
 const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4], who = process.argv[5] || "Test Character", scale = Number(process.argv[6] || 1);
 (async () => {
@@ -258,7 +258,6 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await page.waitForFunction(() => document.querySelector("#rec-qr").complete && document.querySelector("#rec-qr").naturalWidth > 0);
   await page.screenshot({ path: shots + "/7b-phone-link.png", fullPage: true });
   // Standard's recorder page, opened on a phone (the link on this computer: the address the page itself used).
-  const { devices } = require("playwright");
   const phoneContext = await browser.newContext({ ...devices["Pixel 7"] });
   const phonePage = await phoneContext.newPage();
   phonePage.on("pageerror", (e) => problems.push("recorder page error: " + e.message));
@@ -314,8 +313,6 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
     vts.send(JSON.stringify({ FaceFound: true, Rotation: { x: 2, y: 20 * Math.sin(yaw), z: 1 },
                               BlendShapes: [{ k: "JawOpen", v: 0.3 }, { k: "MouthSmileLeft", v: 0.5 }] }), sendTo, "127.0.0.1");
   }, 16);
-  await expectText("#live-camera-msg", "This device cannot offer it.");
-  if (!(await page.isDisabled("#live-camera"))) problems.push("the live camera can be turned on, which Lite cannot do yet");
   await page.fill("#app-address", "127.0.0.1");
   await page.click("#btn-app-connect");
   await expectText("#live-status", "The character is copying you, from VTube Studio or MeowFace (");
@@ -331,6 +328,36 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await page.waitForSelector("#live-tools", { state: "hidden" });
   clearInterval(sending);
   vts.close();
+
+  step("animation: the live camera's HTTPS");
+  // On: this computer makes its certificate (OpenSSL), and the recorder's link starts with https.
+  await page.click("#live-camera-box > summary");
+  await page.check("#live-camera");
+  await expectText("#live-camera-msg", "On: the recorder's link now starts with https.", 30000);
+  await expectText("#live-fingerprint", "its certificate's SHA-256 fingerprint begins ");
+  await page.click("#btn-rec-start");
+  await page.waitForSelector("#rec-box:not([hidden])");
+  const secureLink = await page.getAttribute("#rec-link", "href");
+  if (!/^https:\/\/127\.0\.0\.1:8443\/r\/[A-Z2-9]{6}$/.test(secureLink)) problems.push("the link is not over https: " + secureLink);
+  // The phone opens it (past the warning a self-signed certificate brings): the recorder, with the live camera.
+  const securePhone = await browser.newContext({ ...devices["Pixel 7"], ignoreHTTPSErrors: true });
+  const sp = await securePhone.newPage();
+  sp.on("pageerror", (e) => problems.push("recorder page error over https: " + e.message));
+  await sp.goto(secureLink);
+  await sp.waitForFunction((w) => document.querySelector("#for").textContent === "for " + w, who);
+  await sp.waitForSelector("#live:not([hidden])");
+  await sp.screenshot({ path: shots + "/7f-recorder-https.png" });
+  // Over it, the phone's pages alone: not the settings page, not its API.
+  for (const path of ["/", "/api/status", "/api/live"])
+    if ((await securePhone.request.get("https://127.0.0.1:8443" + path)).status() !== 404) problems.push(path + " answers over the live camera's HTTPS");
+  await securePhone.close();
+  // Off again: the links are plain.
+  await page.uncheck("#live-camera");
+  await page.waitForFunction(() => document.querySelector("#live-camera-msg").textContent === "");
+  await page.click("#btn-rec-new");
+  await page.waitForFunction(() => document.querySelector("#rec-link").href.startsWith("http://"));
+  await page.click("#btn-rec-end");
+  await page.waitForSelector("#rec-box", { state: "hidden" });
 
   step("a backup, downloaded and restored");
   await page.click('#tabs button[data-tab="device"]');

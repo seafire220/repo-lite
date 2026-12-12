@@ -145,6 +145,60 @@ void random_bytes(std::span<uint8_t> out) {
 #endif
 }
 
+bool base64_decode(std::string_view text, std::string& out) {
+    out.clear();
+    uint32_t bits = 0;
+    int count = 0, padding = 0;
+    for (char c : text) {
+        int v = -1;
+        if (c >= 'A' && c <= 'Z') v = c - 'A';
+        else if (c >= 'a' && c <= 'z') v = c - 'a' + 26;
+        else if (c >= '0' && c <= '9') v = c - '0' + 52;
+        else if (c == '+') v = 62;
+        else if (c == '/') v = 63;
+        else if (c == '=') {
+            ++padding;
+            continue;
+        } else {
+            continue;   // line ends and spaces
+        }
+        if (padding) return false;   // nothing after the padding
+        bits = (bits << 6) | static_cast<uint32_t>(v);
+        if (++count == 4) {
+            out += static_cast<char>((bits >> 16) & 0xff);
+            out += static_cast<char>((bits >> 8) & 0xff);
+            out += static_cast<char>(bits & 0xff);
+            bits = 0;
+            count = 0;
+        }
+    }
+    if (count == 1) return false;
+    if (count == 2) out += static_cast<char>((bits >> 4) & 0xff);
+    if (count == 3) {
+        out += static_cast<char>((bits >> 10) & 0xff);
+        out += static_cast<char>((bits >> 2) & 0xff);
+    }
+    return true;
+}
+
+std::string certificate_fingerprint(std::string_view pem) {
+    constexpr std::string_view begin = "-----BEGIN CERTIFICATE-----", end = "-----END CERTIFICATE-----";
+    const size_t from = pem.find(begin), to = pem.find(end);
+    std::string der;
+    if (from == std::string_view::npos || to == std::string_view::npos || to < from ||
+        !base64_decode(pem.substr(from + begin.size(), to - from - begin.size()), der) || der.empty())
+        return "";
+    const Digest digest = sha256(der);
+    static const char* digits = "0123456789ABCDEF";
+    std::string out;
+    for (size_t i = 0; i < digest.size(); ++i) {
+        if (i) out += ':';
+        out += digits[digest[i] >> 4];
+        out += digits[digest[i] & 15];
+    }
+    return out;
+}
+
 std::string random_token(size_t bytes) {
     std::string raw(bytes, '\0');
     random_bytes(std::span<uint8_t>(reinterpret_cast<uint8_t*>(raw.data()), raw.size()));
