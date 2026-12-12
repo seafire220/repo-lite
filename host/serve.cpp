@@ -359,6 +359,7 @@ int serve(int argc, char** argv) {
     parts.font = font;
     parts.font_bold = font_bold;
     parts.shelf = &shelf;
+    parts.card = LITE_ROOT "/card";   // what goes on the microSD card: the built-in backgrounds
     core::Device device(std::move(parts));
     core::Web web(device, data, [&](const std::string& name, std::string& body) {
         if (name == "licences.txt") return lite::host::read_text(licences, body);

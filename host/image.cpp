@@ -52,6 +52,12 @@ bool write_png(const std::string& path, const Picture& picture) {
     return stbi_write_png(path.c_str(), picture.width, picture.height, 4, bytes.data(), picture.width * 4) != 0;
 }
 
+bool write_jpeg_bytes(int width, int height, const std::vector<uint8_t>& rgb, std::string& out) {
+    out.clear();
+    auto put = [](void* context, void* data, int size) { static_cast<std::string*>(context)->append(static_cast<const char*>(data), static_cast<size_t>(size)); };
+    return stbi_write_jpg_to_func(put, &out, width, height, 3, rgb.data(), 90) != 0;
+}
+
 Difference compare(const Picture& a, const Picture& b, int far) {
     Difference d;
     if (a.width != b.width || a.height != b.height || a.pixels.empty()) {

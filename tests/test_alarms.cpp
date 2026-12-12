@@ -2,8 +2,11 @@
 // stand-in services and the ringing's waits made short: asked for in a reply, kept across a restart, said by the
 // character in the model's words then in fixed lines, again until answered (by speaking, or the button), cancelled.
 // And speaking first: someone heard in the room, greeted with good morning or after a while apart, as Standard's;
-// and the clock over the character, captions, and the screen asleep at night, as Standard's device.py shows them.
+// and the clock over the character, captions, and the screen asleep at night, as Standard's device.py shows them;
+// and the picture behind the character: by the time of day, the owner's photos in turn while nobody is talking, a
+// special day's festive picture.
 #include <algorithm>
+#include <cmath>
 #include <atomic>
 #include <filesystem>
 
@@ -86,6 +89,7 @@ struct AlarmRig {
         stage.set_send(lines.sender());
         secrets = std::make_unique<FileSecrets>(folder + "/secrets.json");
         Device::Parts parts{folder + "/data", secrets.get(), &net, &speaker, &stage, nullptr};
+        parts.card = check::fixture("../card");   // the built-in backgrounds, as on the card
         if (overlays) {
             parts.font = font;
             parts.font_bold = font_bold;
@@ -419,5 +423,74 @@ TEST(alarms_the_clock_captions_and_the_screen_at_night) {
     rig.device->changed();
     settle(rig);
     CHECK(!rig.device->overlays()->shown("mic-off") && overlay_lines(rig, "mic-off").back().empty());
+}
+
+namespace {
+
+// The picture the stage was last told to draw behind the character (its file's name), and the whole of it.
+Value last_background(AlarmRig& rig) {
+    Value last;
+    for (const auto& line : rig.lines.all()) {
+        Value v;
+        if (json::parse(line, v) && v.find("background")) last = v["background"];
+    }
+    return last;
+}
+std::string picture_of(const Value& spec) {
+    if (!spec.is_object()) return "";
+    const std::string p = spec["path"].string();
+    const size_t slash = p.rfind('/'), dot = p.rfind('.');
+    return p.substr(slash + 1, dot - slash - 1);
+}
+
+}  // namespace
+
+TEST(alarms_the_picture_behind_and_the_photo_frame) {
+    AlarmRig rig("lite-alarms-backgrounds");
+    std::string why;
+    Value change, merged;
+    // As it comes: by the time of day (07:00, morning: the soft morning picture), told to the stage as Standard tells it.
+    CHECK(rig.device->show_background(true));
+    Value spec = last_background(rig);
+    CHECK(picture_of(spec) == "dawn" && spec["dim"].number() == 0 && spec["parallax"].number() == 1);
+    CHECK(!rig.device->show_background());   // the same picture: not told again
+    rig.now = 1796659200;   // 16:00: the afternoon's clear sky, at the next step while nobody is talking
+    CHECK(rig.device->background_step(rig.now) && picture_of(last_background(rig)) == "day");
+    // The owner's pictures, one after another (every five minutes), only while nobody is talking.
+    std::vector<uint8_t> px(640 * 480 * 3, 100);
+    std::string jpeg, first, second;
+    REQUIRE(host::write_jpeg_bytes(640, 480, px, jpeg));
+    REQUIRE(rig.device->backgrounds().add(jpeg, "Beach", 1, first, why));
+    REQUIRE(rig.device->backgrounds().add(jpeg, "Garden", 2, second, why));
+    REQUIRE(json::parse("{\"background\":{\"choice\":\"photos\",\"every\":5}}", change) && rig.device->settings.update(change, merged, why));
+    rig.device->changed();
+    const std::string shown = picture_of(last_background(rig));
+    CHECK(shown == first || shown == second);
+    rig.now += 300;
+    CHECK(rig.device->background_step(rig.now));
+    const std::string next = picture_of(last_background(rig));
+    CHECK((next == first || next == second) && next != shown);
+    rig.device->button();   // listening: someone is talking with it
+    rig.now += 300;
+    CHECK(!rig.device->background_step(rig.now) && picture_of(last_background(rig)) == next);
+    rig.device->button();
+    CHECK(rig.device->background_step(rig.now) && picture_of(last_background(rig)) == shown);
+    // A special day (the owner's birthday): its festive picture all day; none at all if the owner chose none.
+    REQUIRE(json::parse("{\"owner\":{\"birthday\":\"12-07\"}}", change) && rig.device->settings.update(change, merged, why));
+    rig.device->changed();
+    CHECK(picture_of(last_background(rig)) == "party");
+    REQUIRE(json::parse("{\"background\":{\"choice\":\"none\"}}", change) && rig.device->settings.update(change, merged, why));
+    rig.device->changed();
+    CHECK(last_background(rig).is_null());
+    // A character's own choice wins over the device's.
+    REQUIRE(json::parse("{\"background\":{\"choice\":\"room\",\"dim\":0.3},\"special_days\":{\"festive\":false}}", change));
+    Value own = Value::make_object();
+    own.set("background", change["background"]);
+    rig.device->characters.set_device_settings(rig.device->active_id(), own);
+    REQUIRE(json::parse("{\"background\":{\"choice\":\"auto\"},\"special_days\":{\"festive\":false}}", change) &&
+            rig.device->settings.update(change, merged, why));
+    rig.device->changed();
+    spec = last_background(rig);
+    CHECK(picture_of(spec) == "room" && std::abs(spec["dim"].number() - 0.3) < 1e-12);   // (near: x87 builds)
 }
 

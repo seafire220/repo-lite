@@ -1,6 +1,7 @@
 # The core: the conversation, the speech planner and memory. Nothing here is board-specific.
 add_library(lite_core STATIC
   src/lite/core/audio.cpp
+  src/lite/core/backgrounds.cpp
   src/lite/core/backup.cpp
   src/lite/core/characters.cpp
   src/lite/core/conversation.cpp

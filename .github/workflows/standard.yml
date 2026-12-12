@@ -76,5 +76,10 @@ jobs:
       - name: The pictures over the character's recording (captions, hints, the clock, the weather's pictures)
         run: python tools/record_standard/record_overlays.py main-project --check
 
+      - name: The built-in backgrounds (card/backgrounds/) and how Standard chooses them
+        run: |
+          python tools/record_standard/record_backgrounds.py main-project --check
+          python tools/record_standard/record_backgrounds_rules.py main-project --check
+
       - name: The animation director's recording
         run: python tools/record_standard/record_director.py main-project --check

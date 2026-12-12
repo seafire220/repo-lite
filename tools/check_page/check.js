@@ -1,9 +1,10 @@
 // The settings page in a browser, step by step as an owner uses it: set a password, add a character, write its
-// persona with the guided form, choose and test the AI services, talk, look at the memory, set up the day (the
-// weather with its key and town, a wake-up, an alarm tried and stopped, good morning, the clock), change the device's
-// settings (speaking first, captions, the screen at night among them), download a backup and restore it, change the
-// password, log out and in, and fit a phone's screen. Against lite-host serve --stand-in (docs/07, "Trying the
-// settings page on a computer"); CI runs it (.github/workflows/page.yml).
+// persona with the guided form, choose a background and add a picture of their own, choose and test the AI services,
+// talk, look at the memory, set up the day (the weather with its key and town, a wake-up, an alarm tried and
+// stopped, good morning, the clock, the photo frame), change the device's settings (speaking first, captions, the
+// screen at night among them), download a backup and restore it, change the password, log out and in, and fit a
+// phone's screen. Against lite-host serve --stand-in (docs/07, "Trying the settings page on a computer"); CI runs it
+// (.github/workflows/page.yml).
 //
 //   node tools/check_page/check.js http://127.0.0.1:8085 fixtures/characters/good.char OUT_DIR [NAME] [SCALE]
 //
@@ -53,6 +54,24 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await expectText("#edit-msg", "Written and saved");
   const persona = await page.inputValue("#edit-persona");
   if (!persona.includes("You like: tea and stars") || !persona.includes("## Greeting\n\nOh, hello!")) problems.push("persona not written: " + persona);
+
+  step("backgrounds and the photo frame");
+  await page.waitForSelector('#bg-grid button[data-picture="night"]');
+  await page.click('#bg-grid button[data-picture="night"]');
+  await page.waitForSelector('#bg-grid .bg-item.on button[data-picture="night"]');
+  // A picture of the owner's: one of the built-in ones, 1080 by 1920, turned into the device's JPEG in the browser.
+  const own = require("path").join(require("path").dirname(charFile), "..", "..", "card", "backgrounds", "sunset.jpg");
+  await page.setInputFiles("#bg-file", own);
+  await page.waitForSelector('#bg-grid .bg-item.on button[data-picture^="my_sunset_"]', { timeout: 20000 });
+  const thumbOk = await page.evaluate(async () => {
+    const id = document.querySelector('#bg-grid .bg-item.on button').dataset.picture;
+    const r = await fetch("/api/backgrounds/" + id + "/thumb", { headers: { "X-Companion": "1" } });
+    return r.ok && r.headers.get("Content-Type") === "image/jpeg";
+  });
+  if (!thumbOk) problems.push("the owner's picture is not kept as a JPEG");
+  await page.selectOption("#char-bg", "room");
+  await page.waitForTimeout(300);
+  if (await page.textContent("#char-bg-msg")) problems.push("the character's background: " + await page.textContent("#char-bg-msg"));
   await page.screenshot({ path: shots + "/2-characters.png", fullPage: true });
 
   step("the AI services");
@@ -118,6 +137,7 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await page.uncheck("#day-morning");
   await page.selectOption("#day-clock", "idle");
   await page.selectOption("#day-hours", "24");
+  await page.selectOption("#day-every", "5");
   await page.click("#btn-day-weather-check");
   await expectText("#day-weather-msg", "The character would say: The weather in Perth", 20000);
   await expectText("#day-next", "Next wake-up:");
@@ -133,8 +153,10 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await page.click('#tabs button[data-tab="device"]');
   const settingsNow = () => page.evaluate(async () => (await fetch("/api/settings", { headers: { "X-Companion": "1" } })).json());
   if ((await settingsNow()).speak_first.morning !== false) problems.push("good morning, turned off on Your day, was not kept");
-  const clock = (await settingsNow()).clock;
+  const dayKept = await settingsNow(), clock = dayKept.clock;
   if (clock.show !== "idle" || clock.hours !== "24" || clock.weather !== true) problems.push("the clock was not kept: " + JSON.stringify(clock));
+  if (dayKept.background.every !== 5 || !dayKept.background.choice.startsWith("my_sunset_"))
+    problems.push("the photo frame was not kept: " + JSON.stringify(dayKept.background));
   await page.check("#dev-speak-first");
   await page.selectOption("#dev-speak-after", "8");
   await page.fill("#dev-quiet-from", "23");

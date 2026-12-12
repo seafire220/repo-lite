@@ -431,3 +431,44 @@ TEST(web_backs_up_what_the_owner_made_and_puts_it_on_another_device) {
     CHECK(skipped[0].string() == "settings: timezone must be a time zone's name, such as Australia/Perth");
     CHECK(b.json_of(b.call("GET", "/api/settings"))["timezone"].string() == "Australia/Perth");
 }
+
+TEST(web_backgrounds_as_standards_are) {
+    Bench b("lite-web-backgrounds");
+    REQUIRE(b.call("POST", "/api/setup", "{\"password\":\"long enough\"}").status == 200);
+    REQUIRE(b.call("POST", "/api/characters?replace=1", character_file("good.char")).status == 200);
+    // Every choice, with the device's own (the time of day, as it comes).
+    Value list = b.json_of(b.call("GET", "/api/backgrounds"));
+    CHECK(list["default"]["choice"].string() == "auto" && list["active"].string() == "test-character");
+    CHECK(list["pictures"].size() == 3 + 8 + 6 && list["pictures"][3]["id"].string() == "studio");
+    // A picture of the owner's (as the page sends it: a JPEG made in the browser), then chosen.
+    std::vector<uint8_t> px(800 * 600 * 3, 140);
+    std::string jpeg;
+    REQUIRE(host::write_jpeg_bytes(800, 600, px, jpeg));
+    const auto added = b.call("POST", "/api/backgrounds?title=The%20garden", jpeg);
+    REQUIRE(added.status == 200);
+    const std::string id = b.json_of(added)["added"].string();
+    CHECK(id.rfind("my_the_garden_", 0) == 0 && b.json_of(added)["pictures"].size() == 18);
+    const auto thumb = b.call("GET", "/api/backgrounds/" + id + "/thumb");
+    CHECK(thumb.status == 200 && thumb.type == "image/jpeg" && thumb.body == jpeg);
+    CHECK(b.call("GET", "/api/backgrounds/nonsense/thumb").body == "no such background");
+    CHECK(b.call("POST", "/api/backgrounds", "not a picture").status == 400);
+    const auto chosen = b.call("PUT", "/api/backgrounds/default", "{\"choice\":\"photos\",\"dim\":0.3,\"every\":5}");
+    REQUIRE(chosen.status == 200);
+    CHECK(b.json_of(chosen)["default"]["choice"].string() == "photos" && b.json_of(chosen)["default"]["every"].number() == 5);
+    CHECK(b.call("PUT", "/api/backgrounds/default", "{\"choice\":\"mars\"}").body == "there is no background called mars");
+    CHECK(b.call("PUT", "/api/backgrounds/default", "{\"dim\":2}").status == 400);
+    // A character's own.
+    CHECK(b.json_of(b.call("GET", "/api/characters/test-character/background"))["choice"].string() == "default");
+    const auto own = b.call("PUT", "/api/characters/test-character/background", "{\"choice\":\"room\",\"dim\":0.2}");
+    CHECK(own.status == 200 && b.json_of(own)["choice"].string() == "room");
+    const Value back = b.json_of(b.call("GET", "/api/characters/test-character/background"));
+    CHECK(back["choice"].string() == "room" && std::abs(back["dim"].number() - 0.2) < 1e-12);   // (near: x87 builds)
+    CHECK(b.call("PUT", "/api/characters/test-character/background", "{\"choice\":\"mars\"}").body == "there is no background called mars");
+    CHECK(b.call("PUT", "/api/characters/test-character/background", "{\"dim\":0.9}").body == "dim is a number from 0 to 0.8");
+    CHECK(b.call("GET", "/api/characters/nobody/background").status == 404);
+    // Removed: gone; a built-in one cannot be.
+    CHECK(b.call("DELETE", "/api/backgrounds/" + id).status == 200);
+    CHECK(b.json_of(b.call("GET", "/api/backgrounds"))["pictures"].size() == 17);
+    CHECK(b.call("DELETE", "/api/backgrounds/studio").body == "no such background of yours");
+}
+

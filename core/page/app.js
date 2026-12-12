@@ -230,8 +230,138 @@ $("say-form").addEventListener("submit", async (e) => {
 });
 
 // ----- characters
+// ----- backgrounds: the picture behind the characters (Standard's page, as it is)
+let backgroundsInfo = null;
+
+async function loadBackgrounds() {
+  backgroundsInfo = await api("GET", "/api/backgrounds");
+  showBackgrounds();
+}
+
+function showBackgrounds() {
+  const info = backgroundsInfo;
+  if (!info) return;
+  const grid = $("bg-grid");
+  grid.replaceChildren();
+  let festiveShown = false;
+  for (const p of info.pictures) {
+    if (p.kind === "festive" && !festiveShown) {
+      const heading = document.createElement("div");
+      heading.className = "bg-group";
+      text(heading, "Festive (shown by themselves on special days, if you like: Your day tab)");
+      grid.append(heading);
+      festiveShown = true;
+    }
+    const item = document.createElement("div");
+    item.className = "bg-item" + (p.id === info.default.choice ? " on" : "");
+    const pick = document.createElement("button");
+    pick.type = "button";
+    pick.title = p.title;
+    pick.dataset.picture = p.id;
+    if (p.kind === "special") {
+      const swatch = document.createElement("span");
+      swatch.className = "bg-swatch bg-" + p.id;
+      pick.append(swatch);
+    } else {
+      const img = document.createElement("img");
+      img.src = "/api/backgrounds/" + p.id + "/thumb";
+      img.alt = "";
+      img.loading = "lazy";
+      pick.append(img);
+    }
+    const label = document.createElement("span");
+    label.className = "bg-title";
+    text(label, p.id === "auto" ? "With the time of day" : p.id === "none" ? "None" : p.id === "photos" ? "Your pictures, in turn" : p.title);
+    pick.append(label);
+    pick.addEventListener("click", () => setBackgroundDefault({ choice: p.id }));
+    item.append(pick);
+    if (p.kind === "yours") {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "small secondary bg-remove";
+      text(remove, "Remove");
+      remove.addEventListener("click", () => removeBackground(p));
+      item.append(remove);
+    }
+    grid.append(item);
+  }
+  $("bg-dim").value = info.default.dim || 0;
+  $("bg-parallax").checked = info.default.parallax !== false;
+  const select = $("char-bg");
+  const keep = select.value;
+  select.replaceChildren(new Option("The same as the others", "default"));
+  for (const p of info.pictures) select.add(new Option(p.id === "auto" ? "Changes with the time of day" : p.title, p.id));
+  select.value = keep || "default";
+}
+
+async function setBackgroundDefault(changes) {
+  try {
+    backgroundsInfo = await api("PUT", "/api/backgrounds/default", changes);
+    showBackgrounds();
+    text($("bg-msg"), "");
+  } catch (e) { text($("bg-msg"), e.message); }
+}
+
+// What Standard's device does to a picture with Pillow, done here (the device has nothing of the kind): turned
+// upright, no larger than 1920 pixels on its longest side, anything see-through on Standard's dark colour, kept as a
+// JPEG of quality 88 with nothing of the camera's in it.
+async function pictureForDevice(file) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const scale = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height));
+  const w = Math.max(1, Math.round(bitmap.width * scale)), h = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#101014";
+  ctx.fillRect(0, 0, w, h);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("the picture could not be read"))), "image/jpeg", 0.88));
+}
+
+async function addBackground(file) {
+  text($("bg-msg"), "Adding the picture…");
+  try {
+    const title = file.name.replace(/\.[^.]*$/, "");
+    let picture;
+    try { picture = await pictureForDevice(file); } catch (e) { throw new Error("this is not a picture the browser can read: use a photo, a JPEG or a PNG"); }
+    backgroundsInfo = await api("POST", "/api/backgrounds?title=" + encodeURIComponent(title), undefined, picture);
+    await setBackgroundDefault({ choice: backgroundsInfo.added });
+  } catch (e) { text($("bg-msg"), e.message); }
+}
+
+async function removeBackground(p) {
+  if (!confirm("Remove “" + p.title + "”? Characters that used it go back to the default.")) return;
+  try {
+    backgroundsInfo = await api("DELETE", "/api/backgrounds/" + p.id);
+    showBackgrounds();
+    text($("bg-msg"), "");
+  } catch (e) { text($("bg-msg"), e.message); }
+}
+
+async function loadCharacterBackground(cid) {
+  const own = await api("GET", "/api/characters/" + cid + "/background");
+  $("char-bg").value = own.choice || "default";
+}
+
+$("bg-dim").addEventListener("change", () => setBackgroundDefault({ dim: Number($("bg-dim").value) }));
+$("bg-parallax").addEventListener("change", () => setBackgroundDefault({ parallax: $("bg-parallax").checked }));
+$("bg-file").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (file) addBackground(file);
+});
+$("char-bg").addEventListener("change", async () => {
+  try {
+    await api("PUT", "/api/characters/" + state.editing + "/background", { choice: $("char-bg").value });
+    text($("char-bg-msg"), "");
+  } catch (e) { text($("char-bg-msg"), e.message); }
+});
+
 async function refreshCharacters() {
   const data = await api("GET", "/api/characters");
+  loadBackgrounds().catch((e) => text($("bg-msg"), e.message));
   state.active = data.active;
   state.characters = data.characters;
   const list = $("char-list");
@@ -279,6 +409,7 @@ const PERSONA_QUESTIONS = ["name", "personality", "story", "relationship", "like
 async function editCharacter(c) {
   const data = await api("GET", "/api/characters/" + c.id + "/persona");
   state.editing = c.id;
+  loadCharacterBackground(c.id).catch((e) => text($("char-bg-msg"), e.message));
   text($("edit-name"), c.name);
   $("edit-persona").value = data.persona;
   $("edit-voice").value = (data.device && data.device.voice) || "";
@@ -699,6 +830,7 @@ async function loadDay() {
   $("day-clock").value = clockOpts.show || "off";
   $("day-hours").value = clockOpts.hours || "auto";
   $("day-clock-weather").checked = clockOpts.weather !== false;
+  $("day-every").value = String((s.background || {}).every || 10);
   day.place = undefined;
   $("day-place-find").hidden = true;
   $("day-repeat").checked = alarms.repeat !== false;
@@ -863,6 +995,7 @@ function dayChanges() {
     special_days: { on: $("day-special").checked, holidays: $("day-holidays").checked, dates },
     speak_first: { morning: $("day-morning").checked },
     clock: { show: $("day-clock").value, hours: $("day-hours").value, weather: $("day-clock-weather").checked },
+    background: { every: Number($("day-every").value) },
   };
   if (day.place !== undefined) changes.weather.place = day.place;
   return changes;

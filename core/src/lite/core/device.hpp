@@ -27,6 +27,7 @@
 #include "lite/core/listen.hpp"
 #include "lite/core/listening.hpp"
 #include "lite/core/llm.hpp"
+#include "lite/core/backgrounds.hpp"
 #include "lite/core/memory.hpp"
 #include "lite/core/overlays.hpp"
 #include "lite/core/net.hpp"
@@ -58,6 +59,8 @@ public:
         // the stage: without both, nothing is shown over the character.
         std::span<const uint8_t> font, font_bold;
         OverlayShelf* shelf = nullptr;
+        // The microSD card's own files (card/ in the repository): the built-in background pictures among them.
+        std::string card;
     };
     explicit Device(Parts parts);
     ~Device();
@@ -130,6 +133,13 @@ public:
     std::string screen_mode();
     // The stage's events (its "ready" when it starts again: nothing over the character, the screen lit).
     void stage_event(std::string_view line);
+    // The picture behind the character (Standard's backgrounds): the store of pictures; what the stage draws behind a
+    // character now; told to the stage when it changes (show_background), and, while nobody is talking, as the time
+    // of day or the photo frame moves on (background_step, every few seconds on the day's thread).
+    backgrounds::Store& backgrounds() { return *backgrounds_; }
+    json::Value background_spec(const std::string& id, double t);
+    bool show_background(bool force = false);
+    bool background_step(double t);
     // How bright the board's backlight is, 0 to 1 (none on a computer).
     std::function<void(double)> backlight;
     overlays::Manager* overlays() { return overlays_.get(); }
@@ -195,6 +205,9 @@ private:
     std::unique_ptr<weather::Weather> weather_;
     overlays::Fonts fonts_;
     std::unique_ptr<overlays::Manager> overlays_;
+    std::unique_ptr<backgrounds::Store> backgrounds_;
+    std::mutex background_mutex_;
+    std::optional<std::string> background_sent_;   // the spec last sent, as JSON (none: not yet)
     std::mutex screen_mutex_;   // guards what follows
     std::string screen_mode_ = "on";
     double last_activity_ = 0;

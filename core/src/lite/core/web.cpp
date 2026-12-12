@@ -511,6 +511,78 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
         return reply(v);
     }
 
+    // ----- backgrounds: a picture behind the character (Standard's routes, its words)
+    auto backgrounds_status = [&] {
+        Value v = Value::make_object();
+        v.set("default", device_.settings.get()["background"]);
+        v.set("pictures", device_.backgrounds().pictures());
+        const std::string active = device_.active_id();
+        v.set("active", active.empty() ? Value() : Value::make_string(active));
+        return v;
+    };
+    if (m == "GET" && is({"api", "backgrounds"})) return reply(backgrounds_status());
+    if (m == "GET" && is({"api", "backgrounds", "*", "thumb"})) {
+        // The picture itself (Standard makes a small one with Pillow; the page shows this one small).
+        const std::string file = device_.backgrounds().path(p[2]);
+        HttpResponse out;
+        if (file.empty() || !files::read(file, out.body)) return text(404, "no such background");
+        out.type = "image/jpeg";
+        out.headers.emplace_back("Cache-Control", "no-cache");
+        return out;
+    }
+    if (m == "POST" && is({"api", "backgrounds"})) {
+        std::string id;
+        if (!device_.backgrounds().add(r.body, query_value(r.query, "title"), now(), id, why)) return text(400, why);
+        Value v = backgrounds_status();
+        v.set("added", Value::make_string(id));
+        return reply(v);
+    }
+    if (m == "DELETE" && is({"api", "backgrounds", "*"})) {
+        if (!device_.backgrounds().remove(p[2])) return text(404, "no such background of yours");
+        device_.show_background();
+        return reply(backgrounds_status());
+    }
+    if (m == "PUT" && is({"api", "backgrounds", "default"})) {
+        if (!body_object(r, body)) return text(400, "send choice, dim and parallax");
+        Value changes = Value::make_object();
+        for (const char* k : {"choice", "dim", "parallax", "every"})
+            if (const Value* v = body.find(k)) changes.set(k, *v);
+        if (const Value* c = changes.find("choice"); c && !(c->is_string() && device_.backgrounds().known(c->string())))
+            return text(400, "there is no background called " + (c->is_string() ? c->string() : json::dump(*c)));
+        Value change = Value::make_object(), merged;
+        change.set("background", changes);
+        if (!device_.settings.update(change, merged, why)) return text(400, why);
+        device_.changed();
+        device_.show_background();
+        return reply(backgrounds_status());
+    }
+    if (is({"api", "characters", "*", "background"}) && (m == "GET" || m == "PUT")) {
+        const std::string cid = p[2];
+        const auto ids = device_.characters.ids();
+        if (std::find(ids.begin(), ids.end(), cid) == ids.end()) return text(404, "no such character");
+        if (m == "GET") {
+            const Value own = device_.characters.device_settings(cid)["background"];
+            Value v = Value::make_object();
+            v.set("choice", Value::make_string(own["choice"].is_string() && !own["choice"].string().empty() ? own["choice"].string() : "default"));
+            v.set("dim", own["dim"].is_number() ? own["dim"] : Value());
+            return reply(v);
+        }
+        if (!body_object(r, body)) return text(400, "send choice and dim");
+        const Value choice = body.find("choice") ? body["choice"] : Value::make_string("default");
+        if (!(choice.is_string() && (choice.string() == "default" || device_.backgrounds().known(choice.string()))))
+            return text(400, "there is no background called " + (choice.is_string() ? choice.string() : json::dump(choice)));
+        const Value dim = body.find("dim") ? body["dim"] : Value();
+        if (!dim.is_null() && !(dim.is_number() && dim.number() >= 0 && dim.number() <= 0.8))
+            return text(400, "dim is a number from 0 to 0.8");
+        Value bg = Value::make_object(), own = Value::make_object();
+        bg.set("choice", choice);
+        bg.set("dim", dim);
+        own.set("background", bg);
+        device_.characters.set_device_settings(cid, own);
+        if (cid == device_.active_id()) device_.show_background();
+        return reply(bg);
+    }
+
     // ----- backups: everything the owner made, in one file (keys, the password and Wi-Fi are never in it)
     if (m == "GET" && is({"api", "backup"})) {
         HttpResponse out;

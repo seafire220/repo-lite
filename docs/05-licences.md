@@ -29,6 +29,7 @@ owner's own work, but for the towns (GeoNames', above).
 
 | Part | Licence | What it asks |
 |---|---|---|
+| The built-in background pictures (`card/backgrounds/`, drawn by the main project's code and recorded from it) | The owner's own | |
 | The speech model for listening on the board (`citrinet256_noisy_int8.mmrt`): BabyTalk's conversion and fine-tuning of NVIDIA's `stt_en_citrinet_256_ls` | CC-BY-4.0 | Credit: "derived from stt_en_citrinet_256_ls by NVIDIA, licensed CC-BY-4.0; converted and fine-tuned by BabyTalk", shown with the device's notices |
 
 ## Only on a computer (never in the firmware)

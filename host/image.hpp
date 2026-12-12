@@ -19,6 +19,8 @@ bool read_png(const std::string& path, Picture& out);
 // A PNG or JPEG picture (a background, a photo).
 bool read_picture(const std::string& path, Picture& out);
 bool write_png(const std::string& path, const Picture& picture);
+// A JPEG of RGB pixels (3 bytes each), made in memory (tests' pictures to add).
+bool write_jpeg_bytes(int width, int height, const std::vector<uint8_t>& rgb, std::string& out);
 
 // How far two pictures of the same size differ: the mean difference per channel (0 to 255) and the share of
 // pixels where some channel differs by more than `far`.

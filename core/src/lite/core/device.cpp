@@ -124,6 +124,8 @@ Device::Device(Parts parts)
                 const auto [w, h] = p_.stage->screen();
                 return overlays::Screen{w, h};
             });
+    backgrounds_ = std::make_unique<backgrounds::Store>(files::join(p_.data, "backgrounds"),
+                                                        p_.card.empty() ? std::string() : files::join(p_.card, "backgrounds"));
     applied_ = settings.get();
 }
 
@@ -653,6 +655,7 @@ void Device::start() {
         last_activity_ = now();
     }
     if (overlays_ && settings.get()["microphone"]["muted"].boolean(false)) overlays_->microphone(true);
+    show_background(true);
     std::lock_guard lock(day_mutex_);
     if (!day_thread_.joinable()) day_thread_ = start_thread("day", kNetStack, [this] { day_loop(); });
 }
@@ -815,6 +818,7 @@ void Device::day_loop() {
         day_step(now());
         clock_step(now());
         screen_step(now());
+        background_step(now());
         lock.lock();
         double next = 5.0;   // the daily wake-ups are looked at every few seconds; a timer wakes it sooner
         for (const auto& [label, t] : timers_) next = std::min(next, std::max(0.05, t.due - now()));
@@ -1038,6 +1042,7 @@ void Device::stage_event(std::string_view line) {
         mode = screen_mode_;
     }
     if (mode != "on" && p_.stage) p_.stage->send("{\"screen\":" + json::quote(mode) + "}");
+    show_background(true);
     clock_step(now());
 }
 
@@ -1063,6 +1068,7 @@ void Device::settings_changed() {
         if (backlight && screen_mode() == "on") backlight(s["screen"]["brightness"].number(100) / 100.0);
         screen_step(now());
     }
+    if (differs("background") || differs("special_days") || differs("owner") || differs("active_character")) show_background();
     if (differs("clock") || differs("weather")) {
         if (differs("clock")) {
             std::lock_guard lock(screen_mutex_);
@@ -1070,6 +1076,36 @@ void Device::settings_changed() {
         }
         clock_step(now());
     }
+}
+
+// ----- the picture behind the character (Standard's show_background, background_spec, _background_step)
+
+json::Value Device::background_spec(const std::string& id, double t) {
+    const json::Value s = settings.get();
+    const json::Value own = characters.device_settings(id);
+    const std::string festive = day::festive(specials(t, id), s);
+    const std::time_t when = static_cast<std::time_t>(t);
+    std::tm local{};
+    localtime_r(&when, &local);
+    return backgrounds_->stage_spec(s, own, local.tm_hour, festive, t);
+}
+
+bool Device::show_background(bool force) {
+    const std::string id = active_id();
+    if (id.empty() || !p_.stage) return false;
+    const std::string spec = json::dump(background_spec(id, now()));
+    {
+        std::lock_guard lock(background_mutex_);
+        if (background_sent_ && *background_sent_ == spec && !force) return false;
+        background_sent_ = spec;
+    }
+    p_.stage->send("{\"background\":" + spec + "}");
+    return true;
+}
+
+bool Device::background_step(double) {
+    // Only while nobody is talking: the picture does not change under a conversation.
+    return quiet() && show_background();
 }
 
 // ----- speaking first (Standard's greet)
