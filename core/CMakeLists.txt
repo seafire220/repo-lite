@@ -4,6 +4,7 @@ add_library(lite_core STATIC
   src/lite/core/characters.cpp
   src/lite/core/conversation.cpp
   src/lite/core/crypto.cpp
+  src/lite/core/day.cpp
   src/lite/core/device.cpp
   src/lite/core/files.cpp
   src/lite/core/listen.cpp
@@ -22,6 +23,7 @@ add_library(lite_core STATIC
   src/lite/core/syllables.cpp
   src/lite/core/threads.cpp
   src/lite/core/voice.cpp
+  src/lite/core/weather.cpp
   src/lite/core/web.cpp
 )
 target_include_directories(lite_core PUBLIC src)

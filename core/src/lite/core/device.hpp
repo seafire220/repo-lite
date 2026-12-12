@@ -10,6 +10,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
@@ -22,6 +23,7 @@
 #include "lite/core/audio.hpp"
 #include "lite/core/characters.hpp"
 #include "lite/core/conversation.hpp"
+#include "lite/core/day.hpp"
 #include "lite/core/listen.hpp"
 #include "lite/core/listening.hpp"
 #include "lite/core/llm.hpp"
@@ -87,16 +89,41 @@ public:
     bool busy();
     std::string state();
 
+    // ----- the owner's day (Standard's device.py): timers and alarms asked for in a reply, daily wake-ups, and the
+    // character saying so itself, again and a little louder each time, until someone answers.
+    struct Timer {
+        std::string label;
+        double due = 0;
+        std::string kind;   // "timer" or "alarm"
+    };
+    // A timer, an alarm, or cancelling them, asked for in a reply.
+    void action(const Action& action);
+    // Ring each timer and alarm whose time has come, and each daily wake-up due (Standard's wake_step): the day's own
+    // thread does this every few seconds once started; tests call it with the time.
+    void day_step(double now);
+    // Someone answered (spoke, or pressed the button): every alarm ringing stops. Whether one was.
+    bool stop_ringing(std::string_view why = "stopped");
+    // Cancel a timer or alarm set by voice, by its label. False when there is none.
+    bool cancel_timer(const std::string& label);
+    // Ring a wake-up now, once (the settings page's "Try it"). False when one is ringing already.
+    bool try_wake_up();
+    std::vector<Timer> timers();          // set by voice, soonest first
+    std::vector<std::string> ringing();   // ringing now, or waiting to
+    day::Ringing ring_timing;             // how often and how long (Standard's; shorter in tests)
+    // What is special about today for a character (Standard's specials), and what it is told about today.
+    std::vector<day::Special> specials(double now, const std::string& id);
+    std::string today_text(double now);
+
     // Bring a character's memory up to date if anything is due (Standard's keep_memory): a conversation that is over
     // summed up with its memories, the early part of a long one, the diary. The active character's when none is
     // named. In the background, one piece of work at a time, never while the character talks, and after the model
     // failed at it not again for a while; or now, when asked to wait (tests). Besides, every character's memory is
     // looked at once a minute (Standard's memory_watch), so a conversation gone quiet is summed up on time.
     void keep_memory(const std::string& id = "", bool wait = false);
-    // Start the background work (the memory's minute watch, and a look at the active character's memory now): the
-    // board and lite-host call it once, after start-up.
-    void start() { keep_memory(); }
-    void wait();   // until what was started is over: the reply, what was heard, the memory work (tests)
+    // Start the background work (the memory's minute watch and a look at the active character's memory now; timers
+    // kept from before a restart; the day's own thread): the board and lite-host call it once, after start-up.
+    void start();
+    void wait();   // until what was started is over: the reply, what was heard, the memory work, the ringing (tests)
 
 private:
     // What talking needs, made together from the settings when first needed and let go of together when they change.
@@ -123,6 +150,30 @@ private:
     bool working_ = false, closing_ = false;
     std::atomic<bool> stopping_{false};
     std::thread worker_;
+
+    // The day's own thread (timers and wake-ups due), and the ringing's (one alarm at a time, the others waiting).
+    struct Ring {
+        std::string label, kind;
+        int times = 0;   // 0: as the settings say
+    };
+    std::mutex day_mutex_;   // guards what follows
+    std::condition_variable day_cv_, ring_cv_;
+    std::map<std::string, Timer> timers_;
+    std::deque<Ring> ring_queue_;
+    std::vector<std::string> rings_;   // ringing now, or waiting to
+    bool answered_ = false, ring_running_ = false;
+    std::thread day_thread_, ring_thread_;
+
+    void schedule(const std::string& label, double due, const std::string& kind);
+    void ring(const std::string& label, std::string kind, int times = 0);
+    void save_timers();
+    void restore_timers();
+    void day_loop();
+    void ring_loop();
+    void ring_one(const Ring& r);
+    void ring_call(const Ring& r, int attempt);
+    bool say_fixed(const std::string& line);
+    bool wait_answer(double seconds);
 
     double now() const;
     std::shared_ptr<Talk> talk(std::string& why);   // made if need be; null (and why) when it cannot be

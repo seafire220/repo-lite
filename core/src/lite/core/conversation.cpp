@@ -205,13 +205,16 @@ std::tm Conversation::local_time() const {
 }
 
 int Conversation::room(size_t used) const {
-    const int tokens = s_.llm->context() > 0 ? s_.llm->context() : 32000;
-    const int reply = s_.llm->max_tokens() > 0 ? s_.llm->max_tokens() : 400;
+    // (No model: a conversation made only to say a fixed line, as an alarm does when none is chosen.)
+    const int tokens = s_.llm && s_.llm->context() > 0 ? s_.llm->context() : 32000;
+    const int reply = s_.llm && s_.llm->max_tokens() > 0 ? s_.llm->max_tokens() : 400;
     const int fits = static_cast<int>((tokens - reply) * kCharsPerToken) - static_cast<int>(used) - 1500;
     return std::max(2000, std::min(fits, 60000));
 }
 
-double Conversation::patience() const { return s_.llm->patience() > 0 ? s_.llm->patience() : kFirstWordsTimeout; }
+double Conversation::patience() const {
+    return s_.llm && s_.llm->patience() > 0 ? s_.llm->patience() : kFirstWordsTimeout;
+}
 
 void Conversation::notice() { s_.speaker->play(tone(), 24000); }
 
@@ -221,6 +224,11 @@ Reply Conversation::respond_in(const std::shared_ptr<Active>& a, const std::stri
     stop_calming();
     Reply reply;
     reply.heard = heard;
+    if (!s_.llm) {   // one made only to say fixed lines
+        reply.error = "no language model is chosen yet";
+        end(a);
+        return reply;
+    }
     event(prompt.empty() ? "heard" : "speaking first", text_event(heard));
     s_.stage->state("thinking");
     const std::vector<std::string> gestures_now = available_gestures();

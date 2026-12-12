@@ -1,6 +1,8 @@
 #include "lite/core/device.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <ctime>
 
 #include "lite/core/crypto.hpp"
@@ -116,7 +118,15 @@ Device::~Device() {
         closing_ = true;
     }
     work_cv_.notify_all();
+    {
+        std::lock_guard lock(day_mutex_);   // (so no thread misses the news between looking and waiting)
+    }
+    day_cv_.notify_all();
+    ring_cv_.notify_all();
+    interrupt();
     if (worker_.joinable()) worker_.join();
+    if (day_thread_.joinable()) day_thread_.join();
+    if (ring_thread_.joinable()) ring_thread_.join();
     std::shared_ptr<Talk> going;
     {
         std::lock_guard lock(mutex_);
@@ -371,6 +381,8 @@ std::shared_ptr<Device::Talk> Device::talk(std::string& why) {
     c.family_safe = s["family_safe"]["on"].boolean(false);
     Talk* self = t.get();
     c.on_event = [this, self](std::string_view kind, const std::string& data) { conversation_event(self, kind, data); };
+    c.on_action = [this](const Action& a) { action(a); };
+    c.today = [this] { return today_text(now()); };
     if (s["conversation"]["web_search"].boolean(true) && str_or_empty(s["llm"]["provider"]).string() != "anthropic" &&
         !secrets().get("search").empty()) {
         c.search = [this](const std::string& query, std::vector<SearchResult>& found, const std::atomic<bool>& stop) {
@@ -406,6 +418,7 @@ void Device::conversation_event(Talk* from, std::string_view kind, const std::st
         std::lock_guard lock(from->listener_mutex);
         if (from->listener) from->listener->conversation_event(kind);
     }
+    if (kind == "heard") stop_ringing("answered");   // they spoke to it: the alarm has done its job
     emit(kind, data);
     if (kind == "replied") keep_memory();
 }
@@ -426,6 +439,15 @@ void Device::interrupt() {
 }
 
 void Device::button() {
+    if (stop_ringing()) {
+        // An alarm was ringing: it stops, and the character listens (to "five more minutes", say).
+        emit("button", "{\"did\":\"alarm stopped\"}");
+        const json::Value s = settings.get();
+        const auto t = current();
+        if (t && str_or_empty(s["listening"]["mode"]).string() != "push" && !s["microphone"]["muted"].boolean(false))
+            t->listener->listen_for_answer(ring_timing.answer);
+        return;
+    }
     std::string why;
     const auto t = talk(why);
     if (!t) {
@@ -571,8 +593,349 @@ void Device::wait() {
         t->listener->wait_heard();
         t->conversation->wait();   // what was heard may have started a reply
     }
-    std::unique_lock lock(work_mutex_);
-    work_cv_.wait(lock, [&] { return closing_ || (wanted_.empty() && !working_); });
+    {
+        std::unique_lock lock(work_mutex_);
+        work_cv_.wait(lock, [&] { return closing_ || (wanted_.empty() && !working_); });
+    }
+    std::unique_lock lock(day_mutex_);
+    ring_cv_.wait(lock, [&] { return stopping_ || (ring_queue_.empty() && !ring_running_); });
+}
+
+void Device::start() {
+    restore_timers();
+    keep_memory();
+    std::lock_guard lock(day_mutex_);
+    if (!day_thread_.joinable()) day_thread_ = start_thread("day", kNetStack, [this] { day_loop(); });
+}
+
+// ----- the owner's day: timers and alarms, daily wake-ups, ringing (Standard's device.py)
+
+namespace {
+
+std::string lower_text(std::string_view text) {
+    std::u32string t = to_u32(text);
+    for (auto& c : t) c = py_lower(c);
+    return to_utf8(t);
+}
+
+std::string event_of(std::initializer_list<std::pair<const char*, json::Value>> fields) {
+    json::Value v = json::Value::make_object();
+    for (const auto& [name, value] : fields) v.set(name, value);
+    return json::dump(v);
+}
+
+json::Value text_of(std::string_view t) { return json::Value::make_string(std::string(t)); }
+
+}  // namespace
+
+void Device::action(const Action& a) {
+    const std::string label = a.label.empty() ? a.kind : a.label;
+    if (a.kind == "timer") {
+        schedule(label, now() + a.seconds, "timer");
+    } else if (a.kind == "alarm") {
+        const size_t colon = a.time.find(':');
+        if (colon == std::string::npos) return;
+        std::tm due = [&] {
+            const std::time_t t = static_cast<std::time_t>(now());
+            std::tm tm{};
+            localtime_r(&t, &tm);
+            return tm;
+        }();
+        due.tm_hour = std::atoi(a.time.c_str());
+        due.tm_min = std::atoi(a.time.c_str() + colon + 1);
+        due.tm_sec = 0;
+        due.tm_isdst = -1;
+        double when = static_cast<double>(std::mktime(&due));
+        if (when <= now()) {
+            due.tm_mday += 1;
+            due.tm_isdst = -1;
+            when = static_cast<double>(std::mktime(&due));
+        }
+        schedule(label, when, "alarm");
+    } else if (a.kind == "cancel") {
+        std::vector<std::string> gone;
+        {
+            std::lock_guard lock(day_mutex_);
+            const std::string want = lower_text(label);
+            for (auto it = timers_.begin(); it != timers_.end();) {
+                if (lower_text(it->first).find(want) != std::string::npos) {
+                    gone.push_back(it->first);
+                    it = timers_.erase(it);
+                } else {
+                    ++it;
+                }
+            }
+        }
+        for (const auto& g : gone) emit("timer", event_of({{"label", text_of(g)}, {"did", text_of("cancelled")}}));
+    }
+    save_timers();
+}
+
+void Device::schedule(const std::string& label, double due, const std::string& kind) {
+    {
+        std::lock_guard lock(day_mutex_);
+        timers_[label] = Timer{label, due, kind};
+    }
+    emit("timer", event_of({{"label", text_of(label)}, {"due", json::Value::make_number(std::nearbyint(due))},
+                            {"type", text_of(kind)}}));
+    day_cv_.notify_all();
+}
+
+void Device::save_timers() {
+    json::Value list = json::Value::make_array();
+    {
+        std::lock_guard lock(day_mutex_);
+        for (const auto& [label, t] : timers_) {
+            json::Value one = json::Value::make_object();
+            one.set("label", text_of(label));
+            one.set("due", json::Value::make_number(t.due));
+            one.set("kind", text_of(t.kind));
+            list.push(one);
+        }
+    }
+    files::write(files::join(p_.data, "timers.json"), json::dump(list));
+}
+
+void Device::restore_timers() {
+    std::string text;
+    json::Value saved;
+    if (!files::read(files::join(p_.data, "timers.json"), text) || !json::parse(text, saved) || !saved.is_array()) return;
+    for (const auto& item : saved.items()) {
+        if (!item["label"].is_string() || !item["due"].is_number()) continue;
+        if (item["due"].number() > now() - 60)
+            schedule(item["label"].string(), item["due"].number(), item["kind"].is_string() ? item["kind"].string() : "timer");
+    }
+}
+
+std::vector<Device::Timer> Device::timers() {
+    std::vector<Timer> out;
+    {
+        std::lock_guard lock(day_mutex_);
+        for (const auto& [label, t] : timers_) out.push_back(t);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const Timer& a, const Timer& b) { return a.due < b.due; });
+    return out;
+}
+
+std::vector<std::string> Device::ringing() {
+    std::lock_guard lock(day_mutex_);
+    std::vector<std::string> out = rings_;
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+bool Device::cancel_timer(const std::string& label) {
+    {
+        std::lock_guard lock(day_mutex_);
+        if (!timers_.erase(label)) return false;
+    }
+    save_timers();
+    emit("timer", event_of({{"label", text_of(label)}, {"did", text_of("cancelled")}}));
+    return true;
+}
+
+bool Device::try_wake_up() {
+    if (!ringing().empty()) return false;
+    ring("wake up", "wake", 1);
+    return true;
+}
+
+void Device::day_step(double t) {
+    std::vector<Timer> due;
+    {
+        std::lock_guard lock(day_mutex_);
+        for (const auto& [label, timer] : timers_)
+            if (timer.due <= t) due.push_back(timer);
+    }
+    std::stable_sort(due.begin(), due.end(), [](const Timer& a, const Timer& b) { return a.due < b.due; });
+    for (const auto& d : due) ring(d.label, d.kind);
+    const std::string path = files::join(p_.data, "wake-ups.json");
+    std::string text;
+    json::Value rung;
+    if (!files::read(path, text) || !json::parse(text, rung) || !rung.is_object()) rung = json::Value::make_object();
+    const auto labels = day::wake_ups_due(settings.get(), t, rung);
+    if (labels.empty()) return;
+    files::write(path, json::dump(rung));
+    for (const auto& label : labels) ring(label, "wake");
+}
+
+void Device::day_loop() {
+    std::unique_lock lock(day_mutex_);
+    while (!stopping_) {
+        lock.unlock();
+        day_step(now());
+        lock.lock();
+        double next = 5.0;   // the daily wake-ups are looked at every few seconds; a timer wakes it sooner
+        for (const auto& [label, t] : timers_) next = std::min(next, std::max(0.05, t.due - now()));
+        if (stopping_) break;
+        day_cv_.wait_for(lock, std::chrono::duration<double>(next));
+    }
+}
+
+void Device::ring(const std::string& label, std::string kind, int times) {
+    {
+        std::lock_guard lock(day_mutex_);
+        timers_.erase(label);
+    }
+    save_timers();
+    if (kind == "alarm" && lower_text(label).find("wake") != std::string::npos) kind = "wake";
+    emit("timer", event_of({{"label", text_of(label)}, {"did", text_of("rang")}, {"type", text_of(kind)}}));
+    {
+        std::lock_guard lock(day_mutex_);
+        if (std::find(rings_.begin(), rings_.end(), label) != rings_.end() || stopping_) return;
+        rings_.push_back(label);
+        ring_queue_.push_back(Ring{label, kind, times});
+        if (!ring_thread_.joinable()) ring_thread_ = start_thread("ring", kReplyStack, [this] { ring_loop(); });
+    }
+    ring_cv_.notify_all();
+}
+
+void Device::ring_loop() {
+    std::unique_lock lock(day_mutex_);
+    while (!stopping_) {
+        ring_cv_.wait(lock, [&] { return stopping_ || !ring_queue_.empty(); });
+        if (stopping_) break;
+        const Ring r = ring_queue_.front();
+        ring_queue_.pop_front();
+        ring_running_ = true;
+        answered_ = false;
+        lock.unlock();
+        ring_one(r);
+        lock.lock();
+        ring_running_ = false;
+        rings_.erase(std::remove(rings_.begin(), rings_.end(), r.label), rings_.end());
+        ring_cv_.notify_all();
+    }
+}
+
+void Device::ring_one(const Ring& r) {
+    const json::Value s = settings.get();
+    const int times = r.times > 0 ? r.times : day::truthy(s["alarms"].find("repeat"), true) ? ring_timing.times(r.kind) : 1;
+    auto answered = [&] {
+        std::lock_guard lock(day_mutex_);
+        return answered_ || stopping_.load();
+    };
+    bool done = false;
+    for (int attempt = 0; attempt < times && !done; ++attempt) {
+        // Let a reply in progress end (for a while) before speaking over it.
+        for (const auto until = Clock::now() + std::chrono::duration<double>(ring_timing.wait_quiet);
+             busy() && !answered() && Clock::now() < until;)
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        if (answered()) break;
+        ring_call(r, attempt);
+        const bool last = attempt + 1 == times;
+        done = answered() || wait_answer(last ? ring_timing.answer : ring_timing.again(r.kind));
+    }
+    if (!answered() && !done)
+        emit("timer", event_of({{"label", text_of(r.label)}, {"did", text_of("not answered")}, {"type", text_of(r.kind)}}));
+    if (p_.speaker) p_.speaker->volume = static_cast<float>(settings.get()["volume"].number(0.8));
+}
+
+void Device::ring_call(const Ring& r, int attempt) {
+    const json::Value s = settings.get();
+    const std::string name = py_words(str_or_empty(s["owner"]["name"]).string());
+    const double t = now();
+    const std::string weather_line;   // the weather, for a wake-up's first call (when the weather comes)
+    const double louder = r.kind != "timer" ? ring_timing.louder * attempt : 0.0;
+    std::string why;
+    const auto talking = talk(why);
+    if (!talking) emit("error", event_of({{"message", text_of("the alarm: " + why)}}));
+    if (p_.speaker) p_.speaker->volume = static_cast<float>(std::min(1.0, s["volume"].number(0.8) + louder));
+    if (attempt == 0 && talking) {
+        const Reply reply = talking->conversation->start("", day::ring_prompt(r.kind, day::clock_words(t), r.label)).get();
+        if (reply.interrupted || (!reply.spoken.empty() && reply.error.empty())) return;
+    }
+    if (say_fixed(day::ring_line(r.kind, r.label, t, name, attempt, weather_line))) return;
+    for (int i = 0; i < 3 && p_.speaker; ++i) p_.speaker->play(tone(), 24000);   // no voice at all: tones
+}
+
+bool Device::say_fixed(const std::string& line) {
+    auto said = [&](const Reply& reply) {
+        if (reply.spoken.empty() && !reply.interrupted) return false;
+        emit("replied", event_of({{"text", text_of(reply.said())}, {"interrupted", json::Value::make_bool(reply.interrupted)},
+                                  {"error", json::Value()}}));
+        return true;
+    };
+    std::string why;
+    if (const auto talking = talk(why)) {
+        const Reply reply = talking->conversation->say_line(line, "happy");
+        if (said(reply)) return true;
+        if (!reply.error.empty()) emit("error", event_of({{"message", text_of("the alarm's voice: " + reply.error)}}));
+        return false;
+    }
+    // No conversation (no language model chosen, say): the character's own voice alone.
+    const std::string id = active_id();
+    if (id.empty()) return false;
+    const json::Value mine = characters.device_settings(id);
+    auto voice = build_voice(why, str_or_empty(mine["voice"]).string(), str_or_empty(mine["voice_provider"]).string());
+    if (!voice) return false;
+    uint8_t seed[8];
+    crypto::random_bytes(seed);
+    uint64_t seed_value = 0;
+    for (uint8_t b : seed) seed_value = seed_value << 8 | b;
+    Conversation alone(Conversation::Services{p_.net, nullptr, voice.get(), p_.speaker, p_.stage, &memory(id)},
+                       characters.persona(id), seed_value);
+    const Reply reply = alone.say_line(line, "happy");
+    if (said(reply)) return true;
+    if (!reply.error.empty()) emit("error", event_of({{"message", text_of("the alarm's voice: " + reply.error)}}));
+    return false;
+}
+
+bool Device::wait_answer(double seconds) {
+    const json::Value s = settings.get();
+    if (const auto t = current();
+        t && str_or_empty(s["listening"]["mode"]).string() != "push" && !s["microphone"]["muted"].boolean(false) &&
+        !t->listener->listening())
+        t->listener->listen_for_answer(seconds);
+    std::unique_lock lock(day_mutex_);
+    ring_cv_.wait_for(lock, std::chrono::duration<double>(seconds), [&] { return answered_ || stopping_.load(); });
+    return answered_;
+}
+
+bool Device::stop_ringing(std::string_view why) {
+    std::vector<std::string> labels;
+    {
+        std::lock_guard lock(day_mutex_);
+        if (rings_.empty()) return false;
+        answered_ = true;
+        labels = rings_;
+        rings_.clear();
+        ring_queue_.clear();
+    }
+    ring_cv_.notify_all();
+    for (const auto& label : labels) emit("timer", event_of({{"label", text_of(label)}, {"did", text_of(why)}}));
+    if (why != "answered") interrupt();
+    return true;
+}
+
+std::vector<day::Special> Device::specials(double t, const std::string& id) {
+    std::optional<Date> arrived;
+    if (!id.empty()) {
+        const json::Value mine = characters.device_settings(id);
+        if (mine["arrived"].is_string()) arrived = Date::parse(mine["arrived"].string());
+    }
+    return day::specials(Date::of(t), settings.get(), arrived);
+}
+
+std::string Device::today_text(double t) {
+    const json::Value s = settings.get();
+    std::vector<std::string> lines;
+    const std::string name = py_words(str_or_empty(s["owner"]["name"]).string());
+    if (!name.empty()) lines.push_back("The person you live with is called " + name + ".");
+    const std::string id = active_id();
+    for (const auto& special : specials(t, id)) lines.push_back(special.line);
+    if (!id.empty()) {
+        auto plans = memory(id).plans_on(Date::of(t));
+        if (!plans.empty()) {
+            if (plans.size() > 6) plans.resize(6);
+            std::string joined;
+            for (size_t i = 0; i < plans.size(); ++i) joined += (i ? "; " : "") + plans[i];
+            lines.push_back("Their plans for today, from what they told you: " + joined + ".");
+        }
+    }
+    std::string out;
+    for (size_t i = 0; i < lines.size(); ++i) out += (i ? "\n" : "") + lines[i];
+    return out;
 }
 
 }  // namespace lite::core

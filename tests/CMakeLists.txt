@@ -1,4 +1,4 @@
-add_executable(lite-tests main.cpp test_json.cpp test_puppet.cpp test_physics.cpp test_raster.cpp test_director.cpp test_rig.cpp test_planner.cpp test_llm.cpp test_voice.cpp test_onboard.cpp test_backdrop.cpp test_shots.cpp test_speech_text.cpp test_conversation.cpp test_listening.cpp test_memory.cpp test_characters.cpp test_settings.cpp test_persona.cpp test_web.cpp)
+add_executable(lite-tests main.cpp test_json.cpp test_puppet.cpp test_physics.cpp test_raster.cpp test_director.cpp test_rig.cpp test_planner.cpp test_llm.cpp test_voice.cpp test_onboard.cpp test_backdrop.cpp test_shots.cpp test_speech_text.cpp test_conversation.cpp test_listening.cpp test_memory.cpp test_characters.cpp test_settings.cpp test_persona.cpp test_day.cpp test_alarms.cpp test_weather.cpp test_web.cpp)
 target_link_libraries(lite-tests PRIVATE lite_host_support lite_core)
 target_compile_definitions(lite-tests PRIVATE LITE_SHARED="${PROJECT_SOURCE_DIR}/shared"
                                                LITE_FIXTURES="${PROJECT_SOURCE_DIR}/fixtures"

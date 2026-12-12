@@ -1,0 +1,213 @@
+// Timers, alarms and daily wake-ups (the device's part of core/src/lite/core/day.*, as Standard's device.py), with
+// stand-in services and the ringing's waits made short: asked for in a reply, kept across a restart, said by the
+// character in the model's words then in fixed lines, again until answered (by speaking, or the button), cancelled.
+#include <algorithm>
+#include <filesystem>
+
+#include "check.hpp"
+#include "fakes.hpp"
+#include "image.hpp"
+#include "lite/core/device.hpp"
+#include "lite/json.hpp"
+
+using namespace fakes;
+using lite::json::Value;
+
+namespace {
+
+struct AlarmRig {
+    std::string folder;
+    FakeNet net;
+    Lines lines;
+    StageLink stage;
+    Speaker speaker{nullptr, kOutputLatency, false};
+    std::unique_ptr<FileSecrets> secrets;
+    std::unique_ptr<Device> device;
+    std::mutex mutex;
+    std::vector<std::pair<std::string, Value>> events;
+    std::vector<std::string> prompts, spoken;
+    double now = 1796626800;   // Monday 7 December 2026, 07:00 UTC
+
+    explicit AlarmRig(const std::string& name, bool model = true) : folder(check::scratch(name)) {
+        setenv("TZ", "UTC0", 1);
+        tzset();
+        std::filesystem::remove_all(folder);
+        std::filesystem::create_directories(folder);
+        open();
+        std::string data, id, why;
+        host::read_text(check::fixture("characters/good.char"), data);
+        device->characters.install(data, false, id, why, "2026-12-01");
+        Value change, merged;
+        json::parse(std::string("{\"llm\":{\"provider\":\"") + (model ? "openai" : "") +
+                        "\",\"model\":\"m\"},\"tts\":{\"provider\":\"openai\",\"voice\":\"alloy\"},\"owner\":{\"name\":\"Sam\"}}",
+                    change);
+        device->settings.update(change, merged, why);
+        set_secret(*secrets, "openai", "sk-test-not-real-0123456789", why);
+        net.set([this](const Request& r) -> FakeNet::Canned {
+            if (is_model(r)) {
+                Value body;
+                json::parse(r.body, body);
+                const auto& messages = body["messages"];
+                const std::string last = messages[messages.size() - 1]["content"].string();
+                if (last.rfind("(The ", 0) == 0) {
+                    std::lock_guard lock(mutex);
+                    prompts.push_back(last);
+                    return {200, sse("[happy] Time's up, Sam!")};
+                }
+                if (last.find("pasta") != std::string::npos) return {200, sse("[happy] Sure! [timer 5m pasta] Five minutes.")};
+                if (last.find("alarm") != std::string::npos) return {200, sse("Done. [alarm 07:30 the bins] I'll tell you.")};
+                if (last.find("never mind") != std::string::npos) return {200, sse("Alright. [cancel pasta]")};
+                return {200, sse("Good morning!")};
+            }
+            Value body;
+            json::parse(r.body, body);
+            if (body["input"].is_string()) {
+                std::lock_guard lock(mutex);
+                spoken.push_back(body["input"].string());
+            }
+            return {200, cut(bursts(3), 4800)};
+        });
+    }
+    void open() {
+        stage.set_send(lines.sender());
+        secrets = std::make_unique<FileSecrets>(folder + "/secrets.json");
+        device = std::make_unique<Device>(Device::Parts{folder + "/data", secrets.get(), &net, &speaker, &stage, nullptr});
+        device->clock = [this] { return now; };
+        device->ring_timing.again_timer = device->ring_timing.again_alarm = device->ring_timing.again_wake = 0.3;
+        device->ring_timing.answer = 0.3;
+        device->ring_timing.wait_quiet = 2;
+        device->on_event = [this](std::string_view kind, const std::string& data) {
+            Value v;
+            json::parse(data, v);
+            std::lock_guard lock(mutex);
+            events.emplace_back(std::string(kind), v);
+        };
+    }
+    ~AlarmRig() {
+        device.reset();
+        std::filesystem::remove_all(folder);
+    }
+    std::vector<std::pair<std::string, Value>> all_events() {
+        std::lock_guard lock(mutex);
+        return events;
+    }
+    std::vector<Value> timer_events(std::string_view did = "") {
+        std::lock_guard lock(mutex);
+        std::vector<Value> out;
+        for (const auto& [kind, v] : events)
+            if (kind == "timer" && (did.empty() || (v["did"].is_string() && v["did"].string() == did))) out.push_back(v);
+        return out;
+    }
+    // What the model was told when an alarm rang, read under the lock the stand-in network writes it with.
+    std::vector<std::string> told() {
+        std::lock_guard lock(mutex);
+        return prompts;
+    }
+    void wait_told(size_t n) {
+        for (int i = 0; i < 300 && told().size() < n; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    size_t count_spoken(std::string_view text) {
+        std::lock_guard lock(mutex);
+        return static_cast<size_t>(std::count(spoken.begin(), spoken.end(), std::string(text)));
+    }
+};
+
+}  // namespace
+
+TEST(alarms_a_timer_asked_for_rings_until_its_calls_run_out) {
+    AlarmRig rig("lite-alarms-timer");
+    std::string why;
+    REQUIRE(rig.device->say("Can you time my pasta?", why));
+    rig.device->wait();
+    auto timers = rig.device->timers();
+    REQUIRE(timers.size() == 1);
+    CHECK(timers[0].label == "pasta" && timers[0].kind == "timer" && timers[0].due == rig.now + 300);
+    CHECK(rig.timer_events().size() == 1 && rig.timer_events()[0]["due"].number() == rig.now + 300);
+    // Not yet; then its time comes.
+    rig.device->day_step(rig.now + 299);
+    CHECK(rig.device->ringing().empty());
+    rig.now += 300;
+    rig.device->day_step(rig.now);
+    CHECK(rig.timer_events("rang").size() == 1 && rig.timer_events("rang")[0]["type"].string() == "timer");
+    rig.device->wait();
+    // The first call in the model's words, told what happened; the others in Standard's fixed lines.
+    REQUIRE(rig.told().size() == 1);
+    CHECK(rig.told()[0] == "(The \"pasta\" timer they asked you to set has just finished. Tell them, briefly, in one short sentence.)");
+    CHECK(rig.count_spoken("Time's up, Sam!") == 1);
+    CHECK(rig.count_spoken("Sam! Your pasta timer has finished!") == 2);
+    CHECK(rig.timer_events("not answered").size() == 1);
+    CHECK(rig.device->timers().empty() && rig.device->ringing().empty());
+}
+
+TEST(alarms_an_alarm_is_answered_by_speaking_and_a_wake_up_by_the_button) {
+    AlarmRig rig("lite-alarms-answer");
+    std::string why;
+    REQUIRE(rig.device->say("Set an alarm for the bins", why));
+    rig.device->wait();
+    auto timers = rig.device->timers();
+    REQUIRE(timers.size() == 1);
+    CHECK(timers[0].label == "the bins" && timers[0].kind == "alarm" && timers[0].due == rig.now + 1800);
+    rig.now += 1800;
+    rig.device->ring_timing.again_alarm = 5;   // a long wait for an answer, which comes
+    rig.device->day_step(rig.now);
+    rig.wait_told(1);
+    REQUIRE(rig.told().size() == 1);
+    CHECK(rig.told()[0].find("set for 7:30 am, \"the bins\", has just gone off") != std::string::npos);
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    REQUIRE(rig.device->say("Thanks, I'm on it", why));   // they answer
+    rig.device->wait();
+    CHECK(rig.timer_events("answered").size() == 1);
+    CHECK(rig.timer_events("not answered").empty());
+    CHECK(rig.count_spoken("Sam! It's half past seven: time for the bins.") == 0);   // no second call
+    // A daily wake-up, stopped with the button.
+    Value change, merged;
+    json::parse("{\"alarms\":{\"wake_ups\":[{\"id\":\"w1\",\"time\":\"08:00\",\"label\":\"work\"}]}}", change);
+    REQUIRE(rig.device->settings.update(change, merged, why));
+    rig.now = 1796630400 + 30;   // 08:00:30
+    rig.device->ring_timing.again_wake = 5;
+    rig.device->day_step(rig.now);
+    rig.device->day_step(rig.now + 60);   // once a day
+    rig.wait_told(2);
+    REQUIRE(rig.told().size() == 2);
+    CHECK(rig.told()[1].rfind("(The wake-up alarm they set for 8 am has just gone off", 0) == 0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    rig.device->button();
+    rig.device->wait();
+    CHECK(rig.timer_events("stopped").size() == 1 && rig.timer_events("stopped")[0]["label"].string() == "work");
+    CHECK(rig.timer_events("rang").size() == 2);
+    bool alarm_stopped = false;
+    for (const auto& [kind, v] : rig.all_events()) alarm_stopped = alarm_stopped || (kind == "button" && v["did"].string() == "alarm stopped");
+    CHECK(alarm_stopped);
+}
+
+TEST(alarms_cancelled_kept_across_a_restart_and_said_without_a_model) {
+    AlarmRig rig("lite-alarms-keep");
+    std::string why;
+    REQUIRE(rig.device->say("Can you time my pasta?", why));
+    rig.device->wait();
+    REQUIRE(rig.device->say("Oh never mind", why));
+    rig.device->wait();
+    CHECK(rig.device->timers().empty() && rig.timer_events("cancelled").size() == 1);
+    // Kept across a restart.
+    REQUIRE(rig.device->say("Can you time my pasta?", why));
+    rig.device->wait();
+    rig.device.reset();
+    rig.events.clear();
+    rig.open();
+    rig.device->start();
+    REQUIRE(rig.device->timers().size() == 1);
+    CHECK(rig.device->timers()[0].label == "pasta" && rig.device->cancel_timer("pasta") && !rig.device->cancel_timer("pasta"));
+    // No model chosen: the alarm says why, then its fixed line in the character's own voice.
+    Value change, merged;
+    json::parse("{\"llm\":{\"provider\":\"\"}}", change);
+    REQUIRE(rig.device->settings.update(change, merged, why));
+    rig.device->changed();
+    CHECK(rig.device->try_wake_up());
+    CHECK(!rig.device->try_wake_up());   // one is ringing already
+    rig.device->wait();
+    CHECK(rig.count_spoken("Good morning, Sam! It's seven o'clock, time to get up.") == 1);
+    bool told = false;
+    for (const auto& [kind, v] : rig.all_events())
+        told = told || (kind == "error" && v["message"].string() == "the alarm: no language model is chosen yet");
+    CHECK(told);
+}

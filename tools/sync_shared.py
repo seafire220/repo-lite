@@ -36,6 +36,8 @@ FILES = [
     "core/companion/vrm.py",
     "studio/requirements.txt",
     "studio/requirements-model.txt",
+    # The towns the weather's place is chosen from (GeoNames, CC BY 4.0): Lite searches the same list on the device
+    "core/companion/data/places.tsv.gz",
 ]
 
 
