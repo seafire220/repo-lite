@@ -15,6 +15,7 @@
 #include "lite/director/behaviour.hpp"
 #include "lite/director/commands.hpp"
 #include "lite/director/director.hpp"
+#include "lite/director/live.hpp"
 #include "lite/director/mapping.hpp"
 #include "lite/director/motion.hpp"
 #include "lite/director/speech.hpp"
@@ -87,6 +88,7 @@ private:
     Behaviour behaviour_;
     Motion motion_;
     Speech speech_;
+    Live live_;   // a person's movement, copied live (live.hpp)
     Director director_;
     Overrides overrides_;
     Physics physics_;

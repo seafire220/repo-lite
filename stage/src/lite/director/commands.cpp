@@ -1,5 +1,7 @@
 #include "lite/director/commands.hpp"
 
+#include "lite/director/motion.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -131,6 +133,18 @@ bool parse_command_line(std::string_view line, std::optional<float>& at, std::ve
             c.kind = Command::Kind::Temperament;
             c.a = static_cast<float>(std::clamp(val["energy"].number(), 0.4, 1.6));
             c.b = static_cast<float>(std::clamp(val["expressiveness"].number(), 0.4, 1.6));
+        } else if (key == "live") {
+            // As Standard's stage takes it (its control.rs), in its words.
+            c.kind = Command::Kind::Live;
+            if (!val.is_null()) {
+                if (!val.is_object()) return error = "\"live\" must be an object of controls and values, or null", false;
+                for (const auto& [name, x] : val.members()) {
+                    const int k = key_index(name);
+                    if (k < 0) return error = "there is no control called " + name, false;
+                    if (!x.is_number() || !std::isfinite(x.number())) return error = "a \"live\" value must be a number", false;
+                    c.live.emplace_back(k, static_cast<float>(x.number()));
+                }
+            }
         } else if (key == "define") {
             if (!val.is_object()) return error = "\"define\" is a library entry with its \"name\"", false;
             c.kind = Command::Kind::Define;

@@ -3,13 +3,14 @@
 // {"gesture": "nod"}, {"set": {"ParamCheek": 1}, "ease": 0.3}, {"perform": {...}}, {"syllable": 2},
 // {"clock": 21.5}, {"poke": true}, {"heard": 0.4}... A script line also carries "at": seconds.
 //
-// Lite takes the commands about the character's movement, the picture behind it ({"background": {...}}), the
-// camera's shot ({"shot": "bust"}), the pictures over it ({"overlay": {...}}) and the screen at night
-// ({"screen": "dim"}); those about Standard's touch edition and its 3D avatars (touch, live tracking) are refused
-// here for now (docs/07-road-to-standard.md).
+// Lite takes the commands about the character's movement, a person's movement copied live ({"live": {...}}), the
+// picture behind it ({"background": {...}}), the camera's shot ({"shot": "bust"}), the pictures over it
+// ({"overlay": {...}}) and the screen at night ({"screen": "dim"}); those about Standard's touch edition and its 3D
+// avatars are refused here for now (docs/07-road-to-standard.md).
 #pragma once
 
 #include <optional>
+#include <utility>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,7 +26,8 @@ namespace lite {
 struct Command {
     enum class Kind : uint8_t {
         Mouth, State, Look, Blink, Set, Unset, ClearAll, Emotion, Gesture, RandomGestures, Perform, Syllable,
-        Clock, Poke, Heard, Temperament, GesturesOff, Define, Undefine, Describe, Background, Shot, Overlay, Screen, Quit
+        Clock, Poke, Heard, Temperament, GesturesOff, Define, Undefine, Describe, Live, Background, Shot, Overlay, Screen,
+        Quit
     };
     Kind kind = Kind::Blink;
     float a = 0, b = 0, ease = 0.25f;   // numbers: mouth, look x and y, a set value, clock, heard, intensity...
@@ -36,6 +38,7 @@ struct Command {
     std::vector<std::string> names;
     Performance perf;
     json::Value entry;
+    std::vector<std::pair<int, float>> live;   // controls (indices into kKeyNames) and values; none: it ends
     std::optional<BackdropSpec> background;   // a picture behind the character, or none
     // A picture over the character: its slot (`name`), the picture's name (none: the slot fades out), where it sits
     // and how it comes and goes; or the screen's mode.

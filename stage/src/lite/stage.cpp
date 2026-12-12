@@ -141,6 +141,7 @@ void Stage::handle(const Command& c) {
         case Command::Kind::Undefine:
             if (!motion_.undefine(c.name, error)) emit("{\"event\":\"error\",\"message\":" + json::quote(error) + "}");
             break;
+        case Command::Kind::Live: live_.set(c.live); break;
         case Command::Kind::Describe: break;   // the library's description: with the core's settings page, later
         case Command::Kind::Look: behaviour_.set_look(c.a, c.b); break;
         case Command::Kind::Blink: behaviour_.blink_now(); break;
@@ -250,9 +251,11 @@ void Stage::tick(float dt) {
     behaviour_.set_style(energy * direction.liveliness, beats);
     behaviour_.set_drowsy(direction.drowsy);
     controls_ = behaviour_.update(dt);
-    if (auto started = motion_.apply(dt, controls_, behaviour_.state(), !options_.still))
+    // While a person moves it live, the character starts no gestures or idle actions of its own.
+    if (auto started = motion_.apply(dt, controls_, behaviour_.state(), !options_.still && !live_.is_on()))
         emit("{\"event\":\"gesture\",\"name\":" + json::quote(started->first) + ",\"cause\":\"" + started->second + "\"}");
     speech_.apply(dt, behaviour_.state() == State::Speaking, controls_);
+    live_.apply(dt, controls_);
 
     // The puppet's settings: its defaults, what the controls reach, the overrides on top.
     animated_ = puppet_.defaults();

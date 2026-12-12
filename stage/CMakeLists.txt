@@ -11,6 +11,7 @@ add_library(lite_stage STATIC
   src/lite/director/behaviour.cpp
   src/lite/director/commands.cpp
   src/lite/director/director.cpp
+  src/lite/director/live.cpp
   src/lite/director/mapping.cpp
   src/lite/director/motion.cpp
   src/lite/director/speech.cpp
