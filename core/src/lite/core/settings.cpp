@@ -29,6 +29,7 @@ const char* const kDefaults = R"({
  "listening": {"mode": "auto", "end_silence": 0.8, "max_turn": 30.0, "voice_interrupt": false},
  "conversation": {"history_turns": 12, "memory": true, "web_search": true, "gestures": true, "random_gestures": true},
  "active_character": "",
+ "timezone": "",
  "volume": 0.8,
  "speak_first": {"on": false, "after_hours": 3, "quiet_from": 22, "quiet_to": 8, "morning": true},
  "updates": {"check": true, "auto_install": true},
@@ -131,6 +132,14 @@ bool Settings::update(const Value& changes_in, Value& merged, std::string& why) 
     }
     for (const auto& [key, value] : changes.members())
         if (defaults()[key].is_object() && !value.is_object()) return fail(why, key + " must be an object");
+    // Lite's own: the time zone the page sets from the phone's (the board has no system to keep it), "" for the
+    // computer's own. A name as the zone tables write it; the device checks it is one of theirs.
+    if (const Value* zone = changes.find("timezone")) {
+        bool ok = zone->is_string() && zone->string().size() <= 64;
+        if (ok)
+            for (char c : zone->string()) ok = ok && (std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '+' || c == '-' || c == '/');
+        if (!ok) return fail(why, "timezone must be a time zone's name, such as Australia/Perth");
+    }
 
     auto group = [&](const char* g) -> const Value& { return changes[g]; };
     auto present = [&](const char* g, const char* n) { return changes[g].find(n) != nullptr; };

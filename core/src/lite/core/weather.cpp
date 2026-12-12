@@ -34,8 +34,6 @@ double round2(double x) {
     return std::strtod(text, nullptr);
 }
 
-// Python's round(x): to the nearest whole number, halves to even.
-long long round0(double x) { return static_cast<long long>(std::nearbyint(x)); }
 
 std::tm local_of(double t) {
     const std::time_t whole = static_cast<std::time_t>(std::floor(t));
@@ -167,14 +165,31 @@ std::string quote(std::string_view text) {
     return out;
 }
 
-double degrees(std::string_view text, size_t whole) {
+// An ISO 6709 coordinate from the zone tables (±DDMM[SS], ±DDDMM[SS]) in degrees; none where Python would raise.
+std::optional<double> degrees(std::string_view text, size_t whole) {
+    if (text.empty()) return std::nullopt;
     const double sign = text[0] == '-' ? -1.0 : 1.0;
     const std::string digits(text.substr(1));
-    if (digits.size() < whole + 2) throw 0;
+    if (digits.size() < whole + 2) return std::nullopt;
     const std::string rest = digits.substr(whole + 2);
     const double seconds = rest.empty() ? 0 : std::atoi(rest.c_str());
-    return sign * (std::atoi(digits.substr(0, whole).c_str()) + std::atoi(digits.substr(whole, 2).c_str()) / 60.0 +
-                   seconds / 3600.0);
+    // Each step rounded to a double, as Python's are (a 32-bit x86 build would otherwise keep 80 bits between them,
+    // and a coordinate could round the other way at two decimals).
+    volatile double sum = std::atoi(digits.substr(0, whole).c_str());
+    volatile double part = std::atoi(digits.substr(whole, 2).c_str()) / 60.0;
+    sum = sum + part;
+    part = seconds / 3600.0;
+    sum = sum + part;
+    return sign * sum;
+}
+
+// °C, or °F worked out as Python works it out (each step a double), then to the nearest whole degree.
+long long degree(double celsius, std::string_view units) {
+    if (units != "fahrenheit") return static_cast<long long>(std::nearbyint(celsius));
+    volatile double f = celsius * 9;
+    f = f / 5;
+    f = f + 32;
+    return static_cast<long long>(std::nearbyint(f));
 }
 
 bool digits_only(std::string_view s) {
@@ -239,7 +254,7 @@ Value day_of(const std::vector<Hour>& hours, std::string_view units) {
         if (h.wet >= kWet) wet.push_back(&h);
     Value wet_from;
     if (!wet.empty() && static_cast<double>(wet.size()) < 0.8 * static_cast<double>(hours.size()) && symbol(main).weight < 2) wet_from = Value::make_string(clock_words(wet[0]->t));
-    auto deg = [&](double c) { return static_cast<double>(units == "fahrenheit" ? round0(c * 9 / 5 + 32) : round0(c)); };
+    auto deg = [&](double c) { return static_cast<double>(degree(c, units)); };
     Value out = Value::make_object();
     out.set("high", Value::make_number(deg(*std::max_element(temps.begin(), temps.end()))));
     out.set("low", Value::make_number(deg(*std::min_element(temps.begin(), temps.end()))));
@@ -515,7 +530,7 @@ json::Value summary(const std::vector<Hour>& hours, std::string_view place, doub
         if (midnight + 6 * 3600 <= h.t && h.t < midnight + 22 * 3600) tomorrow.push_back(h);
     }
     const Symbol s = symbol(current->sym);
-    auto deg = [&](double c) { return static_cast<double>(units == "fahrenheit" ? round0(c * 9 / 5 + 32) : round0(c)); };
+    auto deg = [&](double c) { return static_cast<double>(degree(c, units)); };
     Value out = Value::make_object(), now_v = Value::make_object();
     out.set("place", Value::make_string(std::string(place)));
     out.set("units", Value::make_string(std::string(units)));
@@ -592,26 +607,24 @@ std::string refused(std::string_view provider, int status, std::string_view body
 std::optional<ZoneInfo> zone_info(std::string_view zone, const std::vector<std::string_view>& tables) {
     if (zone.empty()) return std::nullopt;
     for (std::string_view table : tables) {
-        try {
-            for (const auto& line : split(table, '\n')) {
-                if (line.rfind('#', 0) == 0) continue;
-                const auto parts = split(line, '\t');
-                if (parts.size() < 3 || parts[2] != zone) continue;
-                const std::string& coords = parts[1];
-                const size_t plus = coords.rfind('+'), minus = coords.rfind('-');
-                const size_t at = plus == std::string::npos ? minus : minus == std::string::npos ? plus : std::max(plus, minus);
-                if (at == std::string::npos || at == 0) throw 0;
-                ZoneInfo info;
-                const size_t slash = zone.rfind('/');
-                info.name = std::string(slash == std::string_view::npos ? zone : zone.substr(slash + 1));
-                std::replace(info.name.begin(), info.name.end(), '_', ' ');
-                info.latitude = round2(degrees(std::string_view(coords).substr(0, at), 2));
-                info.longitude = round2(degrees(std::string_view(coords).substr(at), 3));
-                info.countries = split(parts[0], ',');
-                return info;
-            }
-        } catch (int) {
-            continue;   // a table Python could not read: the next one
+        for (const auto& line : split(table, '\n')) {
+            if (line.rfind('#', 0) == 0) continue;
+            const auto parts = split(line, '\t');
+            if (parts.size() < 3 || parts[2] != zone) continue;
+            const std::string& coords = parts[1];
+            const size_t plus = coords.rfind('+'), minus = coords.rfind('-');
+            const size_t at = plus == std::string::npos ? minus : minus == std::string::npos ? plus : std::max(plus, minus);
+            const auto lat = at == std::string::npos || at == 0 ? std::nullopt : degrees(std::string_view(coords).substr(0, at), 2);
+            const auto lon = lat ? degrees(std::string_view(coords).substr(at), 3) : std::nullopt;
+            if (!lat || !lon) break;   // a line Python could not read: it gives up on this table, for the next
+            ZoneInfo info;
+            const size_t slash = zone.rfind('/');
+            info.name = std::string(slash == std::string_view::npos ? zone : zone.substr(slash + 1));
+            std::replace(info.name.begin(), info.name.end(), '_', ' ');
+            info.latitude = round2(*lat);
+            info.longitude = round2(*lon);
+            info.countries = split(parts[0], ',');
+            return info;
         }
     }
     return std::nullopt;

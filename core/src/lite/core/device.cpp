@@ -4,6 +4,10 @@
 #include <chrono>
 #include <cmath>
 #include <ctime>
+#include <tuple>
+#if !defined(ESP_PLATFORM)
+#include <unistd.h>
+#endif
 
 #include "lite/core/crypto.hpp"
 #include "lite/core/files.hpp"
@@ -109,6 +113,9 @@ Device::Device(Parts parts)
       characters(files::join(parts.data, "characters")),
       p_(std::move(parts)) {
     files::make_dirs(files::join(p_.data, "memory"));
+    places_ = std::make_unique<weather::Places>(p_.places);
+    weather_ = std::make_unique<weather::Weather>(p_.data, *p_.net, [this](const std::string& name) { return secrets().get(name); },
+                                                  p_.zones, p_.version);
 }
 
 Device::~Device() {
@@ -512,8 +519,15 @@ void Device::memory_loop() {
     auto watch = steady_clock::now() + kWatch;
     std::unique_lock lock(work_mutex_);
     while (true) {
-        work_cv_.wait_until(lock, watch, [&] { return closing_ || (!working_ && !wanted_.empty()); });
+        work_cv_.wait_until(lock, watch, [&] { return closing_ || weather_wanted_ || (!working_ && !wanted_.empty()); });
         if (closing_) break;
+        if (weather_wanted_) {   // the forecast, asked for in the background (a reply is told the weather)
+            weather_wanted_ = false;
+            lock.unlock();
+            weather_->refresh(settings.get(), timezone(), now(), stopping_);
+            lock.lock();
+            continue;
+        }
         if (working_) {   // work asked for by someone waiting on it: after that
             work_cv_.wait(lock, [&] { return closing_ || !working_; });
             continue;
@@ -835,7 +849,7 @@ void Device::ring_call(const Ring& r, int attempt) {
     const json::Value s = settings.get();
     const std::string name = py_words(str_or_empty(s["owner"]["name"]).string());
     const double t = now();
-    const std::string weather_line;   // the weather, for a wake-up's first call (when the weather comes)
+    const std::string weather_line = r.kind == "wake" && attempt == 0 ? weather::spoken(weather_now()) : "";
     const double louder = r.kind != "timer" ? ring_timing.louder * attempt : 0.0;
     std::string why;
     const auto talking = talk(why);
@@ -908,6 +922,164 @@ bool Device::stop_ringing(std::string_view why) {
     return true;
 }
 
+void Device::want_weather() {
+    {
+        std::lock_guard lock(work_mutex_);
+        if (closing_) return;
+        weather_wanted_ = true;
+        if (!worker_.joinable()) worker_ = start_thread("memory", kReplyStack, [this] { memory_loop(); });
+    }
+    work_cv_.notify_all();
+}
+
+json::Value Device::weather_now() {
+    const json::Value s = settings.get();
+    if (!weather_->on(s)) return json::Value();
+    const std::string zone = timezone();
+    weather_->refresh(s, zone, now(), stopping_);
+    return weather_->now(s, zone, now());
+}
+
+namespace {
+
+// The older names some browsers give (CLDR's), and the tables' names for them.
+const std::pair<const char*, const char*> kZoneAliases[] = {
+    {"Asia/Calcutta", "Asia/Kolkata"},          {"Asia/Katmandu", "Asia/Kathmandu"}, {"Asia/Saigon", "Asia/Ho_Chi_Minh"},
+    {"Asia/Rangoon", "Asia/Yangon"},            {"Europe/Kiev", "Europe/Kyiv"},      {"Atlantic/Faeroe", "Atlantic/Faroe"},
+    {"America/Buenos_Aires", "America/Argentina/Buenos_Aires"}, {"America/Indianapolis", "America/Indiana/Indianapolis"},
+    {"America/Louisville", "America/Kentucky/Louisville"},      {"Pacific/Ponape", "Pacific/Pohnpei"},
+    {"Pacific/Truk", "Pacific/Chuuk"},          {"Asia/Ulan_Bator", "Asia/Ulaanbaatar"}, {"America/Godthab", "America/Nuuk"},
+    {"Africa/Asmera", "Africa/Asmara"},         {"Pacific/Enderbury", "Pacific/Kanton"}, {"Asia/Thimbu", "Asia/Thimphu"},
+    {"Asia/Dacca", "Asia/Dhaka"},               {"Asia/Macao", "Asia/Macau"},        {"Asia/Chongqing", "Asia/Shanghai"},
+    {"Australia/ACT", "Australia/Sydney"},      {"Etc/UTC", "UTC"},                 {"Etc/GMT", "UTC"}, {"GMT", "UTC"}};
+
+bool zone_listed(std::string_view zone, const std::vector<std::string_view>& tables) {
+    if (zone == "UTC") return true;
+    for (std::string_view table : tables) {
+        size_t at = 0;
+        while (at < table.size()) {
+            size_t end = table.find('\n', at);
+            if (end == std::string_view::npos) end = table.size();
+            const std::string_view line = table.substr(at, end - at);
+            at = end + 1;
+            if (line.empty() || line[0] == '#') continue;
+            const size_t a = line.find('\t'), b = a == std::string_view::npos ? a : line.find('\t', a + 1);
+            if (b == std::string_view::npos) continue;
+            const size_t c = line.find('\t', b + 1);
+            if (line.substr(b + 1, c == std::string_view::npos ? std::string_view::npos : c - b - 1) == zone) return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
+std::string Device::timezone() {
+    const json::Value s = settings.get();
+    if (s["timezone"].is_string() && !s["timezone"].string().empty()) return s["timezone"].string();
+#if defined(ESP_PLATFORM)
+    return "";
+#else
+    // On a computer: its own.
+    if (const char* tz = std::getenv("TZ"); tz && *tz && *tz != ':' && std::string_view(tz).find('/') != std::string_view::npos)
+        return tz;
+    std::string text;
+    if (files::read("/etc/timezone", text)) {
+        const std::string zone = py_strip(text.substr(0, text.find('\n')));
+        if (!zone.empty()) return zone;
+    }
+    char link[512];
+    const ssize_t n = readlink("/etc/localtime", link, sizeof link - 1);
+    if (n > 0) {
+        const std::string target(link, static_cast<size_t>(n));
+        if (const size_t at = target.find("zoneinfo/"); at != std::string::npos) return target.substr(at + 9);
+    }
+    return "";
+#endif
+}
+
+bool Device::set_timezone(const std::string& wanted, std::string& why) {
+    std::string zone = wanted;
+    for (const auto& [old_name, name] : kZoneAliases)
+        if (zone == old_name) zone = name;
+    bool ok = !zone.empty() && zone.size() <= 64;
+    int slashes = 0;
+    for (char c : zone) {
+        slashes += c == '/';
+        ok = ok && (std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '+' || c == '-' || c == '/');
+    }
+    if (!ok || slashes > 2 || !zone_listed(zone, p_.zones)) return why = "unknown time zone: " + wanted, false;
+    json::Value change = json::Value::make_object(), merged;
+    change.set("timezone", json::Value::make_string(zone));
+    return settings.update(change, merged, why);
+}
+
+json::Value Device::day_status() {
+    const json::Value s = settings.get();
+    const std::string zone = timezone();
+    const std::string id = active_id();
+    const double t = now();
+    const auto found = specials(t, id);
+    const json::Value w = weather_->now(s, zone, t);
+    const std::string provider = weather::Weather::provider(s);
+    auto text = [](std::string_view v) { return json::Value::make_string(std::string(v)); };
+    json::Value out = json::Value::make_object();
+    out.set("timezone", text(zone));
+    out.set("place", weather_->place(s, zone));
+    out.set("units", text(weather_->units(s, zone)));
+    out.set("provider", text(provider));
+    out.set("key_set", json::Value::make_bool(!provider.empty() && !secrets().get(provider).empty()));
+    json::Value providers = json::Value::make_object();
+    for (const auto& [key, name, site, credit] :
+         {std::tuple{"openweather", "OpenWeather", "https://openweathermap.org", "Weather data provided by OpenWeather"},
+          std::tuple{"weatherapi", "WeatherAPI.com", "https://www.weatherapi.com", "Powered by WeatherAPI.com"}}) {
+        json::Value one = json::Value::make_object();
+        one.set("name", text(name));
+        one.set("site", text(site));
+        one.set("credit", text(credit));
+        providers.set(key, one);
+    }
+    out.set("providers", providers);
+    out.set("weather", w);
+    out.set("weather_said", text(weather::describe(w)));
+    out.set("problem", text(weather_->problem(s, zone)));
+    out.set("credit", text("Towns from GeoNames (geonames.org), CC BY 4.0."));
+    json::Value list = json::Value::make_array();
+    for (const auto& x : found) {
+        json::Value one = json::Value::make_object();
+        one.set("kind", text(x.kind));
+        one.set("what", text(x.what));
+        list.push(one);
+    }
+    out.set("specials", list);
+    const std::string festive = day::festive(found, s);
+    out.set("festive", festive.empty() ? json::Value() : text(festive));
+    const json::Value mine = id.empty() ? json::Value() : characters.device_settings(id);
+    out.set("arrived", mine["arrived"].is_string() ? mine["arrived"] : json::Value());
+    if (const auto next = day::next_wake_up(s, t)) {
+        json::Value one = json::Value::make_object();
+        one.set("label", text(next->label));
+        one.set("at", json::Value::make_number(std::nearbyint(next->at)));
+        out.set("next_wake_up", one);
+    } else {
+        out.set("next_wake_up", json::Value());
+    }
+    json::Value timers_v = json::Value::make_array();
+    for (const auto& timer : timers()) {
+        json::Value one = json::Value::make_object();
+        one.set("label", text(timer.label));
+        one.set("due", json::Value::make_number(std::nearbyint(timer.due)));
+        one.set("kind", text(timer.kind));
+        timers_v.push(one);
+    }
+    out.set("timers", timers_v);
+    json::Value rings = json::Value::make_array();
+    for (const auto& r : ringing()) rings.push(text(r));
+    out.set("ringing", rings);
+    out.set("twelve_hour", json::Value::make_bool(weather::guess_12_hour(zone, p_.zones)));
+    return out;
+}
+
 std::vector<day::Special> Device::specials(double t, const std::string& id) {
     std::optional<Date> arrived;
     if (!id.empty()) {
@@ -924,6 +1096,12 @@ std::string Device::today_text(double t) {
     if (!name.empty()) lines.push_back("The person you live with is called " + name + ".");
     const std::string id = active_id();
     for (const auto& special : specials(t, id)) lines.push_back(special.line);
+    if (weather_->on(s)) {
+        const std::string zone = timezone();
+        const std::string said = weather::describe(weather_->now(s, zone, t));
+        if (!said.empty()) lines.push_back(said);
+        if (weather_->due(s, zone, t)) want_weather();   // fetched again in the background, for next time
+    }
     if (!id.empty()) {
         auto plans = memory(id).plans_on(Date::of(t));
         if (!plans.empty()) {

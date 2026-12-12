@@ -33,6 +33,7 @@
 #include "lite/core/settings.hpp"
 #include "lite/core/stage_link.hpp"
 #include "lite/core/voice.hpp"
+#include "lite/core/weather.hpp"
 
 namespace lite::core {
 
@@ -49,6 +50,9 @@ public:
         Speaker* speaker = nullptr;
         StageLink* stage = nullptr;
         OnBoardListener* board = nullptr;  // the board's own listening model, if it is loaded
+        std::span<const uint8_t> places;    // Standard's list of towns, gzipped (built into the firmware; none: no search)
+        std::vector<std::string_view> zones;   // the time zone tables' text (zone1970.tab, zone.tab)
+        std::string version = "lite";
     };
     explicit Device(Parts parts);
     ~Device();
@@ -110,6 +114,17 @@ public:
     std::vector<Timer> timers();          // set by voice, soonest first
     std::vector<std::string> ringing();   // ringing now, or waiting to
     day::Ringing ring_timing;             // how often and how long (Standard's; shorter in tests)
+    // The weather (Standard's weather.py), for the page, the character and a wake-up; the device's time zone (the
+    // setting the page sets from the phone's; else, on a computer, the computer's).
+    weather::Weather& weather() { return *weather_; }
+    weather::Places& places() { return *places_; }
+    const std::vector<std::string_view>& zones() const { return p_.zones; }
+    std::string timezone();
+    bool set_timezone(const std::string& zone, std::string& why);
+    // The weather summed up, fetched first if it is due (a wake-up's first call, the page's "Check"); or null.
+    json::Value weather_now();
+    // What the page's Your day shows (Standard's day status).
+    json::Value day_status();
     // What is special about today for a character (Standard's specials), and what it is told about today.
     std::vector<day::Special> specials(double now, const std::string& id);
     std::string today_text(double now);
@@ -150,6 +165,11 @@ private:
     bool working_ = false, closing_ = false;
     std::atomic<bool> stopping_{false};
     std::thread worker_;
+
+    std::unique_ptr<weather::Places> places_;
+    std::unique_ptr<weather::Weather> weather_;
+    bool weather_wanted_ = false;   // a fetch asked for in the background (guarded by work_mutex_)
+    void want_weather();
 
     // The day's own thread (timers and wake-ups due), and the ringing's (one alarm at a time, the others waiting).
     struct Ring {

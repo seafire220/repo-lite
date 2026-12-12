@@ -242,3 +242,93 @@ TEST(weather_kept_and_asked_for_as_standards_is) {
     std::filesystem::remove_all(folder);
     std::printf("  %d of %zu steps alike with Standard's\n", alike, flow["steps"].size());
 }
+
+#include "fakes.hpp"
+#include "lite/core/device.hpp"
+#include "lite/core/web.hpp"
+
+TEST(weather_on_the_page_with_the_day) {
+    using namespace fakes;
+    const Value& r = recording();
+    const std::string folder = check::scratch("lite-weather-page");
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    {
+        FakeNet net;
+        Lines lines;
+        StageLink stage;
+        stage.set_send(lines.sender());
+        Speaker speaker{nullptr, kOutputLatency, false};
+        FileSecrets secrets(folder + "/secrets.json");
+        Device device(Device::Parts{folder + "/data", &secrets, &net, &speaker, &stage, nullptr, bytes(places_gz()), tables(), "lite-test"});
+        double now = 1796626800;
+        device.clock = [&] { return now; };
+        Web web(device, folder + "/data", nullptr);
+        web.clock = [&] { return now; };
+        std::string cookie;
+        auto call = [&](const std::string& method, const std::string& target, const std::string& body = "") {
+            HttpRequest q;
+            q.method = method;
+            const size_t at = target.find('?');
+            q.path = target.substr(0, at);
+            q.query = at == std::string::npos ? "" : target.substr(at + 1);
+            q.body = body;
+            q.remote = "192.168.1.20";
+            q.headers["x-companion"] = "1";
+            if (!cookie.empty()) q.headers["cookie"] = std::string(Web::kSessionCookie) + "=" + cookie;
+            HttpResponse out = web.handle(q);
+            for (const auto& [name, value] : out.headers)
+                if (name == "Set-Cookie") cookie = value.substr(value.find('=') + 1, value.find(';') - value.find('=') - 1);
+            return out;
+        };
+        auto json_of = [](const HttpResponse& out) {
+            Value v;
+            json::parse(out.body, v);
+            return v;
+        };
+        REQUIRE(call("POST", "/api/setup", "{\"password\":\"long enough\"}").status == 200);
+        // The time zone, from the phone: an older name some browsers give is taken as the tables write it.
+        CHECK(json_of(call("POST", "/api/timezone", "{\"zone\":\"Asia/Calcutta\"}"))["timezone"].string() == "Asia/Kolkata");
+        CHECK(call("POST", "/api/timezone", "{\"zone\":\"Mars/Olympus_Mons\"}").body == "unknown time zone: Mars/Olympus_Mons");
+        REQUIRE(call("POST", "/api/timezone", "{\"zone\":\"Australia/Perth\"}").status == 200);
+        // Finding the town: on the device, as Standard finds it.
+        const Value found = json_of(call("GET", "/api/places?q=perth"));
+        REQUIRE(found["places"].size() > 1);
+        CHECK(found["places"][0]["label"].string() == "Perth, Western Australia, Australia");
+        CHECK(json_of(call("GET", "/api/places?q=S%C3%A3o+Paulo"))["places"][0]["name"].string() == "São Paulo");
+        // The weather: not until a service, its key and a town are chosen.
+        CHECK(call("POST", "/api/weather/check").body == "choose a weather service first");
+        REQUIRE(call("PUT", "/api/settings", "{\"weather\":{\"provider\":\"openweather\",\"units\":\"celsius\",\"place\":" +
+                                                 json::dump(found["places"][0]) + "}}").status == 200);
+        CHECK(call("POST", "/api/weather/check").body == "add the weather service's key first");
+        REQUIRE(call("PUT", "/api/keys/openweather", "{\"value\":\"ow-key-not-real-1234\"}").status == 200);
+        net.set([&r](const Request& q) -> FakeNet::Canned {
+            const Value& docs = r["docs"]["openweather"];
+            if (q.url.find("/data/2.5/weather?") != std::string::npos) return {200, {json::dump(docs[0])}};
+            if (q.url.find("/data/2.5/forecast?") != std::string::npos) return {200, {json::dump(docs[1])}};
+            return {404, {"{}"}};
+        });
+        const Value day = json_of(call("POST", "/api/weather/check"));
+        CHECK(day["weather"]["now"]["temp"].number() == 12 && day["weather"]["place"].string() == "Perth");
+        CHECK(day["weather_said"].string().rfind("The weather in Perth (degrees Celsius): 12 and sunny now", 0) == 0);
+        CHECK(day["timezone"].string() == "Australia/Perth" && day["twelve_hour"].boolean() && day["problem"].string().empty());
+        // Only the place, rounded, and the key went to the service.
+        bool rounded = false;
+        for (const auto& q : net.requests()) rounded = rounded || q.url.find("lat=-31.95&lon=115.86&units=metric&appid=ow-key-not-real-1234") != std::string::npos;
+        CHECK(rounded);
+        // Christmas Day: special, and festive.
+        now = 1798156800 + 9 * 3600;   // 25 December 2026, 09:00 UTC (the login has long ended: in again)
+        CHECK(call("GET", "/api/day").status == 401);
+        REQUIRE(call("POST", "/api/login", "{\"password\":\"long enough\"}").status == 200);
+        const Value christmas = json_of(call("GET", "/api/day"));
+        REQUIRE(christmas["specials"].size() == 1);
+        CHECK(christmas["specials"][0]["what"].string() == "Christmas Day" && christmas["festive"].string() == "snowy");
+        // Wake-ups and timers on the page.
+        REQUIRE(call("PUT", "/api/settings", "{\"alarms\":{\"wake_ups\":[{\"id\":\"w1\",\"time\":\"07:00\",\"label\":\"work\",\"days\":[0,1,2,3,4]}]}}").status == 200);
+        const Value next = json_of(call("GET", "/api/day"))["next_wake_up"];
+        CHECK(next["label"].string() == "work" && next["at"].number() == 1798156800 + 3 * 86400 + 7 * 3600);
+        CHECK(call("DELETE", "/api/timers/pasta").body == "there is no such timer or alarm");
+        CHECK(json_of(call("POST", "/api/alarms/stop"))["stopped"].boolean(true) == false);
+    }
+    std::filesystem::remove_all(folder);
+}

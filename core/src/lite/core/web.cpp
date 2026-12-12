@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <ctime>
 #include <thread>
@@ -387,6 +388,19 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
         v.set("muted", Value::make_bool(s["microphone"]["muted"].boolean(false)));
         v.set("version", Value::make_string(version_));
         v.set("tier", Value::make_string("lite"));
+        Value timers = Value::make_array(), ringing = Value::make_array();
+        for (const auto& t : device_.timers()) {
+            Value one = Value::make_object();
+            one.set("label", Value::make_string(t.label));
+            one.set("due", Value::make_number(std::nearbyint(t.due)));
+            one.set("kind", Value::make_string(t.kind));
+            timers.push(one);
+        }
+        for (const auto& label : device_.ringing()) ringing.push(Value::make_string(label));
+        v.set("timers", timers);
+        v.set("ringing", ringing);
+        v.set("timezone", Value::make_string(device_.timezone()));
+        v.set("can_set_timezone", Value::make_bool(true));
         return reply(v);
     }
     if (m == "GET" && is({"api", "events"})) {
@@ -450,6 +464,48 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
         if (!set_secret(device_.secrets(), p[2], body["value"].is_string() ? body["value"].string() : "", why)) return text(400, why);
         device_.changed();
         return reply(secret_status(device_.secrets()));
+    }
+
+    // ----- the owner's day: the weather, special days, wake-ups, timers (Standard's day routes)
+    if (m == "GET" && is({"api", "day"})) return reply(device_.day_status());
+    if (m == "GET" && is({"api", "places"})) {
+        // Towns whose name starts with what was typed, from the list kept on the device: nothing is sent anywhere.
+        Value v = Value::make_object();
+        v.set("places", Value::make_array(device_.places().search(query_value(r.query, "q"), device_.timezone(), device_.zones())));
+        return reply(v);
+    }
+    if (m == "POST" && is({"api", "weather", "check"})) {
+        const Value s = device_.settings.get();
+        const std::string zone = device_.timezone();
+        if (weather::Weather::provider(s).empty()) return text(409, "choose a weather service first");
+        if (!device_.weather().on(s)) return text(409, "add the weather service's key first");
+        if (!device_.weather().place(s, zone).is_object()) return text(409, "choose your town first");
+        device_.weather_now();
+        Value status = device_.day_status();
+        if (status["weather"].is_null() && status["problem"].string().empty())
+            status.set("problem", Value::make_string("no weather yet; it tries again in ten minutes"));
+        return reply(status);
+    }
+    if (m == "POST" && is({"api", "alarms", "stop"})) {
+        const bool stopped = device_.stop_ringing();
+        Value status = device_.day_status();
+        status.set("stopped", Value::make_bool(stopped));
+        return reply(status);
+    }
+    if (m == "POST" && is({"api", "alarms", "try"})) {
+        if (!device_.try_wake_up()) return text(409, "an alarm is ringing; stop it first");
+        return reply(device_.day_status());
+    }
+    if (m == "DELETE" && p.size() == 3 && p[0] == "api" && p[1] == "timers") {
+        if (!device_.cancel_timer(p[2])) return text(404, "there is no such timer or alarm");
+        return reply(device_.day_status());
+    }
+    if (m == "POST" && is({"api", "timezone"})) {
+        body_object(r, body);
+        if (!device_.set_timezone(body["zone"].is_string() ? body["zone"].string() : "", why)) return text(400, why);
+        Value v = Value::make_object();
+        v.set("timezone", Value::make_string(device_.timezone()));
+        return reply(v);
     }
 
     // ----- testing the services, and choosing from their lists
