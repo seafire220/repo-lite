@@ -10,8 +10,10 @@ release's `miniz-3.0.2.zip`, SHA-256 `ada38db0b703a56d3dd6d57bf84a9c5d664921d870
 | `miniz.h` | `295d1a0041aea09609598c0f1f35c1977ca05ad662acbadcfdaac44c140af37b` |
 
 Lite opens its character files with it (`core/src/lite/core/characters.cpp`): the zip's directory, and each file
-inflated into memory. Only reading is built (`MINIZ_NO_DEFLATE_APIS`, which leaves out writing archives too), from memory
-(`MINIZ_NO_STDIO`), without the clock (`MINIZ_NO_TIME`), and without zlib's names (`MINIZ_NO_ZLIB_COMPATIBLE_NAMES`).
+inflated into memory. It also deflates the files of the zips Lite makes (`core/src/lite/core/zip_write.cpp`: backups,
+and the character files in them), which Lite's own writer puts together a piece at a time. miniz's own zip writer is
+left out (`MINIZ_NO_ARCHIVE_WRITING_APIS`), and so are files (`MINIZ_NO_STDIO`), the clock (`MINIZ_NO_TIME`) and zlib's
+names (`MINIZ_NO_ZLIB_COMPATIBLE_NAMES`).
 Lite's own file here: `CMakeLists.txt` (the computer's build; the board's is `firmware/components/miniz/`), and this
 note. Every file is checked before it is believed: its size against the character file's limits, its compression
 ratio (against zip bombs), and its CRC-32 (miniz checks it when it inflates).

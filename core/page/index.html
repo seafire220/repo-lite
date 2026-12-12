@@ -306,6 +306,12 @@
         notices</a>: every part of the device's software, its licence and credits.</p>
       <p>Version <strong id="dev-version">…</strong>.</p>
     </details>
+    <h3>Backup</h3>
+    <p>A backup holds every character with its memory and choices, and the settings: to keep, or to move to another
+      device or a bigger card. Keys, the password and Wi-Fi are never in it (put them in again after restoring). It
+      is a Lite device's backup: a Standard device's does not restore here, nor this one's there.</p>
+    <p><a class="button" id="btn-backup" href="/api/backup" download>Download a backup</a>
+      Restore from a backup: <input type="file" id="restore-file" accept=".zip"> <span id="backup-msg"></span></p>
     <h3>Change password</h3>
     <form id="pw-form">
       <label>Current <input type="password" id="pw-old" autocomplete="current-password"></label>

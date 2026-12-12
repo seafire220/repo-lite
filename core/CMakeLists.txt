@@ -1,6 +1,7 @@
 # The core: the conversation, the speech planner and memory. Nothing here is board-specific.
 add_library(lite_core STATIC
   src/lite/core/audio.cpp
+  src/lite/core/backup.cpp
   src/lite/core/characters.cpp
   src/lite/core/conversation.cpp
   src/lite/core/crypto.cpp
@@ -25,6 +26,7 @@ add_library(lite_core STATIC
   src/lite/core/voice.cpp
   src/lite/core/weather.cpp
   src/lite/core/web.cpp
+  src/lite/core/zip_write.cpp
 )
 target_include_directories(lite_core PUBLIC src)
 find_package(Threads REQUIRED)

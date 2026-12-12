@@ -44,10 +44,10 @@ end. "Not on Lite" says why.
 | Area | Standard | Lite now | Lite's plan |
 |---|---|---|---|
 | **Setting up** | Wi-Fi from a hotspot and a QR card on the screen; the settings page at companion.local | – | 2: the board's hotspot, QR codes drawn on its screen, Wi-Fi also typed on the touch screen |
-| **Settings page** | Characters, voices, AI services, memory, your day, updates, backups, licences | Standard's routes and answers for what Lite has, and the page (home, characters, the persona form, memory, AI services with tests, the device, the password, the licences' notices), built into the firmware; `lite-host serve` on a computer | 1: each section as its feature comes (your day, backgrounds, movement, backups); 2: served over the board's Wi-Fi |
+| **Settings page** | Characters, voices, AI services, memory, your day, updates, backups, licences | Standard's routes and answers for what Lite has, and the page (home, characters, the persona form, memory, your day, AI services with tests, the device with backups, the password, the licences' notices), built into the firmware; `lite-host serve` on a computer | 1: each further section as its feature comes (backgrounds, movement); 2: served over the board's Wi-Fi |
 | **Talking** | Listen button, tap, its name (wake word) | The conversation and taking turns, as Standard's, checked with stand-in services; listening through a service or on the board | 2: the microphones, echo cancellation, the button and taps; 3: its name as wake word, by BabyTalk's phrase scorer on the same model (any name, no training, no fee) |
 | **Captions, microphone off shown** | Text and icons over the character | – | 1: the stage's overlays; 2: the microphone switch |
-| **Asking for things** | Timers, alarms, weather, the time, what it remembers | – | 1 |
+| **Asking for things** | Timers, alarms, weather, the time, what it remembers | Timers and alarms asked for in conversation (the model's own actions, as Standard's), ringing through the character; the time, today's special days, the weather and the day's plans in what the model is told | Done |
 | **Touch** | Reactions where it is touched, effects (touch edition) | The director's touch reactions | 1: where a touch lands on the puppet, the reactions and effects, as Standard's touch edition; 2: the touch chip |
 | **Characters from a picture, own Inochi2D puppets** | Yes | Yes | Done |
 | **Live2D-format models, 3D avatars (VRM)** | Yes | – | Not on Lite: both need a graphics chip (Standard draws them with OpenGL), and the board has none |
@@ -60,12 +60,12 @@ end. "Not on Lite" says why.
 | **Copy me, live camera** | From a phone app or the phone's camera | – | 3: phone apps over the network; the camera page over the board's own HTTPS |
 | **Animation tab** | Watch the controls, edit gestures | – | 3 |
 | **Memory** | Conversations kept, memories, recall by keyword and by meaning; speaking first | Standard's memory, on the card, recall by keyword (matches Standard's recording) | 1: speaking first (with the settings page); Standard's meaning model is 32 MB, too large: the buyer's AI service could give meaning instead |
-| **Your day** | About you, weather (own key), good morning, alarms and wake-ups, timers, special days | – | 1: with the time from the internet, kept by the chip's clock |
+| **Your day** | About you, weather (own key), good morning, alarms and wake-ups, timers, special days | All of it but good morning, as Standard's and checked against its recordings: about you, the weather from the owner's key (OpenWeather or WeatherAPI.com, the town from GeoNames' list), wake-ups, timers and alarms said by the character, special days, the time zone from the phone; the page's Your day tab | 2: the time from the internet (SNTP), kept by the chip's clock; good morning, which needs to know someone came near (the board's microphones or camera) |
 | **Clock, photo frame** | While nobody is talking | – | 1: scenes on the stage; photos from the microSD card |
-| **Screen at night, family-safe mode** | Yes | – | 1; 2: the backlight |
+| **Screen at night, family-safe mode** | Yes | Family-safe mode, as Standard's: every reply suitable for children, whatever the persona says, and turned off only with the settings page's password | 1: the screen at night on the stage; 2: the backlight |
 | **Privacy and keys** | Keys only on the device, never shown again | The clients keep keys out of logs (tested) | 2: flash and settings encryption on the chip |
 | **Software updates** | Signed, with rollback | – | 2: two firmware slots, the same Ed25519 signatures, from the owner's update repository |
-| **Backup** | Download and restore | – | 1 |
+| **Backup** | Download and restore | Download and restore on the Device tab, as Standard's (its checks, its words); Lite's own kind of backup, made a piece at a time | Done |
 | **Licences** | A tab listing everything shipped | `docs/05-licences.md`, served by the page at `/licences` from the firmware | Done |
 | **USB to a laptop** | A network over USB | – | 3 |
 | **Free voice on the device** | Piper | – | Open: Piper needs espeak-ng (GPL); a permissive voice small enough for the chip is still to be found (L-010) |
@@ -81,7 +81,8 @@ end. "Not on Lite" says why.
 2. *The core:* the conversation loop (hear, think, speak with the stage, as Standard's `device.py` and
    `conversation.py` do), speech text (tags, emoji, what is said and what is shown), the persona, temperament and
    meaning-based gestures, reading Lite's character file on the device, the settings store, memory on the microSD
-   card, your day, family-safe mode, backups. Checked against stand-in services, as Standard's core is.
+   card, your day (the weather, wake-ups, timers and alarms, special days), family-safe mode, backups (all done).
+   Checked against stand-in services and Standard's recordings, as Standard's core is.
 3. *The settings page:* the API (Standard's routes, so Character Studio's "Send to device" works), then the page
    (both done for what Lite has; each further section comes with its feature).
 

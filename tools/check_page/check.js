@@ -1,7 +1,7 @@
 // The settings page in a browser, step by step as an owner uses it: set a password, add a character, write its
 // persona with the guided form, choose and test the AI services, talk, look at the memory, set up the day (the
-// weather with its key and town, a wake-up, an alarm tried and stopped), change the device's settings, change the
-// password, log out and in, and fit a phone's screen. Against lite-host serve --stand-in
+// weather with its key and town, a wake-up, an alarm tried and stopped), change the device's settings, download a
+// backup and restore it, change the password, log out and in, and fit a phone's screen. Against lite-host serve --stand-in
 // (docs/07, "Trying the settings page on a computer"); CI runs it (.github/workflows/page.yml).
 //
 //   node tools/check_page/check.js http://127.0.0.1:8085 fixtures/characters/good.char OUT_DIR [NAME] [SCALE]
@@ -142,6 +142,23 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await page.click("#btn-mic");
   await expectText("#mic-status", "On.");
   await page.screenshot({ path: shots + "/7-device.png", fullPage: true });
+
+  step("a backup, downloaded and restored");
+  const fs = require("fs");
+  const downloading = page.waitForEvent("download");
+  await page.click("#btn-backup");
+  const download = await downloading;
+  if (!/^companion-backup-\d{8}\.zip$/.test(download.suggestedFilename())) problems.push("the backup's name: " + download.suggestedFilename());
+  const backup = shots + "/backup.zip";
+  await download.saveAs(backup);
+  const bytes = fs.readFileSync(backup);
+  if (bytes.subarray(0, 4).toString("latin1") !== "PK\x03\x04") problems.push("the backup is not a zip");
+  for (const secret of ["sk-stand-in-not-real", "ow-stand-in-not-real", "a long password"])
+    if (bytes.includes(secret)) problems.push("the backup holds a key or the password: " + secret);
+  page.once("dialog", (d) => d.accept());   // "Restore this backup? ..."
+  await page.setInputFiles("#restore-file", backup);
+  await expectText("#backup-msg", "Restored: test-character. Put your keys in again under AI services.");
+  await expectText("#home-name", who);   // and the character is back, still the one in use
 
   step("password, log out, log in");
   await page.fill("#pw-old", "a long password");

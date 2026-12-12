@@ -122,7 +122,15 @@ esp_err_t answer(httpd_req_t* req) {
     httpd_resp_set_status(req, status_line(out.status));
     httpd_resp_set_type(req, out.type.c_str());
     for (const auto& [name, value] : out.headers) httpd_resp_set_hdr(req, name.c_str(), value.c_str());
-    return httpd_resp_send(req, out.body.data(), static_cast<ssize_t>(out.body.size()));
+    if (!out.stream) return httpd_resp_send(req, out.body.data(), static_cast<ssize_t>(out.body.size()));
+    // A streamed answer (a backup): in chunks as it is made, so it never has to fit in memory whole.
+    bool open = true;
+    out.stream([&](std::string_view piece) {
+        if (!piece.empty() && open) open = httpd_resp_send_chunk(req, piece.data(), static_cast<ssize_t>(piece.size())) == ESP_OK;
+        return open;
+    });
+    if (!open) return ESP_FAIL;
+    return httpd_resp_send_chunk(req, nullptr, 0);
 }
 
 }  // namespace

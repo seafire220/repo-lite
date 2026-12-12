@@ -284,10 +284,25 @@ void answer(core::Web& web, int fd, const std::string& remote) {
     request.body.resize(length);
     const core::HttpResponse out = web.handle(request);
     std::string reply = "HTTP/1.1 " + std::to_string(out.status) + " " + reason(out.status) + "\r\nContent-Type: " + out.type +
-                        "\r\nContent-Length: " + std::to_string(out.body.size()) + "\r\nConnection: close\r\n";
+                        "\r\nConnection: close\r\n";
+    // A streamed answer (a backup) goes in chunks, so a download cut short shows as one.
+    reply += out.stream ? std::string("Transfer-Encoding: chunked\r\n") : "Content-Length: " + std::to_string(out.body.size()) + "\r\n";
     for (const auto& [name, value] : out.headers) reply += name + ": " + value + "\r\n";
     reply += "\r\n";
-    if (send_all(fd, reply) && request.method != "HEAD") send_all(fd, out.body);
+    if (!send_all(fd, reply) || request.method == "HEAD") return;
+    if (!out.stream) {
+        send_all(fd, out.body);
+        return;
+    }
+    bool open = true;
+    out.stream([&](std::string_view piece) {
+        if (piece.empty()) return open;
+        char size[24];
+        std::snprintf(size, sizeof size, "%zx\r\n", piece.size());
+        open = open && send_all(fd, size) && send_all(fd, piece) && send_all(fd, "\r\n");
+        return open;
+    });
+    if (open) send_all(fd, "0\r\n\r\n");
 }
 
 std::atomic<bool> quitting{false};

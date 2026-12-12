@@ -38,6 +38,10 @@ struct HttpResponse {
     std::string type = "application/json";
     std::string body;
     std::vector<std::pair<std::string, std::string>> headers;
+    // A long answer made as it is sent (a backup), instead of `body`: the server calls it once, after the headers,
+    // with a writer that sends each piece; the writer says false once the caller has gone, and then it stops.
+    using Writer = std::function<bool(std::string_view)>;
+    std::function<void(const Writer&)> stream;
 };
 
 class Web {

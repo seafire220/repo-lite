@@ -9,6 +9,7 @@
 #include <ctime>
 #include <thread>
 
+#include "lite/core/backup.hpp"
 #include "lite/core/crypto.hpp"
 #include "lite/core/files.hpp"
 #include "lite/core/speech_text.hpp"
@@ -506,6 +507,33 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
         Value v = Value::make_object();
         v.set("timezone", Value::make_string(device_.timezone()));
         return reply(v);
+    }
+
+    // ----- backups: everything the owner made, in one file (keys, the password and Wi-Fi are never in it)
+    if (m == "GET" && is({"api", "backup"})) {
+        HttpResponse out;
+        out.type = "application/zip";
+        out.stream = [this](const HttpResponse::Writer& write) {
+            Value info;
+            backup::make(device_, info, write);
+        };
+        char day[16];
+        const std::time_t t = static_cast<std::time_t>(now());
+        std::tm tm{};
+        localtime_r(&t, &tm);
+        std::strftime(day, sizeof day, "%Y%m%d", &tm);
+        out.headers.emplace_back("Content-Disposition", std::string("attachment; filename=\"companion-backup-") + day + ".zip\"");
+        return out;
+    }
+    if (m == "PUT" && is({"api", "backup"})) {
+        Value done;
+        device_.interrupt();
+        if (!backup::restore(device_, r.body, done, why)) return text(400, why);
+        device_.changed();   // the conversation starts again, with the restored character and settings
+        std::string list = "[";
+        for (const auto& c : done["characters"].items()) list += (list.size() > 1 ? "," : "") + json::quote(c["id"].string());
+        event("backup", "{\"did\":\"restored\",\"characters\":" + list + "]}");
+        return reply(done);
     }
 
     // ----- testing the services, and choosing from their lists

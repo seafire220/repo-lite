@@ -157,3 +157,26 @@ those still hold here unless one of these says otherwise.
   the chip.
 - Why: the owner asked for Standard's voice services on Lite, and for a free way to listen if one could be found,
   else a service with the buyer's own key: both are here.
+
+## L-011 — The owner's day and backups, as Standard's
+
+- Date: 2026-12-12
+- Decision, the day: Lite's day is Standard's, ported and checked against recordings of Standard's own code
+  (`tools/record_standard/record_day.py`, `record_weather.py`): special days, the time in words, wake-ups, timers
+  and alarms said by the character, and the weather from the owner's own key (OpenWeather or WeatherAPI.com), with
+  towns from the main project's GeoNames list (CC BY 4.0, credited on the page as Standard credits it). The board has
+  no time zone database, so Lite keeps IANA's two tables (`third_party/tzdata/`, public domain) for the guesses
+  Standard makes from them (the weather's place until a town is chosen, the units, a 12- or 24-hour clock), and the
+  page sets the device's zone from the phone's (Lite's own setting, `timezone`). Accented names are folded with a
+  table made from Python's Unicode data (`core/src/lite/core/fold_table.inc`, 2,483 characters; its Unicode
+  notice is kept) in place of Unicode's full tables, which the chip does not have.
+- Decision, backups: Standard's backup with what Lite has (no animations of its own or background pictures yet), named
+  as Lite's (`"product": "companion-lite"`), so neither kind restores on the other device: their characters differ.
+  A backup is made and sent a piece at a time (chunked), so it never has to fit in the board's 32 MB at once, only
+  its largest file does; its files are deflated as Python's zipfile does, by miniz's compressor, now built for this
+  (miniz's own archive writer stays out; Lite's writer streams, miniz's does not). A restore reads the upload in
+  memory; on the board, large uploads (backups, character files) are to be kept on the card first, with the
+  board's parts.
+- Why: the owner asked for Standard's everyday features on Lite. Following Standard's code and its words, checked
+  against its recordings, keeps the two devices alike for the buyer, and the page and Character Studio work with
+  both.

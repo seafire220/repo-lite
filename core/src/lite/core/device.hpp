@@ -116,6 +116,7 @@ public:
     day::Ringing ring_timing;             // how often and how long (Standard's; shorter in tests)
     // The weather (Standard's weather.py), for the page, the character and a wake-up; the device's time zone (the
     // setting the page sets from the phone's; else, on a computer, the computer's).
+    const std::string& data_folder() const { return p_.data; }
     weather::Weather& weather() { return *weather_; }
     weather::Places& places() { return *places_; }
     const std::vector<std::string_view>& zones() const { return p_.zones; }

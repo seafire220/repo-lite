@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "lite/core/files.hpp"
+#include "lite/core/zip_write.hpp"
 #include "lite/core/speech_text.hpp"
 #include "miniz/miniz.h"   // the pinned copy (third_party/miniz), not the chip ROM's cut-down one
 
@@ -327,6 +328,18 @@ bool Characters::manifest(const std::string& id, json::Value& out) {
 
 bool Characters::read(const std::string& id, const std::string& name, std::string& out) {
     return valid_id(id) && allowed().count(name) && files::read(file(id, name), out);
+}
+
+bool Characters::export_file(const std::string& id, std::string& out) {
+    if (!valid_id(id) || !files::exists(file(id, "manifest.json"))) return false;
+    ZipInMemory zip;   // a character at a time: the largest is a few MB
+    std::string bytes;
+    for (const auto& [name, limit] : allowed()) {
+        (void)limit;
+        if (files::read(file(id, name), bytes)) zip.add(name, bytes);
+    }
+    out = zip.finish();
+    return true;
 }
 
 std::vector<json::Value> Characters::list() {

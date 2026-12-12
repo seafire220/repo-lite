@@ -22,11 +22,14 @@ C++20 with nothing board-specific: the same code runs in the tests on a computer
 | `src/lite/core/characters.*` | The characters on the card: Lite's character files opened (a zip, through miniz) and checked as Character Studio Lite checks them, installed, replaced (what was chosen on this device kept), removed; what is chosen for each on the device | `characters.py`, Character Studio Lite's `lite_package.py` |
 | `src/lite/core/settings.*` | The settings (Standard's names and limits, every change checked) and the buyer's keys (kept apart, never given back, taken out of anything logged) | `store.py` |
 | `src/lite/core/files.*` | Files written so a power cut leaves the old version or the new, on the card's FAT (which cannot rename onto a file) as on a computer | `store.write_atomic` |
-| `src/lite/core/device.*` | What joins the parts: the settings, keys, characters and memories on the card; the AI services the settings choose, built with the buyer's keys; the conversation and listening for the character on the screen, made together when first needed and let go of together when the settings change; the memory's work on its own thread after each reply and every minute; the settings page's service tests and lists of models and voices | `device.py` |
+| `src/lite/core/device.*` | What joins the parts: the settings, keys, characters and memories on the card; the AI services the settings choose, built with the buyer's keys; the conversation and listening for the character on the screen, made together when first needed and let go of together when the settings change; the memory's work on its own thread after each reply and every minute; timers, alarms and wake-ups that ring (said by the character, louder each time, until answered or stopped), on their own threads; the weather kept fresh in the background; the time zone; the settings page's service tests and lists of models and voices | `device.py` |
 | `src/lite/core/web.*` | The settings page's server side: Standard's routes with Standard's answers (so the page and Character Studio's "Send to device" work with both), its rules (the home network only, the X-Companion header on changes, a password and a session cookie, five wrong passwords then a wait, keys never read back, safety headers), and what happened kept for the page to ask for. The HTTP server is the board's (ESP-IDF's, `firmware/main/web_server.*`) or the computer's (`lite-host serve`) | `web.py` |
+| `src/lite/core/day.*` | The owner's day, as Standard's: special days (Easter and the moving ones, birthdays, the owner's own), the time in words and the clock's short time, wake-ups due (each rung once a day, never more than five minutes late) and the next one, the lines a ring is said with and how often it rings | `special_days.py`, `device.py` (wake-ups, ringing) |
+| `src/lite/core/weather.*` | The weather from the owner's own key (OpenWeather or WeatherAPI.com): fetched, kept on the card (`weather.json`) and refreshed with Standard's timing, retries and keeping rules; said as Standard says it (the hour's word for the sky, the day's high and low, rain later); towns searched as Standard searches them (GeoNames' list from the main project, names folded with `fold_table.inc`); the place, units and 12- or 24-hour clock guessed from the time zone (IANA's tables, `third_party/tzdata/`) | `weather.py` |
+| `src/lite/core/backup.*`, `zip_write.*` | Backups, as Standard's: every character (its file again, as it is now), its choices and its memory, and the settings, in one zip made and sent a piece at a time (never whole in the board's memory), each file compressed as Python's zipfile does; restored through the same checks as adding things by hand, so a tampered backup can do no more than the settings page. Never in one: keys, the password, Wi-Fi. A Lite backup says so ("companion-lite"): Standard's and Lite's do not cross | `backup.py` |
 | `src/lite/core/crypto.*` | SHA-256, HMAC and PBKDF2 for the page's password (Standard's scrypt needs 16 MB a try: too much for the chip), and random bytes from the board's generator | `store.py` (the password) |
 | `src/lite/core/persona.*` | The guided persona form: a few plain answers written as a persona | `persona.py` |
-| `page/` | The settings page itself (HTML, script, styles): Standard's, for the sections Lite has (home, characters with the persona form, memory, AI services with their tests, the device); built into the firmware | `console/` |
+| `page/` | The settings page itself (HTML, script, styles): Standard's, for the sections Lite has (home, characters with the persona form, memory, your day, AI services with their tests, the device with backups); built into the firmware | `console/` |
 | `src/lite/core/net.*`, `search.*`, `threads.*` | The network as the core uses it (a request read as it arrives, stoppable at any moment: the board's HTTP client carries it); Tavily web search; threads with the board's stack sizes | `providers.py`, `search.py` |
 
 The buyer's keys go only into a request's headers; nothing meant for logs ever holds them (tested).
@@ -73,7 +76,18 @@ The buyer's keys go only into a request's headers; nothing meant for logs ever h
   the password, a new password ending every other session); Character Studio's "Send to device" as it sends (log
   in, then the file), a broken file refused in Character Studio Lite's words; the persona form; a conversation typed
   on the page, remembered and summed up by the model; the services' tests and lists, a refused key in Standard's
-  words. The persona form against a recording of Standard's own (`fixtures/persona.json`, 25 forms).
+  words; backups (one device's characters, choices, memory and settings onto another, its keys and password never
+  in the file; a damaged, tampered, over-compressed or Standard backup refused in Standard's words, a setting only
+  through its own check). The persona form against a recording of Standard's own (`fixtures/persona.json`, 25
+  forms).
+- The owner's day against a recording of Standard's (`fixtures/day.json`, `tools/record_standard/record_day.py`):
+  the special days of 15,400 days, the time in words for every minute of the day, the ring's lines and hints, the
+  wake-ups due and the next one (`tests/test_day.cpp`); timers, alarms and wake-ups ringing through the character,
+  louder each time, stopped by the button or by an answer, kept over a restart (`tests/test_alarms.cpp`).
+- The weather against a recording of Standard's (`fixtures/weather.json`, `tools/record_standard/record_weather.py`):
+  34,251 town names folded alike, the services' answers read alike, the sentences, the refusals, the time zones'
+  places, units and clocks, 17 searches and 15 steps of fetching, keeping and retrying; and on the page with Your day
+  (`tests/test_weather.cpp`).
 - The page in a browser (`tools/check_page/check.js`, the Settings page check): every section as an owner uses it,
   against `lite-host serve --stand-in`, and at a phone's width.
 - `lite-host converse` plays a whole conversation in real time into a video with its sound: the person's

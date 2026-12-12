@@ -73,6 +73,23 @@ function enter() {
   listen();
 }
 
+// ----- backup (as Standard's page: download it, or restore one)
+$("restore-file").addEventListener("change", async () => {
+  const file = $("restore-file").files[0];
+  if (!file) return;
+  if (!confirm("Restore this backup? Characters in it replace those with the same name, with their memory.")) { $("restore-file").value = ""; return; }
+  text($("backup-msg"), "Restoring…");
+  try {
+    const r = await api("PUT", "/api/backup", undefined, file);
+    const names = r.characters.map((c) => c.id).join(", ") || "none";
+    text($("backup-msg"), "Restored: " + names + "." + (r.skipped.length ? " Not restored: " + r.skipped.join("; ") : "") +
+      " Put your keys in again under AI services.");
+    refreshCharacters();
+    loadSettings();
+  } catch (err) { text($("backup-msg"), err.message); }
+  $("restore-file").value = "";
+});
+
 // ----- tabs
 function show(tab) {
   for (const s of document.querySelectorAll(".tab")) s.hidden = s.id !== tab;

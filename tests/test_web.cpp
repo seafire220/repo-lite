@@ -1,16 +1,22 @@
 // The settings page's server side (core/src/lite/core/web.*) and the device behind it (device.*), with stand-in
 // services: the cryptography against published test vectors; the rules (home network only, the X-Companion header,
 // a login, the lockout, keys never read back); Character Studio's own "Send to device" (log in, then the character
-// file); and a conversation typed on the page, kept in memory and summed up by the model afterwards.
+// file); a conversation typed on the page, kept in memory and summed up by the model afterwards; and backups (one
+// device's characters, memory and settings onto another, never its keys or password; tampered ones refused).
+#include <cmath>
 #include <filesystem>
+#include <map>
 
 #include "check.hpp"
 #include "fakes.hpp"
 #include "image.hpp"
 #include "lite/core/crypto.hpp"
 #include "lite/core/device.hpp"
+#include "lite/core/files.hpp"
 #include "lite/core/web.hpp"
+#include "lite/core/zip_write.hpp"
 #include "lite/json.hpp"
+#include "miniz/miniz.h"
 
 using namespace fakes;
 using lite::json::Value;
@@ -67,6 +73,10 @@ struct Bench {
         if (header) r.headers["x-companion"] = "1";
         if (!cookie.empty()) r.headers["cookie"] = std::string(Web::kSessionCookie) + "=" + cookie;
         HttpResponse out = web->handle(r);
+        if (out.stream) out.stream([&](std::string_view piece) {   // as the servers send it, gathered
+            out.body += piece;
+            return true;
+        });
         for (const auto& [name, value] : out.headers) {
             if (name != "Set-Cookie") continue;
             const size_t eq = value.find('='), semi = value.find(';');
@@ -283,4 +293,141 @@ TEST(web_tests_the_services_and_lists_their_models_and_voices) {
         if (all.find("sk-test-not-real") != std::string::npos) CHECK(r.url.rfind("https://api.openai.com/", 0) == 0);
         if (all.find("el-test-not-real") != std::string::npos) CHECK(r.url.rfind("https://api.elevenlabs.io/", 0) == 0);
     }
+}
+
+namespace {
+
+// What a zip holds, read as the device reads one.
+std::map<std::string, std::string> unzip(const std::string& zip) {
+    std::map<std::string, std::string> out;
+    mz_zip_archive z{};
+    if (!mz_zip_reader_init_mem(&z, zip.data(), zip.size(), 0)) return out;
+    for (mz_uint i = 0; i < mz_zip_reader_get_num_files(&z); ++i) {
+        mz_zip_archive_file_stat st;
+        if (!mz_zip_reader_file_stat(&z, i, &st)) continue;
+        std::string bytes(static_cast<size_t>(st.m_uncomp_size), '\0');
+        if (mz_zip_reader_extract_to_mem(&z, i, bytes.data(), bytes.size(), 0)) out[st.m_filename] = bytes;
+    }
+    mz_zip_reader_end(&z);
+    return out;
+}
+
+std::string backup_of(const std::string& info, const std::vector<std::pair<std::string, std::string>>& files = {}) {
+    ZipInMemory zip;
+    zip.add("backup.json", info);
+    for (const auto& [name, bytes] : files) zip.add(name, bytes);
+    return zip.finish();
+}
+
+}  // namespace
+
+TEST(web_backs_up_what_the_owner_made_and_puts_it_on_another_device) {
+    std::string zip, disposition;
+    {
+        Bench a("lite-backup-from");
+        REQUIRE(a.call("POST", "/api/setup", "{\"password\":\"long enough\"}").status == 200);
+        REQUIRE(a.call("POST", "/api/characters?replace=1", character_file("good.char")).status == 200);
+        REQUIRE(a.call("PUT", "/api/characters/test-character/persona", "{\"persona\":\"You are Pip, braver now.\",\"voice\":\"nova\"}").status == 200);
+        REQUIRE(a.call("PUT", "/api/settings", "{\"volume\":0.35,\"timezone\":\"Australia/Perth\"}").status == 200);
+        REQUIRE(a.call("PUT", "/api/keys/openai", "{\"value\":\"sk-test-not-real-0123456789\"}").status == 200);
+        // What it remembers, as its memory keeps it; and a file there that is not one of the memory's.
+        const std::string memory = a.folder + "/data/memory/test-character";
+        REQUIRE(files::make_dirs(memory + "/archive"));
+        REQUIRE(files::write(memory + "/notes.md", "Sam likes tea.\n"));
+        REQUIRE(files::write(memory + "/archive/2026-10.jsonl", "{\"role\":\"user\",\"content\":\"hello\"}\n"));
+        REQUIRE(files::write(memory + "/stray.txt", "not the memory's"));
+        const auto got = a.call("GET", "/api/backup");
+        REQUIRE(got.status == 200);
+        CHECK(got.type == "application/zip");
+        for (const auto& [name, value] : got.headers)
+            if (name == "Content-Disposition") disposition = value;
+        zip = got.body;
+    }
+    CHECK(disposition == "attachment; filename=\"companion-backup-20261102.zip\"");
+    const auto in = unzip(zip);
+    for (const char* name : {"backup.json", "settings.json", "characters/test-character.char", "characters/test-character/device.json",
+                             "memory/test-character/notes.md", "memory/test-character/archive/2026-10.jsonl"})
+        CHECK(in.count(name) == 1);
+    CHECK(in.count("memory/test-character/stray.txt") == 0);
+    // Never in it, anywhere: in none of its files, nor in the files of the character files in it.
+    auto holds = [&](const std::string& what) {
+        for (const auto& [name, bytes] : in) {
+            if (bytes.find(what) != std::string::npos) return true;
+            if (name.size() > 5 && name.compare(name.size() - 5, 5, ".char") == 0)
+                for (const auto& [inner, b] : unzip(bytes))
+                    if (b.find(what) != std::string::npos) return true;
+        }
+        return false;
+    };
+    CHECK(!holds("sk-test-not-real"));
+    CHECK(!holds("long enough"));
+    CHECK(holds("You are Pip, braver now."));   // (the search finds what is there)
+    // Compressed as Standard's are: the character file in it about as small as the one sent (its puppet is 190 KB).
+    CHECK(zip.size() < 2 * character_file("good.char").size());
+    Value info;
+    REQUIRE(json::parse(in.at("backup.json"), info));
+    CHECK(info["product"].string() == "companion-lite" && info["format"].number() == 1 && info["active"].string() == "test-character");
+    REQUIRE(info["characters"].size() == 1);
+    CHECK(info["characters"][0]["id"].string() == "test-character" && info["characters"][0]["memory_files"].number() >= 2);
+
+    // Onto a new device, with its own password.
+    Bench b("lite-backup-to");
+    REQUIRE(b.call("POST", "/api/setup", "{\"password\":\"another one\"}").status == 200);
+    const auto put = b.call("PUT", "/api/backup", zip);
+    REQUIRE(put.status == 200);
+    const Value done = b.json_of(put);
+    REQUIRE(done["characters"].size() == 1);
+    CHECK(done["characters"][0]["id"].string() == "test-character" && done["skipped"].size() == 0);
+    const Value list = b.json_of(b.call("GET", "/api/characters"));
+    CHECK(list["active"].string() == "test-character" && list["characters"].size() == 1);
+    const Value persona = b.json_of(b.call("GET", "/api/characters/test-character/persona"));
+    CHECK(persona["persona"].string() == "You are Pip, braver now." && persona["device"]["voice"].string() == "nova");
+    const Value settings = b.json_of(b.call("GET", "/api/settings"));
+    // (Near, not equal: a 32-bit x87 build compares the literal at 80 bits.)
+    CHECK(std::abs(settings["volume"].number() - 0.35) < 1e-12 && settings["timezone"].string() == "Australia/Perth");
+    CHECK(!b.json_of(b.call("GET", "/api/keys"))["openai"].boolean(true));   // put in again by the owner
+    std::string notes, month;
+    CHECK(files::read(b.folder + "/data/memory/test-character/notes.md", notes) && notes == "Sam likes tea.\n");
+    CHECK(files::read(b.folder + "/data/memory/test-character/archive/2026-10.jsonl", month) && month.find("hello") != std::string::npos);
+    CHECK(!files::exists(b.folder + "/data/memory/test-character/stray.txt"));
+    bool told = false;   // the page hears of it
+    const Value heard = b.json_of(b.call("GET", "/api/events?since=0"));
+    for (const auto& e : heard["events"].items())
+        told = told || (e["kind"].string() == "backup" && e["data"]["did"].string() == "restored" &&
+                        e["data"]["characters"].size() == 1 && e["data"]["characters"][0].string() == "test-character");
+    CHECK(told);
+    b.cookie.clear();   // its own password still, not the other device's
+    CHECK(b.call("POST", "/api/login", "{\"password\":\"long enough\"}").status == 401);
+    CHECK(b.call("POST", "/api/login", "{\"password\":\"another one\"}").status == 200);
+
+    // Refused, in Standard's words, with nothing put on the device.
+    const std::string lite = "{\"format\":1,\"product\":\"companion-lite\",\"characters\":[{\"id\":\"test-character\"}]}";
+    CHECK(b.call("PUT", "/api/backup", "not a zip at all").body == "this is not a backup file");
+    CHECK(b.call("PUT", "/api/backup", backup_of("{\"format\":1,\"product\":\"companion\",\"characters\":[]}")).body ==
+          "this backup is not from this kind of device, or is from a newer one");
+    CHECK(b.call("PUT", "/api/backup", backup_of("{\"format\":2,\"product\":\"companion-lite\"}")).status == 400);
+    for (const char* name : {"memory/test-character/../../secrets.json", "memory/someone-else/notes.md", "memory/test-character/stray.txt",
+                             "characters/someone-else.char", "console-password", "secrets.json"}) {
+        const auto refused = b.call("PUT", "/api/backup", backup_of(lite, {{name, "{}"}}));
+        CHECK(refused.status == 400 && refused.body == std::string("the backup holds something a backup does not (") + name + "); it was refused");
+    }
+    // Squeezed too far (what a zip bomb looks like): refused before anything is unpacked.
+    std::string bomb = backup_of(lite, {{"settings.json", "{}"}});
+    const size_t central = bomb.rfind(std::string("\x50\x4b\x01\x02", 4));
+    REQUIRE(central != std::string::npos);
+    bomb[central + 10] = 8;   // deflated, it says...
+    bomb[central + 24] = 0x40;   // ...to a million bytes, from 2
+    bomb[central + 25] = 0x42;
+    bomb[central + 26] = 0x0f;
+    CHECK(b.call("PUT", "/api/backup", bomb).body == "the backup is suspiciously compressed; it was refused");
+    std::string still;
+    CHECK(files::read(b.folder + "/data/memory/test-character/notes.md", still) && still == "Sam likes tea.\n");
+    // Settings only through their own checks, and only those this device has.
+    const auto odd = b.call("PUT", "/api/backup", backup_of("{\"format\":1,\"product\":\"companion-lite\",\"characters\":[]}",
+                                                          {{"settings.json", "{\"timezone\":\"not a zone!\",\"not_a_setting\":1}"}}));
+    REQUIRE(odd.status == 200);
+    const Value skipped = b.json_of(odd)["skipped"];
+    REQUIRE(skipped.size() == 1);
+    CHECK(skipped[0].string() == "settings: timezone must be a time zone's name, such as Australia/Perth");
+    CHECK(b.json_of(b.call("GET", "/api/settings"))["timezone"].string() == "Australia/Perth");
 }

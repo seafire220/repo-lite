@@ -37,6 +37,8 @@ public:
     bool manifest(const std::string& id, json::Value& out);
     std::string file(const std::string& id, const std::string& name) const;   // a path inside its package
     bool read(const std::string& id, const std::string& name, std::string& out);
+    // The character as a character file again (its persona as it is now), for a backup or a copy.
+    bool export_file(const std::string& id, std::string& out);
     std::string persona(const std::string& id);
     bool set_persona(const std::string& id, std::string_view text, std::string& why);
 
