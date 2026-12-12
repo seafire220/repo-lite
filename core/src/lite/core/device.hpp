@@ -154,6 +154,10 @@ public:
     // the stage whenever it starts, and told to the language model with what each means.
     motions::CustomMotions& motions() { return motions_; }
     StageLink* stage() { return p_.stage; }
+    const std::string& card_folder() const { return p_.card; }
+    // The device's address on the home network, for the links a phone opens (the board's Wi-Fi address; none known
+    // on a computer unless told).
+    std::function<std::string()> lan_address;
     void use_custom_motions();
     // Tell the stage the local time of day (the character is sleepy at night): when it starts, and every ten minutes
     // on the day's thread (Standard's tell_the_time).

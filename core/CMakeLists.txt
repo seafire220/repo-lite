@@ -13,6 +13,7 @@ add_library(lite_core STATIC
   src/lite/core/listening.cpp
   src/lite/core/llm.cpp
   src/lite/core/memory.cpp
+  src/lite/core/mocap.cpp
   src/lite/core/motions.cpp
   src/lite/core/onboard.cpp
   src/lite/core/overlays.cpp
@@ -20,6 +21,7 @@ add_library(lite_core STATIC
   src/lite/core/planner.cpp
   src/lite/core/net.cpp
   src/lite/core/prompt.cpp
+  src/lite/core/qr.cpp
   src/lite/core/search.cpp
   src/lite/core/settings.cpp
   src/lite/core/speech_text.cpp
@@ -34,6 +36,6 @@ add_library(lite_core STATIC
 )
 target_include_directories(lite_core PUBLIC src)
 find_package(Threads REQUIRED)
-target_link_libraries(lite_core PUBLIC lite_stage Threads::Threads PRIVATE babytalk_stt miniz)
+target_link_libraries(lite_core PUBLIC lite_stage Threads::Threads PRIVATE babytalk_stt miniz qrcodegen)
 target_include_directories(lite_core PRIVATE ${PROJECT_SOURCE_DIR}/third_party/babytalk)
 target_compile_options(lite_core PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)

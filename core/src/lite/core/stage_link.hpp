@@ -62,6 +62,7 @@ public:
     std::vector<std::string> emotions() const;
     std::vector<std::string> actions() const;
     std::vector<std::string> params() const;
+    std::set<std::string> controls() const;   // the controls this character has (none until the stage says)
     std::string expression() const;
     // The screen's size in pixels, as the stage's "ready" event last said (the board's 1024 by 600 until then): the
     // pictures over the character are drawn for it.
@@ -83,7 +84,7 @@ private:
     Send send_;
     std::string expression_ = "neutral";
     std::vector<std::string> gestures_ = kDefaultGestures, emotions_, actions_, params_;
-    std::set<std::string> disabled_;
+    std::set<std::string> disabled_, controls_;
     std::map<std::string, float> strokes_;
     int width_ = 1024, height_ = 600;
     json::Value library_;          // as last described

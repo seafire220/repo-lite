@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "lite/core/device.hpp"
+#include "lite/core/mocap.hpp"
 
 namespace lite::core {
 
@@ -46,7 +47,9 @@ struct HttpResponse {
 
 class Web {
 public:
-    // `page`: the settings page's own files by name ("index.html", "app.js", "style.css"), from the firmware or a folder.
+    // `page`: the settings page's own files by name ("index.html", "app.js", "style.css"), and the page a phone opens
+    // to record a gesture, Standard's own ("record.html", "record.js", and its stylesheet "record.css"), from the
+    // firmware or a folder.
     using Page = std::function<bool(const std::string& name, std::string& body)>;
     Web(Device& device, std::string folder, Page page, std::string version = "lite");
 
@@ -76,6 +79,18 @@ private:
     std::deque<std::pair<long, std::string>> events_;
     long next_event_ = 1;
     double started_;
+
+    // A gesture recorded with a phone (Standard's phone recording): the recording under way, and its links.
+    std::mutex record_mutex_;
+    mocap::Recorder recorder_;
+    std::vector<std::string> record_links_;
+    std::string record_short_, record_qr_;
+    json::Value record_status(mocap::Recorder::Session* session);
+    json::Value recording(mocap::Recorder::Session* session);
+    void record_changed();   // the page hears of it (with record_mutex_ held)
+    std::string mocap_state(std::string& message);
+    std::vector<std::string> phone_links(const HttpRequest& r);
+    HttpResponse phone(const HttpRequest& r, const std::vector<std::string>& parts);
 
     double now() const;
     bool session_ok(const HttpRequest& r);

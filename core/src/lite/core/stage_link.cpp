@@ -69,6 +69,9 @@ void StageLink::event(std::string_view line) {
         if (e.find("gestures")) gestures_ = strings(e["gestures"]);
         strokes_ = numbers(e["strokes"]);   // when each gesture lands, so the planner starts it in time
         actions_ = strings(e["actions"]);
+        controls_.clear();
+        for (const auto& c : e["controls"].items())
+            if (c["control"].is_string()) controls_.insert(c["control"].string());
         if (e["width"].number(0) >= 64 && e["height"].number(0) >= 64) {
             width_ = static_cast<int>(e["width"].number());
             height_ = static_cast<int>(e["height"].number());
@@ -102,6 +105,11 @@ json::Value StageLink::describe(double timeout) {
     if (!send_locked("{\"describe\":true}")) return {};
     if (!described_cv_.wait_for(lock, std::chrono::duration<double>(timeout), [&] { return described_ != before; })) return {};
     return library_;
+}
+
+std::set<std::string> StageLink::controls() const {
+    std::lock_guard lock(mutex_);
+    return controls_;
 }
 
 json::Value StageLink::library() const {

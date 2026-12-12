@@ -209,6 +209,7 @@ struct StandIn : core::Net {
 const char* reason(int status) {
     switch (status) {
         case 200: return "OK";
+        case 304: return "Not Modified";
         case 400: return "Bad Request";
         case 401: return "Unauthorized";
         case 403: return "Forbidden";
@@ -217,6 +218,7 @@ const char* reason(int status) {
         case 413: return "Payload Too Large";
         case 429: return "Too Many Requests";
         case 501: return "Not Implemented";
+        case 503: return "Service Unavailable";
         default: return status < 500 ? "Error" : "Server Error";
     }
 }
@@ -393,6 +395,27 @@ private:
 std::atomic<bool> quitting{false};
 void on_signal(int) { quitting = true; }
 
+// This computer's address on its home network (the way out it would use), or "": nothing is sent (Standard's
+// lan_address, for a computer standing in for the device).
+std::string lan_address() {
+    const int probe = ::socket(AF_INET, SOCK_DGRAM, 0);
+    if (probe < 0) return "";
+    sockaddr_in to{};
+    to.sin_family = AF_INET;
+    to.sin_port = htons(1);
+    to.sin_addr.s_addr = htonl(0x0AFFFFFFu);   // 10.255.255.255: only picks the way out
+    std::string out;
+    if (::connect(probe, reinterpret_cast<sockaddr*>(&to), sizeof to) == 0) {
+        sockaddr_in me{};
+        socklen_t size = sizeof me;
+        char text[INET_ADDRSTRLEN] = "";
+        if (::getsockname(probe, reinterpret_cast<sockaddr*>(&me), &size) == 0 && inet_ntop(AF_INET, &me.sin_addr, text, sizeof text))
+            out = text;
+    }
+    ::close(probe);
+    return out == "0.0.0.0" ? "" : out;
+}
+
 }  // namespace
 
 int serve(int argc, char** argv) {
@@ -449,10 +472,16 @@ int serve(int argc, char** argv) {
     core::Device device(std::move(parts));
     core::Web web(device, data, [&](const std::string& name, std::string& body) {
         if (name == "licences.txt") return lite::host::read_text(licences, body);
+        // The page a phone opens to record a gesture: Standard's own, from Lite's pinned copy.
+        const std::string standard = LITE_ROOT "/shared/core/companion/console/";
+        if (name == "record.html" || name == "record.js") return lite::host::read_text(standard + name, body);
+        if (name == "record.css") return lite::host::read_text(standard + "style.css", body);
         if (name != "index.html" && name != "app.js" && name != "style.css") return false;
         return lite::host::read_text(page + "/" + name, body);
     }, "lite (lite-host serve)");
     device.on_event = [&](std::string_view kind, const std::string& d) { web.event(kind, d); };
+    // With --home, a phone on the same Wi-Fi records a gesture at this computer's address, as at the board's.
+    if (home) device.lan_address = [] { return lan_address(); };
     {
         std::lock_guard lock(undrawn_mutex);
         undrawn = std::make_unique<UndrawnStage>(device, shelf, LITE_ROOT "/shared/stage/motions/library.json");

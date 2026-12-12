@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 
 #include "check.hpp"
 #include "image.hpp"
@@ -282,12 +283,30 @@ struct GestureBench {
     std::thread pump;
     std::string cookie;
 
-    explicit GestureBench(const std::string& name) : folder(check::scratch(name)) {
+    // `phone`: with a character, a card and Standard's recorder page, for a gesture recorded with a phone.
+    explicit GestureBench(const std::string& name, bool phone = false) : folder(check::scratch(name)) {
         std::filesystem::remove_all(folder);
         std::filesystem::create_directories(folder);
         secrets = std::make_unique<core::FileSecrets>(folder + "/secrets.json");
-        device = std::make_unique<core::Device>(core::Device::Parts{folder + "/data", secrets.get(), &net, &speaker, &link, nullptr});
-        web = std::make_unique<core::Web>(*device, folder + "/data", nullptr);
+        core::Device::Parts parts{folder + "/data", secrets.get(), &net, &speaker, &link, nullptr};
+        if (phone) {
+            parts.card = folder + "/card";
+            std::filesystem::create_directories(parts.card);
+        }
+        device = std::make_unique<core::Device>(std::move(parts));
+        core::Web::Page page;
+        if (phone) {
+            page = [](const std::string& n, std::string& body) {
+                const std::string from = n == "record.html" ? "record.html" : n == "record.js" ? "record.js"
+                                       : n == "record.css" ? "style.css" : "";
+                return !from.empty() && host::read_text(check::shared("core/companion/console/" + from), body);
+            };
+            std::string data, id, why;
+            host::read_text(check::fixture("characters/good.char"), data);
+            REQUIRE(device->characters.install(data, false, id, why, "2026-12-12"));
+            device->lan_address = [] { return std::string("192.168.1.30"); };
+        }
+        web = std::make_unique<core::Web>(*device, folder + "/data", page);
         std::vector<uint8_t> bytes;
         std::string error;
         host::read_file(check::fixture("fixture.lpup"), bytes);
@@ -325,13 +344,16 @@ struct GestureBench {
         device.reset();
         std::filesystem::remove_all(folder);
     }
-    core::HttpResponse call(const std::string& method, const std::string& path, const std::string& body = "") {
+    core::HttpResponse call(const std::string& method, const std::string& path, const std::string& body = "",
+                            const std::string& host = "") {
         core::HttpRequest r;
         r.method = method;
-        r.path = path;
+        r.path = path.substr(0, path.find('?'));   // as the servers split it
+        if (path.find('?') != std::string::npos) r.query = path.substr(path.find('?') + 1);
         r.body = body;
         r.remote = "192.168.1.20";
         r.headers["x-companion"] = "1";
+        if (!host.empty()) r.headers["host"] = host;
         if (!cookie.empty()) r.headers["cookie"] = std::string(core::Web::kSessionCookie) + "=" + cookie;
         core::HttpResponse out = web->handle(r);
         if (out.stream) out.stream([&](std::string_view piece) {   // as the servers send it, gathered
@@ -409,4 +431,174 @@ TEST(gestures_on_the_device_kept_tried_and_put_back_as_standards_are) {
     CHECK(b.call("DELETE", "/api/motions/little_dance").status == 200);
     CHECK(!b.json_of(b.call("GET", "/api/motions"))["clips"].find("little_dance") && !core::parse_tag("little_dance"));
     CHECK(b.call("DELETE", "/api/motions/Bad%20Name").body == "no such gesture");
+}
+
+// ----- a gesture recorded with a phone (Standard's phone_record.py and its routes): the owner asks for a link, the
+// phone opens Standard's recorder page with its one-time code, sends what MediaPipe read, and the device makes it a
+// gesture, plays it on the screen and keeps it under the name the phone gives.
+
+#include "lite/core/mocap.hpp"
+
+namespace {
+
+const json::Value& mocap_recording() {
+    static json::Value v = [] {
+        std::string text;
+        host::read_text(check::fixture("mocap.json"), text);
+        json::Value out;
+        json::parse(text, out);
+        return out;
+    }();
+    return v;
+}
+
+const json::Value& recorded(const char* list, const char* key, const char* name) {
+    for (const json::Value& c : mocap_recording()[list].items())
+        if (c[key].string() == name) return c;
+    static const json::Value none;
+    return none;
+}
+
+std::string header(const core::HttpResponse& r, const std::string& name) {
+    for (const auto& [n, v] : r.headers)
+        if (n == name) return v;
+    return "";
+}
+
+}  // namespace
+
+TEST(gestures_recorded_with_a_phone_as_standards_are) {
+    GestureBench b("lite-gestures-phone", true);
+    const std::string missing = "the device's card does not have what a phone needs to read movement yet: put the mocap "
+                                "folder on it (tools/fetch_mocap_assets.py)";
+    // None under way; then a link, with its QR code: the device's Wi-Fi address first, then the one the page used.
+    CHECK(!b.json_of(b.call("GET", "/api/record"))["active"].boolean(true));
+    json::Value rec = b.json_of(b.call("POST", "/api/record", "{}", "lite.local:8080"));
+    REQUIRE(rec["active"].boolean(false));
+    const std::string code = rec["code"].string();
+    CHECK(code.size() == 6 && rec["state"].string() == "waiting" && rec["expires_in"].number() > 29 * 60);
+    REQUIRE(rec["links"].size() == 2);
+    CHECK(rec["links"][0].string() == "http://192.168.1.30:8080/r/" + code &&
+          rec["links"][1].string() == "http://lite.local:8080/r/" + code && rec["short"].string() == "http://192.168.1.30:8080/r");
+    CHECK(rec["qr"].string().starts_with("data:image/svg+xml;charset=utf-8,%3Csvg") && rec["qr"].string().find('#') == std::string::npos);
+    // Not yet on the card: said, and the files refused, in Standard's words.
+    CHECK(rec["assets"].string() == "failed" && rec["assets_message"].string() == missing);
+    std::string tag;   // the phone's copy of a file, if it has one
+    const auto phone = [&](const std::string& method, const std::string& path, const std::string& body = "") {
+        core::HttpRequest r;   // no login: the code stands for one
+        r.method = method;
+        r.path = path;
+        r.body = body;
+        r.remote = "192.168.1.44";
+        r.headers["x-companion"] = "1";
+        r.headers["host"] = "192.168.1.30:8080";
+        if (!tag.empty()) r.headers["if-none-match"] = tag;
+        core::HttpResponse out = b.web->handle(r);
+        if (out.stream) out.stream([&](std::string_view piece) {   // as the servers send it, gathered
+            out.body += piece;
+            return true;
+        });
+        return out;
+    };
+    CHECK(phone("GET", "/r/assets/vision_bundle.mjs").status == 503 && phone("GET", "/r/assets/vision_bundle.mjs").body == missing);
+    CHECK(phone("GET", "/r/assets/secrets.json").status == 404);
+    // Standard's recorder page, with its own policy (MediaPipe's WebAssembly, the live camera's socket); at the short
+    // link too.
+    for (const std::string path : {"/r/" + code, std::string("/r")}) {
+        const auto page = phone("GET", path);
+        CHECK(page.status == 200 && page.type.starts_with("text/html") && page.body.find("record.js") != std::string::npos);
+        CHECK(header(page, "Content-Security-Policy") ==
+              "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; media-src 'self' blob:; "
+              "style-src 'self' 'unsafe-inline'; connect-src 'self' wss://192.168.1.30:8080 ws://192.168.1.30:8080");
+    }
+    // Its script, and Standard's stylesheet it asks for (the settings page's own is lite.css).
+    std::string standard_style;
+    host::read_text(check::shared("core/companion/console/style.css"), standard_style);
+    CHECK(phone("GET", "/static/record.js").status == 200 && phone("GET", "/static/style.css").body == standard_style);
+    // Opened on the phone: what the recorder needs to know, and the settings page hears of it.
+    json::Value info = b.json_of(phone("GET", "/r/" + code + "/info"));
+    CHECK(info["assets"].string() == "failed" && info["max_seconds"].number() == 20 && !info["body"].boolean(true));
+    CHECK(info["character"].is_string() && !info["character"].string().empty());
+    CHECK(json::dump(info["layout"]) == json::dump(mocap_recording()["layout"]));
+    CHECK(b.json_of(b.call("GET", "/api/record"))["state"].string() == "opened");
+    const auto news = [&] {
+        std::vector<json::Value> out;
+        const json::Value all = b.json_of(b.call("GET", "/api/events?since=0"));   // kept: the loop reads into it
+        for (const auto& e : all["events"].items())
+            if (e["kind"].string() == "recording") out.push_back(e["data"]);
+        return out;
+    };
+    CHECK(news().size() == 2 && news().back()["state"].string() == "opened" && !news().back().find("code"));
+    // The files on the card now (stand-ins here): given to the phone.
+    for (const char* f : {"vision_bundle.mjs", "vision_wasm_internal.js", "vision_wasm_internal.wasm", "face_landmarker.task",
+                          "pose_landmarker_lite.task"}) {
+        std::filesystem::create_directories(b.folder + "/card/mocap");
+        std::ofstream(b.folder + "/card/mocap/" + f) << "stand-in for " << f;
+    }
+    const auto wasm = phone("GET", "/r/assets/vision_wasm_internal.wasm");
+    CHECK(wasm.status == 200 && wasm.type == "application/wasm" && wasm.body == "stand-in for vision_wasm_internal.wasm");
+    // Kept by the phone, which asks again only whether it changed (Standard's): it has not.
+    tag = header(wasm, "ETag");
+    CHECK(header(wasm, "Cache-Control") == "no-cache" && tag.size() > 4);
+    const auto unchanged = phone("GET", "/r/assets/vision_wasm_internal.wasm");
+    CHECK(unchanged.status == 304 && unchanged.body.empty());
+    CHECK(phone("GET", "/r/assets/vision_bundle.mjs").status == 200);   // another file: another tag
+    tag.clear();
+    CHECK(phone("GET", "/r/assets/vision_bundle.mjs").type.starts_with("text/javascript"));
+    CHECK(b.json_of(phone("GET", "/r/" + code + "/info"))["assets"].string() == "ready");
+    // What the phone sends, refused as Standard refuses it.
+    core::HttpRequest bare;
+    bare.method = "POST";
+    bare.path = "/r/" + code + "/motion";
+    bare.body = "{}";
+    bare.remote = "192.168.1.44";
+    CHECK(b.web->handle(bare).status == 403);   // without the header a page of another site cannot send
+    CHECK(phone("POST", "/r/" + code + "/play", "{}").body == "send a gesture first");
+    CHECK(phone("POST", "/r/" + code + "/motion", "not json").body == "send JSON");
+    CHECK(phone("POST", "/r/" + code + "/motion", "[1]").body == "send an object");
+    const json::Value& nobody = recorded("clips", "name", "nobody");
+    REQUIRE(nobody.is_object());
+    const auto refused = phone("POST", "/r/" + code + "/motion", json::dump(nobody["payload"]));
+    CHECK(refused.status == 400 && refused.body == nobody["refused"].string());
+    // A filmed gesture: made into a clip as Standard makes it, played on the screen at once.
+    const json::Value& face = recorded("clips", "name", "face_only");
+    REQUIRE(face.is_object());
+    const auto made = phone("POST", "/r/" + code + "/motion", json::dump(face["payload"]));
+    REQUIRE(made.status == 200);
+    const json::Value got = b.json_of(made);
+    CHECK(json::dump(got["moves"]) == json::dump(face["moves"]) && got["played"].boolean(false) && got["can"].boolean(false));
+    CHECK(b.saw([](const json::Value& e) { return e["event"].string() == "gesture" && e["name"].string() == "_try"; }));
+    rec = b.json_of(b.call("GET", "/api/record"));
+    CHECK(rec["state"].string() == "ready" && json::dump(rec["moves"]) == json::dump(face["moves"]) && rec["seconds"].number() > 0);
+    CHECK(b.json_of(phone("POST", "/r/" + code + "/play", "{\"mirror\": true}"))["played"].boolean(false));
+    // Kept under the name the phone gives, with what it means for the conversation.
+    json::Value kept = b.json_of(phone("POST", "/r/" + code + "/save", R"({"name": "Little dance!", "words": "do my [little] dance"})"));
+    CHECK(kept["name"].string() == "little_dance" && kept["kind"].string() == "gesture" && kept["replaced"].is_null());
+    json::Value lib = b.json_of(b.call("GET", "/api/motions"));
+    CHECK(lib["clips"]["little_dance"]["origin"].string() == "added" && lib["clips"]["little_dance"]["words"].string() == "do my little dance");
+    CHECK(core::parse_tag("little_dance").has_value());
+    rec = b.json_of(b.call("GET", "/api/record"));
+    CHECK(rec["state"].string() == "saved" && rec["saved"].size() == 1 && rec["saved"][0].string() == "little_dance");
+    CHECK(news().back()["state"].string() == "saved");
+    // A name taken: asked first, then replaced; a built-in one the same; a kind it cannot be, refused.
+    const auto again = phone("POST", "/r/" + code + "/save", R"({"name": "little dance"})");
+    CHECK(again.status == 409 && b.json_of(again)["exists"].string() == "added" && b.json_of(again)["name"].string() == "little_dance");
+    CHECK(b.json_of(phone("POST", "/r/" + code + "/save", R"({"name": "little dance", "replace": true})"))["replaced"].string() == "added");
+    const auto builtin_name = phone("POST", "/r/" + code + "/save", R"({"name": "nod"})");
+    CHECK(builtin_name.status == 409 && b.json_of(builtin_name)["exists"].string() == "built in");
+    CHECK(phone("POST", "/r/" + code + "/save", R"({"name": "wobble", "kind": "reaction"})").body ==
+          "keep it as a gesture or as an idle action");
+    CHECK(b.json_of(phone("POST", "/r/" + code + "/save", R"({"name": "wobble", "kind": "idle"})"))["kind"].string() == "idle");
+    // Stopped: the link ends.
+    CHECK(b.call("DELETE", "/api/record").status == 200);
+    CHECK(!b.json_of(b.call("GET", "/api/record"))["active"].boolean(true) && !news().back()["active"].boolean(true));
+    const auto ended = phone("GET", "/r/" + code + "/info");
+    CHECK(ended.status == 404 && ended.body == "this link has ended: ask for a new one on the device's settings page (Animation tab)");
+    // Codes cannot be found by trying them all: after 30 wrong ones in a minute, none is tried.
+    rec = b.json_of(b.call("POST", "/api/record", "{}"));
+    CHECK(rec["links"].size() == 1 && rec["links"][0].string() == "http://192.168.1.30/r/" + rec["code"].string());
+    int wrong = 0;
+    for (int i = 0; i < 40; ++i) wrong += phone("GET", "/r/AAAAA" + std::to_string(i % 10) + "/info").status == 429;
+    CHECK(wrong == 40 - core::mocap::Recorder::kWrongCodesAMinute + 1);   // the ended link tried above counts too
+    CHECK(phone("GET", "/r/" + rec["code"].string() + "/info").status == 429);
 }

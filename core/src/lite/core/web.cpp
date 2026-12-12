@@ -3,16 +3,21 @@
 #include "lite/core/persona.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <set>
+#include <sys/stat.h>
 #include <thread>
 
 #include "lite/core/backup.hpp"
 #include "lite/core/crypto.hpp"
 #include "lite/core/files.hpp"
 #include "lite/core/motions.hpp"
+#include "lite/core/qr.hpp"
 #include "lite/core/speech_text.hpp"
 #include "lite/json.hpp"
 
@@ -114,7 +119,8 @@ bool body_object(const HttpRequest& r, Value& out) {
 std::string type_of(std::string_view name) {
     auto ends = [&](std::string_view e) { return name.size() >= e.size() && name.substr(name.size() - e.size()) == e; };
     if (ends(".html")) return "text/html; charset=utf-8";
-    if (ends(".js")) return "text/javascript; charset=utf-8";
+    if (ends(".js") || ends(".mjs")) return "text/javascript; charset=utf-8";
+    if (ends(".wasm")) return "application/wasm";
     if (ends(".css")) return "text/css; charset=utf-8";
     if (ends(".svg")) return "image/svg+xml";
     if (ends(".png")) return "image/png";
@@ -253,13 +259,15 @@ HttpResponse Web::handle(const HttpRequest& r) {
         out = text(403, "this device only answers on its home network");
     } else {
         bool blocked = false;
-        if (r.path.rfind("/api/", 0) == 0) {
+        const bool api = r.path.rfind("/api/", 0) == 0;
+        if (api || r.path.rfind("/r/", 0) == 0) {
+            // (A phone recording a gesture needs no login: its link's one-time code stands for one.)
             const bool reading = r.method == "GET" || r.method == "HEAD";
             auto header = r.headers.find("x-companion");
             if (!reading && (header == r.headers.end() || header->second != "1")) {
                 out = text(403, "missing X-Companion header");
                 blocked = true;
-            } else if (std::none_of(std::begin(kOpenPaths), std::end(kOpenPaths), [&](const char* p) { return r.path == p; }) &&
+            } else if (api && std::none_of(std::begin(kOpenPaths), std::end(kOpenPaths), [&](const char* p) { return r.path == p; }) &&
                        !session_ok(r)) {
                 out = text(401, "please log in");
                 blocked = true;
@@ -274,8 +282,288 @@ HttpResponse Web::handle(const HttpRequest& r) {
         {"Referrer-Policy", "no-referrer"},
         {"Content-Security-Policy",
          "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'"}};
-    for (const auto& [name, value] : safety) out.headers.emplace_back(name, value);
+    for (const auto& [name, value] : safety)   // unless the answer has its own (the phone's recorder has)
+        if (std::none_of(out.headers.begin(), out.headers.end(), [&](const auto& h) { return h.first == name; }))
+            out.headers.emplace_back(name, value);
     return out;
+}
+
+// ----- a gesture recorded with a phone (Standard's phone_record.py and its routes)
+
+namespace {
+
+// The files a phone needs to read movement in its browser (MediaPipe for the web and its face and body models:
+// Standard's mocap_assets.py, Apache-2.0), on the microSD card's mocap/ folder (tools/fetch_mocap_assets.py).
+constexpr std::array<const char*, 5> kMocapFiles = {"vision_bundle.mjs", "vision_wasm_internal.js",
+                                                    "vision_wasm_internal.wasm", "face_landmarker.task",
+                                                    "pose_landmarker_lite.task"};
+constexpr const char* kMocapMissing =
+    "the device's card does not have what a phone needs to read movement yet: put the mocap folder on it "
+    "(tools/fetch_mocap_assets.py)";
+constexpr size_t kMaxPhoneBody = 4 * 1024 * 1024;
+constexpr const char* kRecordPolicy =
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; media-src 'self' blob:; "
+    "style-src 'self' 'unsafe-inline'";
+
+bool local_name(std::string_view n) { return n == "localhost" || n.rfind("127.", 0) == 0 || n.rfind("[::1]", 0) == 0; }
+
+}  // namespace
+
+std::string Web::mocap_state(std::string& message) {
+    message.clear();
+    const std::string folder = device_.card_folder().empty() ? "" : files::join(device_.card_folder(), "mocap");
+    for (const char* name : kMocapFiles)
+        if (folder.empty() || !files::exists(files::join(folder, name))) {
+            message = kMocapMissing;
+            return "failed";
+        }
+    return "ready";
+}
+
+Value Web::record_status(mocap::Recorder::Session* session) {
+    // A recording as the settings page shows it (no code: the page that asked for it has that).
+    Value v = Value::make_object();
+    v.set("active", Value::make_bool(session != nullptr));
+    if (!session) return v;
+    std::string message;
+    const std::string assets = mocap_state(message);
+    const auto strings = [](const std::vector<std::string>& list) {
+        Value out = Value::make_array();
+        for (const auto& s : list) out.push(Value::make_string(s));
+        return out;
+    };
+    v.set("state", Value::make_string(session->state));
+    v.set("moves", strings(session->moves));
+    v.set("whole_body", Value::make_bool(false));   // Standard's 3D avatars: none on Lite
+    v.set("seconds", session->tracks ? Value::make_number(session->seconds) : Value());
+    v.set("saved", strings(session->saved));
+    v.set("expires_in", Value::make_number(std::max(0.0, std::trunc(session->expires - now()))));
+    v.set("assets", Value::make_string(assets));
+    v.set("assets_message", Value::make_string(message));
+    return v;
+}
+
+void Web::record_changed() { event("recording", json::dump(record_status(recorder_.current(now())))); }
+
+Value Web::recording(mocap::Recorder::Session* session) {
+    Value v = record_status(session);
+    if (!session) return v;
+    v.set("code", Value::make_string(session->code));
+    Value links = Value::make_array();
+    for (const auto& l : record_links_) links.push(Value::make_string(l));
+    v.set("links", std::move(links));
+    v.set("short", Value::make_string(record_short_));
+    v.set("qr", record_qr_.empty() ? Value() : Value::make_string(record_qr_));
+    return v;
+}
+
+std::vector<std::string> Web::phone_links(const HttpRequest& r) {
+    // The addresses a phone on the home network can open the device at: its Wi-Fi address first, then the one this
+    // page used (Standard's _phone_links); a computer's own (localhost) last.
+    const auto h = r.headers.find("host");
+    const std::string host = h == r.headers.end() ? "" : h->second;
+    std::string name = host, port;
+    if (!host.empty() && host[0] == '[') {
+        const size_t close = host.find(']');
+        name = host.substr(0, close == std::string::npos ? host.size() : close + 1);
+        if (close != std::string::npos && close + 1 < host.size() && host[close + 1] == ':') port = host.substr(close + 2);
+    } else if (const size_t colon = host.rfind(':'); colon != std::string::npos) {
+        name = host.substr(0, colon);
+        port = host.substr(colon + 1);
+    }
+    const std::string suffix = !port.empty() && port != "80" ? ":" + port : "";
+    std::vector<std::string> names;
+    if (device_.lan_address)
+        if (std::string a = device_.lan_address(); !a.empty()) names.push_back(a);
+    if (!name.empty() && std::find(names.begin(), names.end(), name) == names.end()) names.push_back(name);
+    if (names.empty()) names.push_back("192.168.4.1");   // the board's own network, while it is set up
+    std::stable_partition(names.begin(), names.end(), [](const std::string& n) { return !local_name(n); });
+    std::vector<std::string> out;
+    for (const auto& n : names) out.push_back("http://" + n + suffix);
+    return out;
+}
+
+HttpResponse Web::phone(const HttpRequest& r, const std::vector<std::string>& p) {
+    const std::string& m = r.method;
+    std::string why;
+    // The recorder's page itself, Standard's, with its own policy (MediaPipe runs as WebAssembly in the phone's
+    // browser; the live camera's WebSocket goes to this same host).
+    if (m == "GET" && (p.size() == 1 || (p.size() == 2 && p[1] != "assets"))) {
+        HttpResponse page;
+        if (!page_ || !page_("record.html", page.body)) return text(404, "the recorder is missing from this build");
+        page.type = type_of("record.html");
+        const auto h = r.headers.find("host");
+        std::string host = h == r.headers.end() ? "" : h->second;
+        const bool plain = !host.empty() && std::all_of(host.begin(), host.end(), [](char c) {
+            return std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' || c == ':' || c == '[' || c == ']' || c == '%';
+        });
+        page.headers.emplace_back("Content-Security-Policy",
+                                  std::string(kRecordPolicy) + (plain ? "; connect-src 'self' wss://" + host + " ws://" + host : ""));
+        return page;
+    }
+    if (m == "GET" && p.size() == 3 && p[1] == "assets") {
+        if (std::find_if(kMocapFiles.begin(), kMocapFiles.end(), [&](const char* f) { return p[2] == f; }) == kMocapFiles.end())
+            return text(404, "no such file");
+        const std::string path = device_.card_folder().empty() ? "" : files::join(files::join(device_.card_folder(), "mocap"), p[2]);
+        struct stat st{};
+        if (path.empty() || ::stat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) return text(503, kMocapMissing);
+        // The files never change for a name (each is checked against its SHA-256): the phone may keep them, asking
+        // again only whether they changed (Standard's). Sent a piece at a time: the WebAssembly is 14 MB.
+        HttpResponse file;
+        const std::string tag = "\"" + std::to_string(static_cast<long long>(st.st_size)) + "-" +
+                                std::to_string(static_cast<long long>(st.st_mtime)) + "\"";
+        file.headers.emplace_back("Cache-Control", "no-cache");
+        file.headers.emplace_back("ETag", tag);
+        if (const auto asked = r.headers.find("if-none-match"); asked != r.headers.end() && asked->second == tag) {
+            file.status = 304;
+            file.type = type_of(p[2]);
+            return file;
+        }
+        file.type = type_of(p[2]);
+        file.stream = [path](const HttpResponse::Writer& write) {
+            std::FILE* f = std::fopen(path.c_str(), "rb");
+            if (!f) return;
+            std::vector<char> piece(32 * 1024);
+            for (size_t n; (n = std::fread(piece.data(), 1, piece.size(), f)) > 0;)
+                if (!write(std::string_view(piece.data(), n))) break;
+            std::fclose(f);
+        };
+        return file;
+    }
+    if (p.size() != 3) return text(404, "not found");
+    std::lock_guard lock(record_mutex_);
+    bool locked = false;
+    mocap::Recorder::Session* session = recorder_.find(p[1], now(), why, locked);
+    if (!session) return text(locked ? 429 : 404, why);
+    const std::string cid = device_.active_id();
+    if (m == "GET" && p[2] == "info") {
+        if (session->state == "waiting") {
+            session->state = "opened";
+            record_changed();
+        }
+        const Value status = record_status(session);
+        Value character;
+        device_.characters.manifest(cid, character);
+        Value v = Value::make_object();
+        v.set("assets", status["assets"]);
+        v.set("assets_message", status["assets_message"]);
+        v.set("expires_in", status["expires_in"]);
+        v.set("max_seconds", Value::make_number(mocap::kMaxSeconds));
+        v.set("character", Value::make_string(!cid.empty() && character["name"].is_string() ? character["name"].string() : ""));
+        v.set("layout", mocap::layout());
+        v.set("body", Value::make_bool(false));
+        v.set("pose_model", Value::make_string("pose_landmarker_lite.task"));
+        return reply(v);
+    }
+    if (m != "POST" || (p[2] != "motion" && p[2] != "play" && p[2] != "save")) return text(404, "not found");
+    if (r.body.size() > kMaxPhoneBody) return text(413, "the recording is too large to send");
+    Value body;
+    if (!json::parse(r.body, body)) return text(400, "send JSON");
+    if (!body.is_object()) return text(400, "send an object");
+    const bool mirror = day::truthy(body.find("mirror"), false);
+    StageLink* link = device_.stage();
+    // Whether the character on the screen has the controls the clip needs (true when not known).
+    const auto can_make = [&](const Value& entry) {
+        const auto have = link ? link->controls() : std::set<std::string>{};
+        if (have.empty()) return true;
+        for (const Value& need : entry["needs"].items()) {
+            bool any = false;
+            const std::string& n = need.string();
+            for (size_t at = 0; at <= n.size();) {
+                size_t bar = n.find('|', at);
+                if (bar == std::string::npos) bar = n.size();
+                any = any || have.count(n.substr(at, bar - at));
+                at = bar + 1;
+            }
+            if (!any) return false;
+        }
+        return true;
+    };
+    // Play a clip on the screen without keeping it; false when no character is on it.
+    const auto try_on_screen = [&](const Value& entry) {
+        Value checked;
+        std::string problem;
+        if (cid.empty() || !link || !motions::clean(motions::kTry, entry, checked, problem)) return false;
+        if (!link->define(std::string(motions::kTry), checked)) return false;
+        link->send("{\"gesture\":" + json::quote(motions::kTry) + "}");
+        return true;
+    };
+    Value v = ok();
+    if (p[2] == "motion") {
+        // The landmarks of a filmed gesture: made into a clip, played on the screen at once.
+        mocap::Tracks tracks;
+        std::vector<std::string> moves;
+        if (!mocap::make_clip(body, tracks, moves, why)) return text(400, why);
+        double seconds = 0;
+        for (const auto& [name, keys] : tracks) seconds = std::max(seconds, keys.back().first);
+        session->tracks = tracks;
+        session->moves = moves;
+        session->seconds = seconds;
+        session->state = "ready";
+        const Value entry = mocap::entry(tracks, mirror);
+        const bool played = try_on_screen(entry);
+        record_changed();
+        Value said = Value::make_array();
+        for (const auto& w : moves) said.push(Value::make_string(w));
+        v.set("moves", std::move(said));
+        v.set("seconds", Value::make_number(seconds));
+        v.set("played", Value::make_bool(played));
+        v.set("can", Value::make_bool(can_make(entry)));
+        v.set("note", Value::make_string(""));
+        return reply(v);
+    }
+    if (!session->tracks) return text(409, "send a gesture first");
+    if (p[2] == "play") {
+        // The gesture again (swapped left for right, if asked).
+        const Value entry = mocap::entry(*session->tracks, mirror);
+        v.set("played", Value::make_bool(try_on_screen(entry)));
+        v.set("can", Value::make_bool(can_make(entry)));
+        return reply(v);
+    }
+    // Kept with the other gestures, under the name the phone gave it.
+    const Value* given = body.find("name");
+    const std::string label = given && given->is_string() ? given->string() : given && given->is_bool() && given->boolean() ? "True" : "";
+    const std::string name = mocap::gesture_name(label);
+    const Value* kind_given = body.find("kind");
+    const std::string kind = day::truthy(kind_given, false) && kind_given->is_string() ? kind_given->string()
+                           : day::truthy(kind_given, false) ? "?" : "gesture";
+    if (kind != "gesture" && kind != "idle") return text(400, "keep it as a gesture or as an idle action");
+    std::string words_given = body["words"].is_string() ? body["words"].string() : "";
+    std::replace(words_given.begin(), words_given.end(), '[', ' ');
+    std::replace(words_given.begin(), words_given.end(), ']', ' ');
+    std::u32string words = to_u32(py_words(words_given));
+    if (words.size() > 80) words.resize(80);
+    // Whether a gesture of that name exists: "added" on this device, "built in", or none.
+    std::string origin;
+    if (device_.motions().all().find(name)) {
+        origin = "added";
+    } else if (link) {
+        const Value library = link->library();
+        const auto gestures = link->gestures(), actions = link->actions();
+        if ((library["clips"].is_object() && library["clips"].find(name)) ||
+            std::find(gestures.begin(), gestures.end(), name) != gestures.end() ||
+            std::find(actions.begin(), actions.end(), name) != actions.end())
+            origin = "built in";
+    }
+    if (!origin.empty() && !day::truthy(body.find("replace"), false)) {
+        Value exists = Value::make_object();
+        exists.set("exists", Value::make_string(origin));
+        exists.set("name", Value::make_string(name));
+        HttpResponse out = reply(exists);
+        out.status = 409;
+        return out;
+    }
+    Value kept;
+    if (!device_.motions().set(name, mocap::entry(*session->tracks, mirror, kind, to_utf8(words)), kept, why)) return text(400, why);
+    set_custom_gestures(device_.motions().words());
+    if (link) link->define(name, kept);
+    session->state = "saved";
+    session->saved.push_back(name);
+    record_changed();
+    v.set("name", Value::make_string(name));
+    v.set("kind", Value::make_string(kind));
+    v.set("replaced", origin.empty() ? Value() : Value::make_string(origin));
+    return reply(v);
 }
 
 HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p) {
@@ -300,11 +588,14 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
         return page;
     }
     if (m == "GET" && p.size() == 2 && p[0] == "static") {
+        // The settings page's own stylesheet is lite.css: style.css is Standard's, for the phone's recorder.
+        const std::string name = p[1] == "lite.css" ? "style.css" : p[1] == "style.css" ? "record.css" : p[1];
         HttpResponse file;
-        if (p[1].find("..") != std::string::npos || !page_ || !page_(p[1], file.body)) return text(404, "not found");
-        file.type = type_of(p[1]);
+        if (p[1].find("..") != std::string::npos || !page_ || !page_(name, file.body)) return text(404, "not found");
+        file.type = type_of(name);
         return file;
     }
+    if (!p.empty() && p[0] == "r") return phone(r, p);
     if (m == "GET" && is({"licences"})) {
         HttpResponse file;
         if (!page_ || !page_("licences.txt", file.body)) return text(404, "not found");
@@ -408,6 +699,40 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
         v.set("wake_word", device_.wake_status());
         return reply(v);
     }
+    // ----- a gesture recorded with a phone: the owner's side (Standard's routes)
+    if (is({"api", "record"}) && (m == "GET" || m == "POST" || m == "DELETE")) {
+        std::lock_guard lock(record_mutex_);
+        if (m == "DELETE") {
+            recorder_.end();
+            record_changed();
+            return reply(ok());
+        }
+        if (m == "GET") return reply(recording(recorder_.current(now())));
+        // A new link for a phone (any earlier one stops working), with its QR code.
+        auto& session = recorder_.start(now());
+        const auto links = phone_links(r);
+        record_links_.clear();
+        for (const auto& base : links) record_links_.push_back(base + "/r/" + session.code);
+        record_short_ = links.front() + "/r";
+        const std::string svg = qr_svg(record_links_.front());
+        record_qr_.clear();
+        if (!svg.empty()) {
+            // As a data URL, the few characters that must be written as %XX so.
+            record_qr_ = "data:image/svg+xml;charset=utf-8,";
+            for (unsigned char c : svg) {
+                if (std::isalnum(c) || std::string_view(" -_.!~*'()/,:;=").find(static_cast<char>(c)) != std::string_view::npos) {
+                    record_qr_ += static_cast<char>(c);
+                } else {
+                    char hex[4];
+                    std::snprintf(hex, sizeof hex, "%%%02X", c);
+                    record_qr_ += hex;
+                }
+            }
+        }
+        record_changed();
+        return reply(recording(&session));
+    }
+
     // ----- the Animation tab: what the character is doing, and the gesture editor (Standard's routes and words)
     if (m == "GET" && is({"api", "animation"})) return reply(device_.animation());
     if (m == "GET" && is({"api", "motions"})) {

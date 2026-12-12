@@ -8,4 +8,7 @@ read from here by `lite-host` and the tests:
 |---|---|---|
 | `backgrounds/` | The built-in pictures behind the character: eight (studio, soft morning, clear sky, sunset, starry night, a cosy room, blossom, paper) and six festive ones for special days, 1080 by 1920, JPEG | Standard's own drawing code (the main project's `core/companion/backgrounds.py`, the owner's work), recorded by `tools/record_standard/record_backgrounds.py`; Standard draws them on its card the first time each is wanted, and the chip would need its memory and seconds a picture to |
 
-The **Standard's recordings** check draws them again from the pinned main project and fails if they differ.
+| `mocap/` | What a phone needs to read movement in its browser when it records a gesture: MediaPipe for the web (`@mediapipe/tasks-vision` 1.2.3: `vision_bundle.mjs`, `vision_wasm_internal.js` and `.wasm`) and its face and body (lite) models (`face_landmarker.task`, `pose_landmarker_lite.task`), 25 MB, with a `LICENSE` note | Google's, under the Apache License 2.0 (`docs/05-licences.md`): put here by `tools/fetch_mocap_assets.py`, each file checked against the SHA-256 Standard uses; not kept in the repository. Standard downloads them the first time a phone records; the board gives them to the phone from the card |
+
+The **Standard's recordings** check draws the backgrounds again from the pinned main project and fails if they
+differ.

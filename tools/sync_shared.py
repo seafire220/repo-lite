@@ -38,6 +38,10 @@ FILES = [
     "studio/requirements-model.txt",
     # The towns the weather's place is chosen from (GeoNames, CC BY 4.0): Lite searches the same list on the device
     "core/companion/data/places.tsv.gz",
+    # The page a phone opens to record a gesture, served unchanged by Lite's device (its routes are Standard's)
+    "core/companion/console/record.html",
+    "core/companion/console/record.js",
+    "core/companion/console/style.css",
 ]
 
 

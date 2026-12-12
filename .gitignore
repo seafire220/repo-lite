@@ -7,3 +7,6 @@ __pycache__/
 /firmware/sdkconfig
 /firmware/sdkconfig.old
 /firmware/dependencies.lock
+
+# What a phone needs to read movement, fetched onto the card (tools/fetch_mocap_assets.py): 25 MB, not kept here.
+/card/mocap/

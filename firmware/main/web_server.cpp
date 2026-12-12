@@ -19,6 +19,12 @@ extern const char style_css_start[] asm("_binary_style_css_start");
 extern const char style_css_end[] asm("_binary_style_css_end");
 extern const char licences_start[] asm("_binary_05_licences_md_start");
 extern const char licences_end[] asm("_binary_05_licences_md_end");
+extern const char record_html_start[] asm("_binary_record_html_start");
+extern const char record_html_end[] asm("_binary_record_html_end");
+extern const char record_js_start[] asm("_binary_record_js_start");
+extern const char record_js_end[] asm("_binary_record_js_end");
+extern const char record_css_start[] asm("_binary_record_css_start");
+extern const char record_css_end[] asm("_binary_record_css_end");
 
 namespace lite::firmware {
 
@@ -47,6 +53,7 @@ const char* method_name(int method) {
 const char* status_line(int status) {
     switch (status) {
         case 200: return "200 OK";
+        case 304: return "304 Not Modified";
         case 400: return "400 Bad Request";
         case 401: return "401 Unauthorized";
         case 403: return "403 Forbidden";
@@ -55,6 +62,7 @@ const char* status_line(int status) {
         case 413: return "413 Payload Too Large";
         case 429: return "429 Too Many Requests";
         case 501: return "501 Not Implemented";
+        case 503: return "503 Service Unavailable";
         default: return status < 500 ? "400 Bad Request" : "500 Internal Server Error";
     }
 }
@@ -94,8 +102,9 @@ esp_err_t answer(httpd_req_t* req) {
     r.path = std::string(uri.substr(0, q));
     r.query = q == std::string_view::npos ? "" : std::string(uri.substr(q + 1));
     r.remote = remote_of(req);
-    // The server keeps the headers unread: the few the core looks at, by name.
-    for (const char* name : {"Cookie", "X-Companion", "Content-Type"}) {
+    // The server keeps the headers unread: the few the core looks at, by name (Host for the links a phone opens and
+    // the recorder page's policy; If-None-Match for the recorder's files a phone already has).
+    for (const char* name : {"Cookie", "X-Companion", "Content-Type", "Host", "If-None-Match"}) {
         const size_t length = httpd_req_get_hdr_value_len(req, name);
         if (!length) continue;
         std::string value(length + 1, '\0');
@@ -142,6 +151,9 @@ core::Web::Page page_files() {
         else if (name == "app.js") t = text(app_js_start, app_js_end);
         else if (name == "style.css") t = text(style_css_start, style_css_end);
         else if (name == "licences.txt") t = text(licences_start, licences_end);
+        else if (name == "record.html") t = text(record_html_start, record_html_end);
+        else if (name == "record.js") t = text(record_js_start, record_js_end);
+        else if (name == "record.css") t = text(record_css_start, record_css_end);
         else return false;
         body.assign(t);
         return true;

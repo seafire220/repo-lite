@@ -85,6 +85,11 @@ summary { cursor: pointer; color: var(--muted); }
 .channels { display: flex; flex-wrap: wrap; gap: 0.4em; }
 .channels span { border: 1px solid #ccc; border-radius: 1em; padding: 0.15em 0.7em; font-size: 0.9em; }
 .channels span.busy { background: #3a5bd9; border-color: #3a5bd9; color: #fff; }
+.rec { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.rec img { background: #fff; border-radius: 8px; image-rendering: pixelated; flex: 0 0 auto; }
+.rec > div { flex: 1 1 260px; min-width: 0; }
+.rec a { word-break: break-all; }
+.code { font-family: ui-monospace, monospace; letter-spacing: 0.12em; }
 svg.graph { width: 100%; max-width: 600px; height: auto; background: #fff; border: 1px solid #ddd; border-radius: 6px; margin: 0.5em 0; }
 table.tracks { border-collapse: collapse; width: 100%; max-width: 760px; }
 table.tracks td, table.tracks th { padding: 0.2em 0.4em; text-align: left; }

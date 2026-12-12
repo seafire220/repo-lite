@@ -2,14 +2,17 @@
 // persona with the guided form, choose a background and add a picture of their own, choose and test the AI services,
 // talk, look at the memory, set up the day (the weather with its key and town, a wake-up, an alarm tried and
 // stopped, good morning, the clock, the photo frame), change the device's settings (speaking first, captions, the
-// screen at night among them), download a backup and restore it, change the password, log out and in, and fit a
-// phone's screen. Against lite-host serve --stand-in (docs/07, "Trying the settings page on a computer"); CI runs it
+// screen at night among them), watch the Animation tab and change a gesture, record one with a phone (Standard's
+// recorder page on an emulated phone, sent a recording of what MediaPipe reads; record_check.js reads a real video
+// with MediaPipe itself), download a backup and restore it, change the password, log out and in, and fit a phone's
+// screen. Against lite-host serve --stand-in (docs/07, "Trying the settings page on a computer"); CI runs it
 // (.github/workflows/page.yml).
 //
 //   node tools/check_page/check.js http://127.0.0.1:8085 fixtures/characters/good.char OUT_DIR [NAME] [SCALE]
 //
 // OUT_DIR gets a picture of each step. NAME is the character's name in its file ("Test Character" by default).
 const { chromium } = require("playwright");
+const fs0 = require("fs");
 const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4], who = process.argv[5] || "Test Character", scale = Number(process.argv[6] || 1);
 (async () => {
   const browser = await chromium.launch();
@@ -243,6 +246,59 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await page.click("#btn-ed-reset");
   await expectText("#ed-msg", "Deleted.");
   if ((await motionsNow()).clips.little_dance) problems.push("the deleted gesture is still there");
+
+  step("animation: a gesture recorded with a phone");
+  await page.click("#btn-rec-start");
+  await page.waitForSelector("#rec-box:not([hidden])");
+  await expectText("#rec-status", "Waiting for your phone to open the link");
+  const link = await page.getAttribute("#rec-link", "href"), code = await page.textContent("#rec-code");
+  if (!/^[A-Z2-9]{6}$/.test(code) || !link.endsWith("/r/" + code)) problems.push("the link or its code is not right: " + link + " " + code);
+  if (!(await page.textContent("#rec-short")).endsWith("/r")) problems.push("the short address is not shown");
+  await page.waitForFunction(() => document.querySelector("#rec-qr").complete && document.querySelector("#rec-qr").naturalWidth > 0);
+  await page.screenshot({ path: shots + "/7b-phone-link.png", fullPage: true });
+  // Standard's recorder page, opened on a phone (the link on this computer: the address the page itself used).
+  const { devices } = require("playwright");
+  const phoneContext = await browser.newContext({ ...devices["Pixel 7"] });
+  const phonePage = await phoneContext.newPage();
+  phonePage.on("pageerror", (e) => problems.push("recorder page error: " + e.message));
+  phonePage.on("console", (m) => { if (m.type() === "error") problems.push("recorder console: " + m.text()); });
+  phonePage.on("response", (r) => { if (r.status() >= 400) problems.push("recorder asked for " + r.url() + ": " + r.status()); });
+  await phonePage.goto(base + "/r/" + code);
+  await phonePage.waitForFunction((w) => document.querySelector("#for").textContent === "for " + w, who);
+  // (Filming with the camera app over the home network; with the live camera where the browser allows it, as on
+  // this computer's own address.)
+  await phonePage.waitForSelector("#film:not([hidden]), #live:not([hidden])");
+  await expectText("#rec-status", "Your phone has the recorder open.");
+  // What MediaPipe reads in the phone's browser, sent as the recorder sends it (Standard's recording of a turned
+  // head): the owner's page follows, and the gesture plays on the device's screen.
+  const recording = JSON.parse(fs0.readFileSync(require("path").join(__dirname, "..", "..", "fixtures", "mocap.json"), "utf8"));
+  const sent = recording.clips.find((c) => c.name === "face_only");
+  const phoneCall = (path, body) => phonePage.evaluate(async ([p, b]) => {
+    const r = await fetch(p, { method: "POST", headers: { "X-Companion": "1", "Content-Type": "application/json" }, body: JSON.stringify(b) });
+    return { status: r.status, body: await r.json().catch(() => null) };
+  }, [path, body]);
+  let answer = await phoneCall("/r/" + code + "/motion", sent.payload);
+  if (answer.status !== 200 || JSON.stringify(answer.body.moves) !== JSON.stringify(sent.moves) || !answer.body.played)
+    problems.push("the phone's gesture was not made and played: " + JSON.stringify(answer));
+  await expectText("#rec-status", "A gesture came from your phone and is playing on the screen: it turns its head, opens its mouth.");
+  answer = await phoneCall("/r/" + code + "/save", { name: "Head turn", words: "turn your head" });
+  if (answer.status !== 200 || answer.body.name !== "head_turn") problems.push("the phone's gesture was not kept: " + JSON.stringify(answer));
+  await expectText("#rec-status", "Kept: head turn. Record another on your phone, or stop.");
+  await expectText("#ed-pick", "head turn (gesture, added)");
+  const fromPhone = (await motionsNow()).clips.head_turn;
+  if (!fromPhone || fromPhone.origin !== "added" || fromPhone.words !== "turn your head")
+    problems.push("the phone's gesture is not in the editor: " + JSON.stringify(fromPhone));
+  await page.screenshot({ path: shots + "/7c-phone-kept.png", fullPage: true });
+  await phonePage.screenshot({ path: shots + "/7d-recorder.png" });
+  // Stopped: the box goes, and the phone's link with it.
+  await page.click("#btn-rec-end");
+  await page.waitForSelector("#rec-box", { state: "hidden" });
+  if ((await phoneContext.request.get(base + "/r/" + code + "/info")).status() !== 404) problems.push("the phone's link still works after Stop");
+  await phoneContext.close();
+  page.once("dialog", (d) => d.accept());
+  await page.selectOption("#ed-pick", "head_turn");
+  await page.click("#btn-ed-reset");
+  await expectText("#ed-msg", "Deleted.");
 
   step("a backup, downloaded and restored");
   await page.click('#tabs button[data-tab="device"]');

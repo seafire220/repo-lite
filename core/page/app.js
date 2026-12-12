@@ -143,6 +143,7 @@ function onEvent(e) {
   else if (e.kind === "button") text($("btn-listen"), e.did === "listen on" ? "Stop listening" : "Start listening");
   else if (e.kind === "microphone") showMicrophone(e);
   else if (e.kind === "wake word") addLog("Heard its name:", e.phrase || "");
+  else if (e.kind === "recording") showRecording(e);
   if (e.kind === "memory" || e.kind === "replied") api("GET", "/api/status").then(setStatus).catch(() => {});
   // The memory tab, open while the memory changes (a conversation summed up, a reply kept): shown as it now is.
   if ((e.kind === "memory" || e.kind === "replied") && !$("memory").hidden) loadMemory().catch(() => {});
@@ -1195,9 +1196,62 @@ async function refreshAnimation(first) {
 setInterval(() => { if (!$("animation").hidden && !document.hidden) refreshAnimation(false).catch(() => {}); }, 1000);
 
 async function loadAnimation() {
+  loadRecording().catch((e) => text($("rec-msg"), e.message));
   loadEditor().catch((e) => text($("ed-msg"), e.message));
   await refreshAnimation(true);
 }
+
+// ----- recording a gesture with a phone: a QR code and a link with a one-time code (Standard's)
+let recording = null;
+
+async function loadRecording() {
+  showRecording(await api("GET", "/api/record"));
+}
+
+function showRecording(r) {
+  // A recording started elsewhere (another page) is news without its link: ask for the whole of it.
+  if (r.active && !r.links && !(recording && recording.links)) { loadRecording().catch(() => {}); return; }
+  const before = recording && recording.saved ? recording.saved.length : 0;
+  recording = r.active ? Object.assign(recording || {}, r) : null;
+  $("rec-box").hidden = !recording;
+  text($("btn-rec-start"), recording ? "Show a new QR code" : "Show a QR code for my phone");
+  $("btn-rec-start").hidden = !!recording;
+  if (!recording) return;
+  $("rec-qr").hidden = !recording.qr;
+  if (recording.qr) $("rec-qr").src = recording.qr;
+  $("rec-link").href = recording.links[0];
+  text($("rec-link"), recording.links[0]);
+  text($("rec-short"), recording.short);
+  text($("rec-code"), recording.code);
+  const said = {
+    waiting: "Waiting for your phone to open the link…",
+    opened: "Your phone has the recorder open.",
+    ready: "A gesture came from your phone and is playing on the screen" +
+      (recording.moves && recording.moves.length ? ": it " + recording.moves.join(", ") : "") + ".",
+    saved: "Kept: " + (recording.saved || []).map((n) => n.replace(/_/g, " ")).join(", ") + ". Record another on your phone, or stop.",
+  }[recording.state] || "";
+  const assets = recording.assets === "failed" ? " " + recording.assets_message : "";
+  const minutes = Math.round((recording.expires_in || 0) / 60);
+  text($("rec-status"), said + assets + (minutes ? " The link works for another " + minutes + " minute" + (minutes === 1 ? "" : "s") + "." : ""));
+  if ((recording.saved || []).length > before) loadEditor().catch((e) => text($("ed-msg"), e.message));
+}
+
+async function startRecording() {
+  text($("rec-msg"), "");
+  try {
+    recording = null;
+    showRecording(await api("POST", "/api/record", {}));
+  } catch (err) { text($("rec-msg"), err.message); }
+}
+// While a link is open, the minutes it has left (and its end) show without a reload.
+setInterval(() => {
+  if (recording && !$("animation").hidden) loadRecording().catch(() => {});
+}, 60000);
+$("btn-rec-start").addEventListener("click", startRecording);
+$("btn-rec-new").addEventListener("click", startRecording);
+$("btn-rec-end").addEventListener("click", async () => {
+  try { await api("DELETE", "/api/record"); showRecording({ active: false }); } catch (err) { text($("rec-msg"), err.message); }
+});
 
 // ----- the gesture editor
 const TRACK_COLOURS = ["#3a5bd9", "#d9663a", "#2e9e5b", "#a03ad9", "#c9a227", "#d93a7a", "#3ab3d9", "#666"];
