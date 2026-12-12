@@ -111,8 +111,10 @@ bool local_address(std::string_view address, std::string_view kind, std::string&
 Device::Device(Parts parts)
     : settings(files::join(parts.data, "settings")),
       characters(files::join(parts.data, "characters")),
-      p_(std::move(parts)) {
+      p_(std::move(parts)),
+      motions_(files::join(files::join(p_.data, "settings"), "custom-motions.json")) {
     files::make_dirs(files::join(p_.data, "memory"));
+    set_custom_gestures(motions_.words());   // the gestures added here, for the language model
     places_ = std::make_unique<weather::Places>(p_.places);
     weather_ = std::make_unique<weather::Weather>(p_.data, *p_.net, [this](const std::string& name) { return secrets().get(name); },
                                                   p_.zones, p_.version);
@@ -437,6 +439,33 @@ std::shared_ptr<Device::Talk> Device::talk(std::string& why) {
     t->listener->set_wake(wake_spotter());
     talk_ = t;
     return t;
+}
+
+// ----- gestures changed or added on the device (Standard's use_custom_motions), and what the character is doing
+
+void Device::use_custom_motions() {
+    set_custom_gestures(motions_.words());
+    if (!p_.stage) return;
+    const json::Value all = motions_.all();
+    for (const auto& [name, entry] : all.members()) p_.stage->define(name, entry);
+}
+
+void Device::tell_the_time(double t) {
+    if (!p_.stage) return;
+    const std::time_t when = static_cast<std::time_t>(t);
+    std::tm local{};
+    localtime_r(&when, &local);
+    p_.stage->clock(local.tm_hour + local.tm_min / 60.0 + local.tm_sec / 3600.0);
+}
+
+json::Value Device::animation() {
+    std::lock_guard lock(animation_mutex_);
+    json::Value out = json::Value::make_object();
+    out.set("status", animation_status_.is_null() ? json::Value::make_object() : animation_status_);
+    json::Value log = json::Value::make_array();
+    for (const auto& g : gesture_log_) log.push(g);
+    out.set("log", std::move(log));
+    return out;
 }
 
 // ----- the wake word (Standard's wake_words, wake_listener, _build_wake)
@@ -868,6 +897,10 @@ void Device::day_loop() {
         clock_step(now());
         screen_step(now());
         background_step(now());
+        if (now() - told_time_ >= 600) {   // the stage's time of day, every ten minutes
+            told_time_ = now();
+            tell_the_time(told_time_);
+        }
         lock.lock();
         double next = 5.0;   // the daily wake-ups are looked at every few seconds; a timer wakes it sooner
         for (const auto& [label, t] : timers_) next = std::min(next, std::max(0.05, t.due - now()));
@@ -1078,7 +1111,36 @@ void Device::activity() {
 void Device::stage_event(std::string_view line) {
     if (p_.stage) p_.stage->event(line);
     json::Value e;
-    if (!json::parse(line, e) || !e.is_object() || !e["event"].is_string() || e["event"].string() != "ready") return;
+    if (!json::parse(line, e) || !e.is_object() || !e["event"].is_string()) return;
+    const std::string kind = e["event"].string();
+    if (kind == "heartbeat") {
+        // What the character is doing, for the settings page's live view (Standard's ANIMATION_FIELDS).
+        json::Value status = json::Value::make_object();
+        for (const char* k : {"fps", "state", "mood", "playing", "channels", "budget", "drives", "update_ms", "draw_ms", "touch"})
+            status.set(k, e[k]);
+        std::lock_guard lock(animation_mutex_);
+        animation_status_ = std::move(status);
+        return;
+    }
+    if (kind == "gesture" || kind == "gesture_skipped" || kind == "gesture_waiting" || kind == "emotion") {
+        json::Value entry = json::Value::make_object();
+        entry.set("t", json::Value::make_number(std::round(now() * 100.0) / 100.0));
+        entry.set("event", json::Value::make_string(kind));
+        const json::Value& name = e["name"].is_string() && !e["name"].string().empty() ? e["name"] : e["emotion"];
+        entry.set("name", name);
+        for (const char* k : {"cause", "played", "why"})
+            if (day::truthy(e.find(k), false)) entry.set(k, e[k]);
+        std::lock_guard lock(animation_mutex_);
+        gesture_log_.push_back(std::move(entry));
+        while (gesture_log_.size() > 60) gesture_log_.pop_front();
+        return;
+    }
+    if (kind != "ready") return;
+    // For the stage that started (again), as Standard's: whether it gestures by itself, the gestures changed or added
+    // here, and the time of day.
+    if (p_.stage) p_.stage->random_gestures(settings.get()["conversation"]["random_gestures"].boolean(true));
+    use_custom_motions();
+    tell_the_time(now());
     // A stage that started again has nothing over the character and a lit screen.
     if (overlays_) {
         overlays_->forget();
@@ -1118,6 +1180,9 @@ void Device::settings_changed() {
         screen_step(now());
     }
     if (differs("background") || differs("special_days") || differs("owner") || differs("active_character")) show_background();
+    if (differs("conversation") && p_.stage &&
+        old["conversation"]["random_gestures"].boolean(true) != s["conversation"]["random_gestures"].boolean(true))
+        p_.stage->random_gestures(s["conversation"]["random_gestures"].boolean(true));
     if (differs("clock") || differs("weather")) {
         if (differs("clock")) {
             std::lock_guard lock(screen_mutex_);

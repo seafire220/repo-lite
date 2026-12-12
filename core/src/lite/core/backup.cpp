@@ -57,10 +57,10 @@ std::vector<std::string> walk(const std::string& folder, const std::string& pref
     return out;
 }
 
-// What a backup may hold: backup.json, settings.json, characters/ID.char, characters/ID/device.json, and memory/ID/
-// with the memory's own names, for its characters only.
+// What a backup may hold: backup.json, settings.json, custom-motions.json, characters/ID.char,
+// characters/ID/device.json, and memory/ID/ with the memory's own names, for its characters only.
 bool allowed(const std::string& name, const std::vector<std::string>& characters) {
-    if (name == "backup.json" || name == "settings.json") return true;
+    if (name == "backup.json" || name == "settings.json" || name == "custom-motions.json") return true;
     auto ours = [&](std::string_view id) { return std::find(characters.begin(), characters.end(), id) != characters.end(); };
     if (name.rfind("characters/", 0) == 0) {
         const std::string rest = name.substr(11);
@@ -113,6 +113,8 @@ bool make(Device& device, Value& info, const std::function<bool(std::string_view
     }
     info.set("characters", characters);
     zip.add("settings.json", json::dump(device.settings.get()));
+    // The gestures changed or added on this device, if any (Standard's).
+    if (const Value custom = device.motions().all(); custom.size()) zip.add("custom-motions.json", json::dump(custom));
     zip.add("backup.json", json::dump(info));
     return zip.finish();
 }
@@ -211,6 +213,21 @@ bool restore(Device& device, std::string_view data, Value& done, std::string& wh
             if (known.find(k)) change.set(k, v);
         std::string problem;
         if (change.size() && !device.settings.update(change, merged, problem)) skipped.push(Value::make_string("settings: " + problem));
+    }
+    // The gestures changed or added, each through the store's own checks (Standard's).
+    std::string custom_text;
+    if (read("custom-motions.json", custom_text)) {
+        Value custom;
+        if (!json::parse(custom_text, custom) || !custom.is_object()) {
+            skipped.push(Value::make_string("the changed gestures could not be read"));
+        } else {
+            for (const auto& [name, entry] : custom.members()) {
+                Value kept;
+                std::string problem;
+                if (!device.motions().set(name, entry, kept, problem)) skipped.push(Value::make_string("gesture " + name + ": " + problem));
+            }
+            device.use_custom_motions();
+        }
     }
     const std::string active = info["active"].is_string() ? info["active"].string() : "";
     const auto ids = device.characters.ids();

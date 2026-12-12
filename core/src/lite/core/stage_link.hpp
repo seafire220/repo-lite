@@ -7,6 +7,7 @@
 // queue that the drawing task empties before each frame (lite-host does the same). Safe to use from any thread.
 #pragma once
 
+#include <condition_variable>
 #include <functional>
 #include <map>
 #include <mutex>
@@ -16,6 +17,7 @@
 #include <vector>
 
 #include "lite/core/planner.hpp"
+#include "lite/json.hpp"
 
 namespace lite::core {
 
@@ -44,6 +46,14 @@ public:
     void clock(double hour);
     void poke();
     void heard(double level);
+    // Add a gesture or idle action to the stage's library, or change one; put a changed one back as built, or take an
+    // added one away (Standard's define and undefine).
+    bool define(const std::string& name, const json::Value& entry);
+    bool undefine(const std::string& name);
+    // The stage's whole library ({"clips", "controls"}), asked for now and waited for; null if the stage does not
+    // answer in time (Standard's describe_library). And the library as last described (null until then).
+    json::Value describe(double timeout = 3.0);
+    json::Value library() const;
 
     // What the character can do, as the stage last said (copies: it may change at any time).
     std::vector<std::string> gestures() const;
@@ -76,6 +86,9 @@ private:
     std::set<std::string> disabled_;
     std::map<std::string, float> strokes_;
     int width_ = 1024, height_ = 600;
+    json::Value library_;          // as last described
+    unsigned described_ = 0;       // how many descriptions have come
+    std::condition_variable described_cv_;
 
     bool send_locked(const std::string& line);
 };

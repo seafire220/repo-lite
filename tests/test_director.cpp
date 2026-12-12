@@ -68,6 +68,9 @@ TEST(director_replays_standards_recording) {
     stage.on_event = [&](const std::string& line) {
         json::Value v;
         json::parse(line, v);
+        // The once-a-second heartbeat is the stage's report for the settings page (Standard's frame loop sends it),
+        // not the director's doing: Standard's recording of its director leaves it out too.
+        if (v["event"].is_string() && v["event"].string() == "heartbeat") return;
         events.emplace_back(frame, v);
     };
     // The recording's settings are in its puppet's order; Lite's puppet has the same settings.

@@ -1,6 +1,7 @@
 #include "lite/stage.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 
@@ -136,13 +137,15 @@ void Stage::handle(const Command& c) {
         case Command::Kind::Define: {
             std::string name;
             if (!motion_.define(c.entry, name, error)) emit("{\"event\":\"error\",\"message\":" + json::quote(error) + "}");
+            else announce_library(false);
             break;
         }
         case Command::Kind::Undefine:
             if (!motion_.undefine(c.name, error)) emit("{\"event\":\"error\",\"message\":" + json::quote(error) + "}");
+            else announce_library(false);
             break;
         case Command::Kind::Live: live_.set(c.live); break;
-        case Command::Kind::Describe: break;   // the library's description: with the core's settings page, later
+        case Command::Kind::Describe: announce_library(true); break;
         case Command::Kind::Look: behaviour_.set_look(c.a, c.b); break;
         case Command::Kind::Blink: behaviour_.blink_now(); break;
         case Command::Kind::Set:
@@ -228,7 +231,83 @@ void Stage::set_background(const std::optional<BackdropSpec>& spec) {
     emit(std::string("{\"event\":\"background\",\"shown\":") + (backdrop_.spec() ? "true" : "false") + "}");
 }
 
+void Stage::announce_library(bool clips) {
+    // What the character can do now (after the library changed), and with `clips` the whole library (Standard's).
+    json::Value e = json::Value::make_object();
+    e.set("event", json::Value::make_string("library"));
+    const auto names = [](const std::vector<std::string>& list) {
+        json::Value out = json::Value::make_array();
+        for (const auto& n : list) out.push(json::Value::make_string(n));
+        return out;
+    };
+    e.set("gestures", names(motion_.gestures()));
+    e.set("actions", names(motion_.actions()));
+    json::Value strokes = json::Value::make_object();
+    for (const auto& [name, at] : motion_.strokes()) strokes.set(name, json::Value::make_number(at));
+    e.set("strokes", std::move(strokes));
+    if (clips) {
+        e.set("clips", motion_.describe());
+        json::Value controls = json::Value::make_array();
+        for (const char* k : kKeyNames) controls.push(json::Value::make_string(k));
+        e.set("controls", std::move(controls));
+    }
+    emit(json::dump(e));
+}
+
+void Stage::heartbeat(float dt) {
+    ++frames_since_beat_;
+    beat_seconds_ += dt;
+    if (beat_seconds_ < 1.0) return;
+    const double frames = std::max(frames_since_beat_, 1);
+    const auto per_frame = [&](double total) { return std::round(total * 1000.0 / frames * 100.0) / 100.0; };
+    const auto hundredths = [](double x) { return json::Value::make_number(std::round(x * 100.0) / 100.0); };
+    json::Value e = json::Value::make_object();
+    e.set("event", json::Value::make_string("heartbeat"));
+    e.set("fps", json::Value::make_number(std::round(frames_since_beat_ / beat_seconds_ * 10.0) / 10.0));
+    e.set("state", json::Value::make_string(state_name(behaviour_.state())));
+    e.set("mood", json::Value::make_string(motion_.mood()));
+    json::Value playing = json::Value::make_array();
+    for (const auto& n : motion_.playing()) playing.push(json::Value::make_string(n));
+    e.set("playing", std::move(playing));
+    json::Value channels = json::Value::make_object();
+    for (const auto& [channel, name] : motion_.holders()) channels.set(channel, json::Value::make_string(name));
+    e.set("channels", std::move(channels));
+    const auto used = motion_.budget_used();
+    json::Value budget = json::Value::make_object();
+    budget.set("own", json::Value::make_number(used[0]));
+    budget.set("big", json::Value::make_number(used[1]));
+    budget.set("mood", json::Value::make_number(used[2]));
+    budget.set("idle", json::Value::make_number(used[3]));
+    e.set("budget", std::move(budget));
+    json::Value drives = json::Value::make_object();
+    drives.set("hour", hundredths(director_.hour()));
+    drives.set("energy", hundredths(director_.energy));
+    drives.set("attention", hundredths(director_.attention));
+    drives.set("boredom", hundredths(director_.boredom));
+    drives.set("sleepiness", hundredths(director_.sleepiness));
+    drives.set("dozing", json::Value::make_bool(director_.dozing));
+    e.set("drives", std::move(drives));
+    // Average milliseconds per frame: moving the character, and drawing it (told by the platform).
+    e.set("update_ms", json::Value::make_number(per_frame(update_time_)));
+    e.set("draw_ms", json::Value::make_number(per_frame(draw_time_)));
+    e.set("screen", json::Value::make_string(overlay::screen_name(overlays_.screen())));
+    json::Value showing = json::Value::make_array();
+    for (const auto& slot : overlays_.showing()) showing.push(json::Value::make_string(slot));
+    e.set("overlays", std::move(showing));
+    e.set("touch", json::Value());   // Standard's touch edition: none on Lite
+    emit(json::dump(e));
+    frames_since_beat_ = 0;
+    beat_seconds_ = update_time_ = draw_time_ = 0;
+}
+
 void Stage::tick(float dt) {
+    // The time this frame takes to move the character, for the heartbeat (however the frame ends).
+    struct Timed {
+        double& total;
+        std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+        ~Timed() { total += std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); }
+    } timed{update_time_};
+    heartbeat(dt);
     overlays_.update(dt);
     if (overlays_.dark()) return;   // the screen is dark: nothing is moved (Standard's stage, its frame)
     Direction direction = director_.update(dt);

@@ -73,6 +73,9 @@ jobs:
       - name: The weather's recording (names folded, forecasts read and summed up, towns found, the forecast kept)
         run: python tools/record_standard/record_weather.py main-project --check
 
+      - name: The gesture store's recording (gestures changed or added on the device, checked and kept)
+        run: python tools/record_standard/record_motions.py main-project --check
+
       - name: The wake word's recording (its words cleaned, the words listened for, what is said after them)
         run: python tools/record_standard/record_wakeword.py main-project --check
 

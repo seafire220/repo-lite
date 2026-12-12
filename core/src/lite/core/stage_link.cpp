@@ -1,6 +1,7 @@
 #include "lite/core/stage_link.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -76,7 +77,36 @@ void StageLink::event(std::string_view line) {
         gestures_ = strings(e["gestures"]);
         actions_ = strings(e["actions"]);
         strokes_ = numbers(e["strokes"]);
+        if (e.find("clips")) {
+            // The library changed (a gesture defined or put back), or was asked for: then the whole of it.
+            library_ = json::Value::make_object();
+            library_.set("clips", e["clips"]);
+            library_.set("controls", e["controls"].is_array() ? e["controls"] : json::Value::make_array());
+            ++described_;
+            described_cv_.notify_all();
+        }
     }
+}
+
+bool StageLink::define(const std::string& name, const json::Value& entry) {
+    json::Value with = entry.is_object() ? entry : json::Value::make_object();
+    with.set("name", json::Value::make_string(name));
+    return send("{\"define\":" + json::dump(with) + "}");
+}
+
+bool StageLink::undefine(const std::string& name) { return send("{\"undefine\":" + json::quote(name) + "}"); }
+
+json::Value StageLink::describe(double timeout) {
+    std::unique_lock lock(mutex_);
+    const unsigned before = described_;
+    if (!send_locked("{\"describe\":true}")) return {};
+    if (!described_cv_.wait_for(lock, std::chrono::duration<double>(timeout), [&] { return described_ != before; })) return {};
+    return library_;
+}
+
+json::Value StageLink::library() const {
+    std::lock_guard lock(mutex_);
+    return library_;
 }
 
 std::pair<int, int> StageLink::screen() const {

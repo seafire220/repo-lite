@@ -23,9 +23,10 @@ it (decision L-008, the main project's D-089). It follows Standard in three ways
    - `tools/record_standard/record_store.py MAIN`: Standard's settings store on 68 changes, accepted or refused,
      and keys kept, refused, shown and taken out of text: `fixtures/store.json`;
    - and the same for the guided persona form, the owner's day, the weather, the pictures over the character, the
-     backgrounds and the wake word's rules (`record_persona.py`, `record_day.py`, `record_weather.py`,
-     `record_overlays.py`, `record_backgrounds.py` with `record_backgrounds_rules.py`, `record_wakeword.py`; each
-     file's own notes say what it records).
+     backgrounds, the wake word's rules and the gestures changed or added on the device (`record_persona.py`,
+     `record_day.py`, `record_weather.py`, `record_overlays.py`, `record_backgrounds.py` with
+     `record_backgrounds_rules.py`, `record_wakeword.py`, `record_motions.py`; each file's own notes say what it
+     records).
    The **Standard's recordings** check makes these again from the commit in `shared/SOURCE` and fails if they
    differ: when the copy is refreshed and Standard's code changed, the recording is made again and Lite's rewrite
    is made to match it.

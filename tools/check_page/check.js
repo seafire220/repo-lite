@@ -202,7 +202,50 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await expectText("#device-msg", "Saved.");
   if ((await settingsNow()).wake_word.on) problems.push("the wake word did not turn off");
 
+  step("animation: what the character is doing, and the gesture editor");
+  await page.click('#tabs button[data-tab="animation"]');
+  await expectText("#an-speed", "frames a second");
+  if (!(await page.textContent("#an-state")).match(/idle|listening|thinking|speaking/)) problems.push("the live view shows no state");
+  await page.waitForSelector("#ed-body:not([hidden])");
+  const motionsNow = () => page.evaluate(async () => (await fetch("/api/motions", { headers: { "X-Companion": "1" } })).json());
+  // A new gesture, from the one shown: named, given its words and a track of its own, tried, saved.
+  page.once("dialog", (d) => d.accept("little_dance"));
+  await page.click("#btn-ed-new");
+  await page.waitForFunction(() => document.querySelector("#ed-name").value === "little_dance");
+  await page.fill("#ed-words", "do a little dance");
+  for (const b of await page.$$("#ed-tracks button")) await b.click();
+  await page.click("#btn-ed-add");
+  await page.selectOption("#ed-tracks tr select", "head_roll");
+  await page.fill("#ed-tracks tr input", "0:0, 0.3:0.4, 0.6:-0.4, 0.9:0");
+  await page.click("#btn-ed-try");
+  await expectText("#ed-msg", "Playing on the device's screen.");
+  await page.click("#btn-ed-save");
+  await expectText("#ed-msg", "Saved on this device.");
+  let lib = await motionsNow();
+  const dance = lib.clips.little_dance;
+  if (!dance || dance.origin !== "added" || dance.words !== "do a little dance" || !dance.tracks.head_roll)
+    problems.push("the new gesture was not kept as made: " + JSON.stringify(dance));
+  await expectText("#ed-pick", "little dance (gesture, added)");
+  // A built-in one changed, then put back as built.
+  await page.selectOption("#ed-pick", "nod");
+  await page.fill("#ed-tracks tr input", "0:0, 0.3:-0.9, 0.6:0");
+  await page.click("#btn-ed-save");
+  await expectText("#ed-msg", "Saved on this device.");
+  if ((await motionsNow()).clips.nod.origin !== "changed") problems.push("the changed nod is not shown as changed");
+  await page.screenshot({ path: shots + "/7a-animation.png", fullPage: true });
+  page.once("dialog", (d) => d.accept());
+  await page.click("#btn-ed-reset");
+  await expectText("#ed-msg", "Put back as built.");
+  if ((await motionsNow()).clips.nod.origin !== "built in") problems.push("the nod was not put back as built");
+  // The added one deleted.
+  await page.selectOption("#ed-pick", "little_dance");
+  page.once("dialog", (d) => d.accept());
+  await page.click("#btn-ed-reset");
+  await expectText("#ed-msg", "Deleted.");
+  if ((await motionsNow()).clips.little_dance) problems.push("the deleted gesture is still there");
+
   step("a backup, downloaded and restored");
+  await page.click('#tabs button[data-tab="device"]');
   const fs = require("fs");
   const downloading = page.waitForEvent("download");
   await page.click("#btn-backup");

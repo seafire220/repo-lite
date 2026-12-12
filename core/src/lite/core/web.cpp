@@ -12,6 +12,7 @@
 #include "lite/core/backup.hpp"
 #include "lite/core/crypto.hpp"
 #include "lite/core/files.hpp"
+#include "lite/core/motions.hpp"
 #include "lite/core/speech_text.hpp"
 #include "lite/json.hpp"
 
@@ -405,6 +406,84 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
         v.set("backlight", Value::make_bool(static_cast<bool>(device_.backlight)));   // a brightness to set (the board's)
         v.set("screen", Value::make_string(device_.screen_mode()));
         v.set("wake_word", device_.wake_status());
+        return reply(v);
+    }
+    // ----- the Animation tab: what the character is doing, and the gesture editor (Standard's routes and words)
+    if (m == "GET" && is({"api", "animation"})) return reply(device_.animation());
+    if (m == "GET" && is({"api", "motions"})) {
+        // Every gesture and idle action as the stage has it now, for the editor.
+        StageLink* link = device_.stage();
+        const Value library = link ? link->describe(3.0) : Value();
+        Value v = Value::make_object();
+        if (!library.is_object() || !library["clips"].is_object()) {
+            v.set("ready", Value::make_bool(false));
+            return reply(v);
+        }
+        Value clips = library["clips"];
+        const Value own = device_.motions().all();
+        for (const auto& [name, entry] : own.members())
+            if (Value* clip = clips.find(name); clip && day::truthy(entry.find("words"), false)) clip->set("words", entry["words"]);
+        Value controls = library["controls"];
+        if (!controls.is_array() || controls.size() == 0) {
+            controls = Value::make_array();
+            for (const char* k : motions::kControls) controls.push(Value::make_string(k));
+        }
+        Value channels = Value::make_array();
+        for (const char* c : motions::kChannels) channels.push(Value::make_string(c));
+        v.set("ready", Value::make_bool(true));
+        v.set("clips", std::move(clips));
+        v.set("controls", std::move(controls));
+        v.set("channels", std::move(channels));
+        return reply(v);
+    }
+    if ((m == "PUT" || m == "POST") && (is({"api", "motions", "*"}))) {
+        // What plays instead must be in the library as the stage last described it.
+        const auto instead_known = [&](const Value& entry) -> std::string {
+            const Value library = device_.stage() ? device_.stage()->library() : Value();
+            const Value* other = entry.find("instead");
+            if (other && day::truthy(other, false) && library["clips"].is_object() && !library["clips"].find(other->string()))
+                return "there is no gesture called " + other->string() + " to play instead";
+            return "";
+        };
+        Value sent;
+        if (!json::parse(r.body, sent)) sent = Value();
+        Value entry;
+        if (m == "POST" && p[2] == "try") {
+            // Play a gesture as it is in the editor, on the device's screen, without keeping it.
+            if (!motions::clean(motions::kTry, sent, entry, why)) return text(400, why);
+            if (const std::string no = instead_known(entry); !no.empty()) return text(400, no);
+            StageLink* link = device_.stage();
+            if (!link || !link->define(std::string(motions::kTry), entry)) return text(503, "the character's screen is not running");
+            link->send("{\"gesture\":" + json::quote(motions::kTry) + "}");
+            Value v = Value::make_object();
+            v.set("ok", Value::make_bool(true));
+            return reply(v);
+        }
+        if (m == "PUT") {
+            // Save a changed or added gesture on the device, and give it to the stage.
+            const std::string name = p[2];
+            if (name == motions::kTry) return text(400, "choose another name");
+            if (!motions::clean(name, sent, entry, why)) return text(400, why);
+            if (const std::string no = instead_known(entry); !no.empty()) return text(400, no);
+            Value kept;
+            if (!device_.motions().set(name, entry, kept, why)) return text(400, why);
+            set_custom_gestures(device_.motions().words());
+            if (device_.stage()) device_.stage()->define(name, kept);
+            Value v = Value::make_object();
+            v.set("ok", Value::make_bool(true));
+            v.set("saved", kept);
+            return reply(v);
+        }
+    }
+    if (m == "DELETE" && is({"api", "motions", "*"})) {
+        // Put a changed gesture back as built, or take an added one away.
+        const std::string name = p[2];
+        if (!motions::good_name(name)) return text(400, "no such gesture");
+        device_.motions().remove(name);
+        set_custom_gestures(device_.motions().words());
+        if (device_.stage()) device_.stage()->undefine(name);
+        Value v = Value::make_object();
+        v.set("ok", Value::make_bool(true));
         return reply(v);
     }
     if (m == "GET" && is({"api", "events"})) {

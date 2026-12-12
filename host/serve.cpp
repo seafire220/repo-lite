@@ -29,6 +29,7 @@
 #include <filesystem>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -38,6 +39,8 @@
 #include "lite/core/settings.hpp"
 #include "lite/core/speech_text.hpp"
 #include "lite/core/web.hpp"
+#include "lite/director/commands.hpp"
+#include "lite/stage.hpp"
 #include "lite/json.hpp"
 
 namespace core = lite::core;
@@ -305,6 +308,88 @@ void answer(core::Web& web, int fd, const std::string& remote) {
     if (open) send_all(fd, "0\r\n\r\n");
 }
 
+// The stage, drawing nothing: the character on the screen, moved as on the board (the core's commands taken from a
+// queue, and its frames), so what the stage tells the core is as on the board: what the character can do, its
+// heartbeat for the Animation tab, its gesture library for the editor. It takes the pictures shown over the character
+// off the shelf, as the board's stage does. The character is the active one, loaded again when it changes.
+class UndrawnStage {
+public:
+    UndrawnStage(core::Device& device, lite::OverlayShelf& shelf, std::string library)
+        : device_(device), shelf_(shelf), library_path_(std::move(library)) {
+        thread_ = std::thread([this] { run(); });
+    }
+    ~UndrawnStage() {
+        quit_ = true;
+        thread_.join();
+    }
+    bool put(const std::string& line) { return lines_.put(line); }
+
+private:
+    core::Device& device_;
+    lite::OverlayShelf& shelf_;
+    std::string library_path_;
+    core::StageLink::Lines lines_;
+    std::atomic<bool> quit_{false};
+    std::thread thread_;
+    std::unique_ptr<lite::Puppet> puppet_;
+    std::unique_ptr<lite::Stage> stage_;
+    std::string shown_;   // the character on it, and its puppet's size (a character sent again is loaded again)
+
+    void load() {
+        const std::string id = device_.active_id();
+        std::string bytes;
+        if (!id.empty()) device_.characters.read(id, "visual/lite.lpup", bytes);
+        const std::string key = id + "|" + std::to_string(bytes.size());
+        if (key == shown_) return;
+        shown_ = key;
+        stage_.reset();
+        puppet_.reset();
+        std::string error, text;
+        lite::Library library;
+        if (bytes.empty() || !lite::host::read_text(library_path_, text) || !lite::Library::parse(text, library, error)) return;
+        puppet_ = lite::Puppet::load(std::vector<uint8_t>(bytes.begin(), bytes.end()), error);
+        if (!puppet_) return;
+        stage_ = std::make_unique<lite::Stage>(*puppet_, std::move(library));
+        stage_->shelf = &shelf_;
+        std::string map;
+        lite::json::Value spec;
+        if (device_.characters.read(id, "visual/puppet.map.json", map) && lite::json::parse(map, spec)) stage_->set_mapping(spec, error);
+        stage_->on_event = [this](const std::string& line) { device_.stage_event(line); };
+        stage_->ready(1024, 600);   // the board's screen
+    }
+
+    void run() {
+        auto last = std::chrono::steady_clock::now(), looked = last - std::chrono::seconds(2);
+        while (!quit_) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(33));
+            const auto now = std::chrono::steady_clock::now();
+            if (now - looked >= std::chrono::seconds(1)) {   // the active character, once a second
+                looked = now;
+                load();
+            }
+            for (const std::string& line : lines_.take()) {
+                std::optional<float> at;
+                std::vector<lite::Command> commands;
+                std::string error;
+                if (!lite::parse_command_line(line, at, commands, error)) {
+                    device_.stage_event("{\"event\":\"error\",\"message\":" + lite::json::quote(error) + "}");
+                    continue;
+                }
+                if (!stage_) {
+                    // No character to move: the pictures over it are only taken off the shelf.
+                    for (const auto& c : commands)
+                        if (c.kind == lite::Command::Kind::Overlay && c.image) shelf_.take(*c.image);
+                    continue;
+                }
+                for (const auto& c : commands) stage_->handle(c);
+            }
+            const float dt = std::chrono::duration<float>(now - last).count();
+            last = now;
+            if (stage_) stage_->tick(std::min(dt, 0.1f));
+        }
+    }
+};
+
 std::atomic<bool> quitting{false};
 void on_signal(int) { quitting = true; }
 
@@ -338,12 +423,13 @@ int serve(int argc, char** argv) {
     core::Net& net = stand;
 #endif
     core::Speaker speaker(nullptr, core::kOutputLatency, true);   // in real time, heard by nobody
-    // Nothing drawn: the stage stands in only by taking the pictures the core shows over the character off the shelf.
+    // The stage draws nothing here: its lines wait for the undrawn stage (below), as on the board for its drawing task.
     lite::OverlayShelf shelf;
-    core::StageLink stage([&shelf](const std::string& line) {
-        lite::json::Value v;
-        if (lite::json::parse(line, v) && v["overlay"]["image"].is_string()) shelf.take(v["overlay"]["image"].string());
-        return true;
+    std::unique_ptr<UndrawnStage> undrawn;
+    std::mutex undrawn_mutex;
+    core::StageLink stage([&](const std::string& line) {
+        std::lock_guard lock(undrawn_mutex);
+        return undrawn ? undrawn->put(line) : true;
     });
     core::FileSecrets secrets(data + "/secrets.json");
     // Standard's towns and the zone tables, as the firmware carries them built in.
@@ -367,6 +453,10 @@ int serve(int argc, char** argv) {
         return lite::host::read_text(page + "/" + name, body);
     }, "lite (lite-host serve)");
     device.on_event = [&](std::string_view kind, const std::string& d) { web.event(kind, d); };
+    {
+        std::lock_guard lock(undrawn_mutex);
+        undrawn = std::make_unique<UndrawnStage>(device, shelf, LITE_ROOT "/shared/stage/motions/library.json");
+    }
     device.start();
 
     const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
@@ -411,5 +501,12 @@ int serve(int argc, char** argv) {
     }
     ::close(fd);
     while (open.load() > 0) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    // Let go of the stage outside the lock: its thread may be sending a line through it while it stops.
+    std::unique_ptr<UndrawnStage> going;
+    {
+        std::lock_guard lock(undrawn_mutex);
+        going = std::move(undrawn);
+    }
+    going.reset();
     return 0;
 }

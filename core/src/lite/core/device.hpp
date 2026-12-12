@@ -29,6 +29,7 @@
 #include "lite/core/llm.hpp"
 #include "lite/core/backgrounds.hpp"
 #include "lite/core/memory.hpp"
+#include "lite/core/motions.hpp"
 #include "lite/core/overlays.hpp"
 #include "lite/core/net.hpp"
 #include "lite/core/onboard.hpp"
@@ -149,6 +150,18 @@ public:
     // rings. Returns at once.
     void someone_near();
     double answer_window = 30;   // how long it listens for an answer after speaking first (Standard's)
+    // Gestures changed or added on this device (Standard's custom motions, motions.hpp): kept on the card, given to
+    // the stage whenever it starts, and told to the language model with what each means.
+    motions::CustomMotions& motions() { return motions_; }
+    StageLink* stage() { return p_.stage; }
+    void use_custom_motions();
+    // Tell the stage the local time of day (the character is sleepy at night): when it starts, and every ten minutes
+    // on the day's thread (Standard's tell_the_time).
+    void tell_the_time(double t);
+    // What the character is doing, for the settings page's Animation tab (Standard's): the stage's latest heartbeat
+    // (its state, mood, gestures and the parts they hold, the budget, the drives, its speed) and its latest gestures,
+    // with those skipped and why ({"status": ..., "log": [...]}).
+    json::Value animation();
     // The wake word (Standard's wake_words and status): the words it listens for now (none when it is off), and
     // for the page whether it is ready, and why not.
     std::vector<std::string> wake_words();
@@ -220,6 +233,10 @@ private:
     json::Value applied_;       // the settings last put in effect, to see what a change changed
     // The wake word's listener, made again only when its words or how readily it hears them change (Standard's
     // reload_wake); shared with the listener that uses it.
+    motions::CustomMotions motions_;
+    std::mutex animation_mutex_;
+    json::Value animation_status_;
+    std::deque<json::Value> gesture_log_;   // the latest 60
     std::mutex wake_mutex_;
     std::shared_ptr<wakeword::Spotter> wake_;
     std::string wake_key_;
@@ -245,6 +262,7 @@ private:
     bool greet_wanted_ = false, greeting_ = false;
     double last_greeting_ = 0;   // when it last spoke first
     std::thread day_thread_, ring_thread_;
+    double told_time_ = 0;   // when the stage was last told the time of day
 
     void schedule(const std::string& label, double due, const std::string& kind);
     void ring(const std::string& label, std::string kind, int times = 0);

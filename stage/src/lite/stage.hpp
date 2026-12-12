@@ -52,8 +52,12 @@ public:
     // Use the owner's movement settings for this character (false, with why, if they do not fit it).
     bool set_mapping(const json::Value& spec, std::string& error);
     void handle(const Command& command);
-    // Advance a frame of dt seconds. Afterwards: the settings, the pose and the controls of this frame.
+    // Advance a frame of dt seconds. Afterwards: the settings, the pose and the controls of this frame. Once a second
+    // of frames, the stage says what the character is doing (Standard's "heartbeat": its state, mood, gestures and
+    // the parts they hold, the budget, the drives, frames a second and the time each took), for the settings page.
     void tick(float dt);
+    // How long the platform took to draw the frame just ticked, in seconds (for the heartbeat's draw_ms).
+    void note_draw(double seconds) { draw_time_ += seconds; }
     bool quit() const { return quit_; }
     // The picture behind the character: drawn into each strip before the character (backdrop.hpp).
     const Backdrop& backdrop() const { return backdrop_; }
@@ -89,6 +93,11 @@ private:
     Motion motion_;
     Speech speech_;
     Live live_;   // a person's movement, copied live (live.hpp)
+    // The heartbeat: frames and seconds since the last, and the time spent moving and drawing them.
+    int frames_since_beat_ = 0;
+    double beat_seconds_ = 0, update_time_ = 0, draw_time_ = 0;
+    void heartbeat(float dt);
+    void announce_library(bool clips);
     Director director_;
     Overrides overrides_;
     Physics physics_;

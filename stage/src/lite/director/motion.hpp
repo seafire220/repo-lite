@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdint>
+#include <array>
 #include <deque>
 #include <optional>
 #include <span>
@@ -83,6 +84,10 @@ struct Library {
 };
 
 bool parse_clip(const std::string& name, const json::Value& g, Kind section, Clip& out, std::string& error);
+// A clip as the library writes it (Standard's Clip::to_json): its kind, what it needs, its tracks (keys rounded to
+// thousandths), its other takes, its flags, what plays instead, what it holds and when it lands; keys in name order,
+// as Standard's JSON keeps them.
+json::Value clip_json(const Clip& clip);
 
 class Motion {
 public:
@@ -125,6 +130,14 @@ public:
     std::vector<std::pair<std::string, float>> strokes() const;
     std::vector<std::string> playing() const;
     const Library& library() const { return lib_; }
+    // Every clip as the library writes it, and whether it was changed or added on the device ("origin"), whether this
+    // character can make it, itself or with a stand-in ("can"), and which ("as"): Standard's describe, for the
+    // settings page's gesture editor.
+    json::Value describe() const;
+    // Which gesture holds each channel now, by channel (Standard's holders); and what the budget has used in the last
+    // minute: gestures started by the character itself, big ones among them, those its mood started, idle actions.
+    std::vector<std::pair<const char*, std::string>> holders() const;
+    std::array<int, 4> budget_used() const;
 
 private:
     struct Playing {

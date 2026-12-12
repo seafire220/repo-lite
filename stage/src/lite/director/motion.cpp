@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 
 namespace lite {
 
@@ -617,6 +618,106 @@ std::vector<std::pair<std::string, float>> Motion::strokes() const {
         if (auto j = resolve(i)) out.emplace_back(lib_.clips[i].name, std::round(lib_.clips[*j].stroke * 100.0f) / 100.0f);
     }
     return out;
+}
+
+json::Value clip_json(const Clip& clip) {
+    // Objects with their keys in name order, as Standard's JSON keeps them (serde_json's map).
+    const auto object = [](std::map<std::string, json::Value> members) {
+        json::Value out = json::Value::make_object();
+        for (auto& [k, v] : members) out.set(k, std::move(v));
+        return out;
+    };
+    const auto take = [&](const Take& t) {
+        std::map<std::string, json::Value> tracks;
+        for (const auto& [key, points] : t.tracks) {
+            const auto round = [](float x) { return std::round(static_cast<double>(x) * 1000.0) / 1000.0; };
+            json::Value keys = json::Value::make_array();
+            for (const auto& [at, value] : points)
+                keys.push(json::Value::make_array({json::Value::make_number(round(at)), json::Value::make_number(round(value))}));
+            tracks[kKeyNames[key]] = std::move(keys);
+        }
+        return object(std::move(tracks));
+    };
+    std::map<std::string, json::Value> out;
+    out["kind"] = json::Value::make_string(clip.kind == Kind::Gesture ? "gesture" : clip.kind == Kind::Idle ? "idle" : "reaction");
+    json::Value needs = json::Value::make_array();
+    for (const auto& any : clip.needs) {
+        std::string joined;
+        for (const int k : any) joined += (joined.empty() ? "" : "|") + std::string(kKeyNames[k]);
+        needs.push(json::Value::make_string(joined));
+    }
+    out["needs"] = std::move(needs);
+    out["tracks"] = take(clip.takes[0]);
+    if (clip.takes.size() > 1) {
+        json::Value more = json::Value::make_array();
+        for (size_t i = 1; i < clip.takes.size(); ++i) {
+            json::Value t = json::Value::make_object();
+            t.set("tracks", take(clip.takes[i]));
+            more.push(std::move(t));
+        }
+        out["takes"] = std::move(more);
+    }
+    for (const auto& [flag, on] : {std::pair{"big", clip.big}, {"mirror", clip.mirror}, {"exact", clip.exact}, {"clip_only", clip.clip_only}})
+        if (on) out[flag] = json::Value::make_bool(true);
+    if (clip.instead) out["instead"] = json::Value::make_string(*clip.instead);
+    if (clip.holds_given) {
+        json::Value names = json::Value::make_array();
+        for (int c = 0; c < kChannels; ++c)
+            if (clip.holds & (1u << c)) names.push(json::Value::make_string(kChannelNames[c]));
+        out["holds"] = std::move(names);
+    }
+    if (clip.stroke_given) out["stroke"] = json::Value::make_number(static_cast<double>(clip.stroke));
+    return object(std::move(out));
+}
+
+json::Value Motion::describe() const {
+    std::map<std::string, json::Value> clips;
+    for (size_t i = 0; i < lib_.clips.size(); ++i) {
+        const Clip& clip = lib_.clips[i];
+        if (removed_[i] || clip.name.starts_with('_')) continue;
+        json::Value entry = clip_json(clip);
+        const auto built = std::find_if(builtin_.begin(), builtin_.end(), [&](const Clip& b) { return b.name == clip.name; });
+        const char* origin = built == builtin_.end() ? "added"
+                           : json::dump(clip_json(*built)) != json::dump(entry) ? "changed" : "built in";
+        // Whether this character can make it, itself or with a stand-in (and which); in name order with the rest.
+        std::map<std::string, json::Value> members;
+        for (auto& [k, v] : entry.members()) members[k] = std::move(v);
+        members["origin"] = json::Value::make_string(origin);
+        const auto resolved = resolve(i);
+        members["can"] = json::Value::make_bool(resolved.has_value());
+        if (resolved && *resolved != i) members["as"] = json::Value::make_string(lib_.clips[*resolved].name);
+        json::Value sorted = json::Value::make_object();
+        for (auto& [k, v] : members) sorted.set(k, std::move(v));
+        clips[clip.name] = std::move(sorted);
+    }
+    json::Value out = json::Value::make_object();
+    for (auto& [name, v] : clips) out.set(name, std::move(v));
+    return out;
+}
+
+std::vector<std::pair<const char*, std::string>> Motion::holders() const {
+    std::vector<std::pair<const char*, std::string>> out;
+    for (int c = 0; c < kChannels; ++c) {
+        const auto p = std::find_if(playing_.begin(), playing_.end(),
+                                    [&](const Playing& x) { return x.holding(lib_.clips[x.clip]) & (1u << c); });
+        if (p != playing_.end()) out.emplace_back(kChannelNames[c], lib_.clips[p->clip].name);
+    }
+    return out;
+}
+
+std::array<int, 4> Motion::budget_used() const {
+    std::array<int, 4> used{};   // own, big, mood, idle
+    for (const Recent& r : recent_) {
+        if (t_ - r.at >= MINUTE || r.priority >= kAsked) continue;
+        if (r.priority == kIdle) {
+            ++used[3];
+        } else {
+            ++used[0];
+            used[1] += r.big;
+            used[2] += r.priority == kMood;
+        }
+    }
+    return used;
 }
 
 std::vector<std::string> Motion::playing() const {
