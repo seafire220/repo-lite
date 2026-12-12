@@ -6,6 +6,7 @@
 // is doing (its heartbeat).
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 
@@ -271,7 +272,12 @@ struct GestureBench {
     fakes::FakeNet net;
     core::Speaker speaker{nullptr, core::kOutputLatency, false};
     core::StageLink::Lines lines;
-    core::StageLink link{[this](const std::string& l) { return lines.put(l); }};
+    std::atomic<int> live_lines{0}, live_ends{0};   // the stage told to copy someone, and to stop
+    core::StageLink link{[this](const std::string& l) {
+        if (l.rfind("{\"live\": {", 0) == 0) ++live_lines;
+        if (l == "{\"live\": null}") ++live_ends;
+        return lines.put(l);
+    }};
     std::unique_ptr<core::FileSecrets> secrets;
     std::unique_ptr<core::Device> device;
     std::unique_ptr<core::Web> web;
@@ -601,4 +607,175 @@ TEST(gestures_recorded_with_a_phone_as_standards_are) {
     for (int i = 0; i < 40; ++i) wrong += phone("GET", "/r/AAAAA" + std::to_string(i % 10) + "/info").status == 429;
     CHECK(wrong == 40 - core::mocap::Recorder::kWrongCodesAMinute + 1);   // the ended link tried above counts too
     CHECK(phone("GET", "/r/" + rec["code"].string() + "/info").status == 429);
+}
+
+// ----- "Copy me" (Standard's live_motion.py and phone_apps.py, and their routes): from a face-tracking app on a phone
+// (a stand-in here, speaking VTube Studio's protocol over the computer's own network), and from the phone's live
+// camera (the recorder page's WebSocket, its messages handed over as the servers hand them).
+
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <unistd.h>
+
+namespace {
+
+// A phone running VTube Studio: it waits to be asked, then sends its face 60 times a second to the port it was given.
+struct StandInPhone {
+    int fd = -1, port = 0;
+    std::atomic<bool> quit{false};
+    std::atomic<int> asked{0};
+    std::atomic<double> yaw{0};
+    std::thread thread;
+    StandInPhone() {
+        fd = ::socket(AF_INET, SOCK_DGRAM, 0);
+        sockaddr_in at{};
+        at.sin_family = AF_INET;
+        at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        ::bind(fd, reinterpret_cast<sockaddr*>(&at), sizeof at);
+        socklen_t size = sizeof at;
+        ::getsockname(fd, reinterpret_cast<sockaddr*>(&at), &size);
+        port = ntohs(at.sin_port);
+        timeval wait{0, 10 * 1000};
+        ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof wait);
+        thread = std::thread([this] {
+            int to = 0;
+            auto next = std::chrono::steady_clock::now();
+            while (!quit) {
+                char buffer[2048];
+                const ssize_t n = ::recv(fd, buffer, sizeof buffer, 0);
+                if (n > 0) {
+                    json::Value request;
+                    if (json::parse(std::string_view(buffer, static_cast<size_t>(n)), request) &&
+                        request["messageType"].string() == "iOSTrackingDataRequest" && request["ports"].size() == 1) {
+                        to = static_cast<int>(request["ports"][0].number());
+                        ++asked;
+                    }
+                }
+                if (to && std::chrono::steady_clock::now() >= next) {
+                    next += std::chrono::milliseconds(16);
+                    char packet[256];
+                    std::snprintf(packet, sizeof packet,
+                                  "{\"FaceFound\": true, \"Rotation\": {\"x\": 2.0, \"y\": %.3f, \"z\": 1.0}, "
+                                  "\"BlendShapes\": [{\"k\": \"JawOpen\", \"v\": 0.3}]}",
+                                  yaw.load());
+                    sockaddr_in dest{};
+                    dest.sin_family = AF_INET;
+                    dest.sin_port = htons(static_cast<uint16_t>(to));
+                    dest.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+                    ::sendto(fd, packet, std::strlen(packet), 0, reinterpret_cast<sockaddr*>(&dest), sizeof dest);
+                }
+            }
+        });
+    }
+    ~StandInPhone() {
+        quit = true;
+        thread.join();
+        ::close(fd);
+    }
+};
+
+}  // namespace
+
+TEST(gestures_copied_live_as_standards_are) {
+    GestureBench b("lite-gestures-live", true);
+    const auto status = [&] { return b.json_of(b.call("GET", "/api/live")); };
+    json::Value s = status();
+    CHECK(!s["camera"].boolean(true) && !s["https"]["available"].boolean(true) && !s["app"]["connected"].boolean(true));
+    CHECK(s["app"]["app"].string() == "vts" && s["app"]["port"].number() == 21412 && !s["live"]["on"].boolean(true) &&
+          s["live"]["mirror"].boolean(false));
+    // The live camera needs the device's own HTTPS (Standard's tls.py): not on Lite yet, said in Standard's words.
+    const auto camera = b.call("PUT", "/api/live", R"({"camera": true})");
+    CHECK(camera.status == 503 && camera.body == "the live camera could not start: this device does not offer the live camera");
+    CHECK(!status()["camera"].boolean(true) && status()["https"]["error"].string() == "this device does not offer the live camera");
+    CHECK(b.call("PUT", "/api/live", "[1]").body == "send camera, mirror or flip");
+    CHECK(b.call("PUT", "/api/live", R"({"mirror": "yes"})").body == "live.mirror must be true or false");
+    // A face-tracking app: the phone's address and the app checked first.
+    CHECK(b.call("POST", "/api/live/app", R"({"app": "vts", "address": "8.8.8.8"})").body ==
+          "that is not an address on your home network: the app shows the right one");
+    CHECK(b.call("POST", "/api/live/app", R"({"app": "vts"})").body ==
+          "type the phone's address as the app shows it, such as 192.168.1.40");
+    CHECK(b.call("POST", "/api/live/app", R"({"app": "zoom", "address": "127.0.0.1"})").body ==
+          "the app is VTube Studio (or MeowFace) or iFacialMocap");
+    CHECK(b.call("POST", "/api/live/record", R"({"action": "start"})").body == "start copying first");
+    // Connected to the phone: it is asked, sends its face, and the character copies it.
+    StandInPhone phone;
+    b.device->phone_port = phone.port;
+    b.device->app_port = 0;
+    s = b.json_of(b.call("POST", "/api/live/app", R"({"app": "vts", "address": " 127.0.0.1 "})"));
+    CHECK(s["app"]["connected"].boolean(false) && s["app"]["address"].string() == "127.0.0.1" && s["live"]["on"].boolean(false) &&
+          s["live"]["kind"].string() == "app" && s["live"]["label"].string() == "VTube Studio or MeowFace");
+    CHECK(b.device->settings.get()["live"]["app_address"].string() == "127.0.0.1");
+    for (int i = 0; i < 300 && (status()["live"]["calibrating"].boolean(true) || b.live_lines == 0); ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    s = status();
+    CHECK(phone.asked > 0 && s["app"]["frames"].number() > 30 && s["live"]["fps"].number() > 20 && s["live"]["face"].boolean(false));
+    CHECK(!s["live"]["calibrating"].boolean(true) && b.live_lines > 0);
+    // Flipped and not mirrored, then recorded into a gesture as the head turns.
+    CHECK(b.json_of(b.call("PUT", "/api/live", R"({"mirror": false, "flip": true})"))["live"]["flip"].boolean(false));
+    CHECK(b.json_of(b.call("POST", "/api/live/record", R"({"action": "start"})"))["live"]["recording"].is_number());
+    for (int i = 0; i < 150; ++i) {
+        phone.yaw = 25.0 * std::sin(i / 20.0);
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    const json::Value got = b.json_of(b.call("POST", "/api/live/record", R"({"action": "stop"})"));
+    CHECK(got["entry"]["tracks"]["head_yaw"].is_array() && got["seconds"].number() >= 1.0 && got["moves"].size() > 0 &&
+          got["can"].boolean(false));
+    CHECK(b.saw([](const json::Value& e) { return e["event"].string() == "gesture" && e["name"].string() == "_try"; }));
+    CHECK(b.call("POST", "/api/live/record", R"({"action": "jump"})").body == "start or stop");
+    CHECK(b.json_of(b.call("POST", "/api/live/recentre"))["live"]["calibrating"].boolean(false));
+    // Disconnected: the character has its controls back.
+    s = b.json_of(b.call("DELETE", "/api/live/app"));
+    CHECK(!s["app"]["connected"].boolean(true) && !s["live"]["on"].boolean(true) && b.live_ends > 0);
+    // The phone's live camera: the recorder page's WebSocket, opened with the link's code, from its own page only.
+    const json::Value rec = b.json_of(b.call("POST", "/api/record", "{}", "192.168.1.30:8080"));
+    const std::string code = rec["code"].string();
+    const auto open = [&](const std::string& path, const std::string& origin) {
+        core::HttpRequest r;
+        r.method = "GET";
+        r.path = path;
+        r.remote = "192.168.1.44";
+        r.headers["host"] = "192.168.1.30:8080";
+        if (!origin.empty()) r.headers["origin"] = origin;
+        return b.web->handle(r);
+    };
+    CHECK(open("/r/" + code + "/live", "http://elsewhere.example").body == "the live movement comes from the recorder's own page");
+    CHECK(open("/r/WRONG1/live", "").status == 404);
+    const core::HttpResponse ws = open("/r/" + code + "/live", "http://192.168.1.30:8080");
+    REQUIRE(ws.socket != nullptr && ws.socket->message && ws.socket->closed);
+    CHECK(status()["live"]["kind"].string() == "browser" && status()["live"]["label"].string() == "the phone's live camera");
+    // Frames as the recorder sends them (Standard's recording of a phone's landmarks), and its answers: the status.
+    const json::Value& face = recorded("clips", "name", "face_only");
+    REQUIRE(face.is_object());
+    std::string reply;
+    int answered = 0, before = b.live_lines;
+    for (size_t i = 0; i < face["payload"]["frames"].size() && i < 45; ++i) {
+        json::Value message = json::Value::make_object();
+        message.set("width", face["payload"]["width"]);
+        message.set("height", face["payload"]["height"]);
+        message.set("frame", face["payload"]["frames"][i]);
+        reply.clear();
+        CHECK(ws.socket->message(json::dump(message), reply));
+        if (!reply.empty()) {
+            json::Value said;
+            answered += json::parse(reply, said) && said["on"].boolean(false) && said["kind"].string() == "browser";
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(33));
+    }
+    CHECK(answered >= 2 && b.live_lines > before && !status()["live"]["calibrating"].boolean(true));
+    reply.clear();
+    CHECK(ws.socket->message("not json", reply));   // ignored, as Standard ignores it
+    CHECK(ws.socket->message(R"({"mirror": false, "recentre": true})", reply));
+    CHECK(!status()["live"]["mirror"].boolean(true) && status()["live"]["calibrating"].boolean(false) &&
+          !b.device->settings.get()["live"]["mirror"].boolean(true));
+    // The owner stops the link: the socket closes, and the character has its controls back.
+    CHECK(b.call("DELETE", "/api/record").status == 200);
+    CHECK(!ws.socket->message(R"({"recentre": true})", reply));
+    ws.socket->closed();
+    CHECK(!status()["live"]["on"].boolean(true));
+    // The page heard of it all ("live" events), as Standard's does.
+    const json::Value all = b.json_of(b.call("GET", "/api/events?since=0"));
+    int live_events = 0;
+    for (const auto& e : all["events"].items()) live_events += e["kind"].string() == "live";
+    CHECK(live_events > 3);
 }

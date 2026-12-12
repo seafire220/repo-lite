@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string_view>
 
 #include "esp_http_server.h"
@@ -93,8 +94,8 @@ std::string remote_of(httpd_req_t* req) {
     return text;
 }
 
-esp_err_t answer(httpd_req_t* req) {
-    auto* web = static_cast<core::Web*>(req->user_ctx);
+// The request as the core takes it, but for its body.
+core::HttpRequest request_of(httpd_req_t* req) {
     core::HttpRequest r;
     r.method = method_name(req->method);
     const std::string_view uri(req->uri);
@@ -103,8 +104,9 @@ esp_err_t answer(httpd_req_t* req) {
     r.query = q == std::string_view::npos ? "" : std::string(uri.substr(q + 1));
     r.remote = remote_of(req);
     // The server keeps the headers unread: the few the core looks at, by name (Host for the links a phone opens and
-    // the recorder page's policy; If-None-Match for the recorder's files a phone already has).
-    for (const char* name : {"Cookie", "X-Companion", "Content-Type", "Host", "If-None-Match"}) {
+    // the recorder page's policy; If-None-Match for the recorder's files a phone already has; Origin for the live
+    // camera's WebSocket, which only the recorder's own page may open).
+    for (const char* name : {"Cookie", "X-Companion", "Content-Type", "Host", "If-None-Match", "Origin"}) {
         const size_t length = httpd_req_get_hdr_value_len(req, name);
         if (!length) continue;
         std::string value(length + 1, '\0');
@@ -114,6 +116,65 @@ esp_err_t answer(httpd_req_t* req) {
         for (auto& c : key) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         r.headers[key] = value;
     }
+    return r;
+}
+
+// ----- the phone's live camera (Copy me): a WebSocket at /r/CODE/live. The server answers the handshake itself, then
+// calls live_socket with the opening request (the core says whether it may stay open) and again for each frame.
+
+constexpr const char* kLiveUri = "/r/*/live";
+
+struct LiveSession {
+    std::shared_ptr<core::HttpResponse::WebSocket> socket;
+};
+
+void end_live(void* context) {   // the connection closed, however it ended
+    auto* session = static_cast<LiveSession*>(context);
+    if (session->socket && session->socket->closed) session->socket->closed();
+    delete session;
+}
+
+esp_err_t live_socket(httpd_req_t* req) {
+    auto* web = static_cast<core::Web*>(req->user_ctx);
+    if (req->method == HTTP_GET) {
+        const core::HttpResponse out = web->handle(request_of(req));
+        if (!out.socket) return ESP_FAIL;   // a link that has ended, another site's page: closed again
+        req->sess_ctx = new LiveSession{out.socket};
+        req->free_ctx = end_live;
+        return ESP_OK;
+    }
+    auto* session = static_cast<LiveSession*>(req->sess_ctx);
+    httpd_ws_frame_t frame = {};
+    if (httpd_ws_recv_frame(req, &frame, 0) != ESP_OK || frame.len > 64 * 1024) return ESP_FAIL;
+    std::string message(frame.len, '\0');
+    frame.payload = reinterpret_cast<uint8_t*>(message.data());
+    if (frame.len && httpd_ws_recv_frame(req, &frame, frame.len) != ESP_OK) return ESP_FAIL;
+    if (frame.type != HTTPD_WS_TYPE_TEXT || !session || !session->socket || !session->socket->message) return ESP_OK;
+    std::string reply;
+    const bool more = session->socket->message(message, reply);
+    if (!reply.empty()) {
+        httpd_ws_frame_t answer_frame = {};
+        answer_frame.type = HTTPD_WS_TYPE_TEXT;
+        answer_frame.final = true;
+        answer_frame.payload = reinterpret_cast<uint8_t*>(reply.data());
+        answer_frame.len = reply.size();
+        if (httpd_ws_send_frame(req, &answer_frame) != ESP_OK) return ESP_FAIL;
+    }
+    return more ? ESP_OK : ESP_FAIL;   // done: the server closes the connection
+}
+
+// httpd's wildcards, and /r/*/live for the live camera (a '*' in the middle, which httpd's own matcher cannot do).
+bool match_uri(const char* reference, const char* uri, size_t match_upto) {
+    if (std::strcmp(reference, kLiveUri) == 0) {
+        const std::string_view u(uri, match_upto);
+        return u.size() > 8 && u.substr(0, 3) == "/r/" && u.substr(u.size() - 5) == "/live" && u.find('/', 3) == u.size() - 5;
+    }
+    return httpd_uri_match_wildcard(reference, uri, match_upto);
+}
+
+esp_err_t answer(httpd_req_t* req) {
+    auto* web = static_cast<core::Web*>(req->user_ctx);
+    core::HttpRequest r = request_of(req);
     if (req->content_len > kMaxBody) {
         httpd_resp_set_status(req, status_line(413));
         httpd_resp_set_type(req, "text/plain; charset=utf-8");
@@ -162,7 +223,7 @@ core::Web::Page page_files() {
 
 bool start_web(core::Web& web, std::string& why) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-    config.uri_match_fn = httpd_uri_match_wildcard;
+    config.uri_match_fn = match_uri;
     config.stack_size = 24 * 1024;     // the core answers on this task: JSON, memory, a model's test
     config.max_resp_headers = 12;      // the core's safety headers, and a cookie
     config.lru_purge_enable = true;    // a phone that left without closing does not keep a place
@@ -170,6 +231,14 @@ bool start_web(core::Web& web, std::string& why) {
     config.send_wait_timeout = 30;
     httpd_handle_t server = nullptr;
     if (const esp_err_t e = httpd_start(&server, &config); e != ESP_OK) return why = esp_err_to_name(e), false;
+    // The live camera's WebSocket first: handlers are matched in the order they were registered.
+    httpd_uri_t live = {};
+    live.uri = kLiveUri;
+    live.method = HTTP_GET;
+    live.handler = live_socket;
+    live.user_ctx = &web;
+    live.is_websocket = true;
+    if (const esp_err_t e = httpd_register_uri_handler(server, &live); e != ESP_OK) return why = esp_err_to_name(e), false;
     for (const httpd_method_t method : {HTTP_GET, HTTP_POST, HTTP_PUT, HTTP_DELETE}) {
         httpd_uri_t uri = {};
         uri.uri = "/*";

@@ -144,6 +144,7 @@ function onEvent(e) {
   else if (e.kind === "microphone") showMicrophone(e);
   else if (e.kind === "wake word") addLog("Heard its name:", e.phrase || "");
   else if (e.kind === "recording") showRecording(e);
+  else if (e.kind === "live") showLive(e);
   if (e.kind === "memory" || e.kind === "replied") api("GET", "/api/status").then(setStatus).catch(() => {});
   // The memory tab, open while the memory changes (a conversation summed up, a reply kept): shown as it now is.
   if ((e.kind === "memory" || e.kind === "replied") && !$("memory").hidden) loadMemory().catch(() => {});
@@ -1196,6 +1197,7 @@ async function refreshAnimation(first) {
 setInterval(() => { if (!$("animation").hidden && !document.hidden) refreshAnimation(false).catch(() => {}); }, 1000);
 
 async function loadAnimation() {
+  loadLive().catch((e) => text($("live-status"), e.message));
   loadRecording().catch((e) => text($("rec-msg"), e.message));
   loadEditor().catch((e) => text($("ed-msg"), e.message));
   await refreshAnimation(true);
@@ -1252,6 +1254,89 @@ $("btn-rec-new").addEventListener("click", startRecording);
 $("btn-rec-end").addEventListener("click", async () => {
   try { await api("DELETE", "/api/record"); showRecording({ active: false }); } catch (err) { text($("rec-msg"), err.message); }
 });
+
+// ----- "Copy me" live, and the live camera (Standard's)
+let liveState = null;
+
+async function loadLive() {
+  showLive(await api("GET", "/api/live"));
+}
+
+function liveSaid(s) {
+  const l = s.live;
+  if (!l.on) return "";
+  const from = l.kind === "app" ? l.label : "the phone's live camera";
+  if (!l.fps) return "Connected to " + from + ", but nothing is coming from it yet. Check that it is open, on the same " +
+    "Wi-Fi as the device" + (l.kind === "app" ? ", and showing this address: " + s.app.address : "") + ".";
+  if (l.calibrating) return "Copying " + from + ": hold still for a moment, facing the phone…";
+  if (!l.face) return "Copying " + from + ": it cannot see your face.";
+  return "The character is copying you, from " + from + " (" + l.fps + " times a second).";
+}
+
+function showLive(s) {
+  const wasRecording = liveState && liveState.live.recording != null;
+  liveState = s;
+  // A recording that stopped by itself at the longest a gesture can be: fetch it for the editor.
+  if (wasRecording && s.live.recording == null && s.live.recorded) setTimeout(finishLiveRecording, 0);
+  $("live-camera").checked = !!s.camera;
+  $("live-camera").disabled = !s.https.available && !s.camera;
+  text($("live-camera-msg"), !s.https.available ? "This device cannot offer it." : s.https.error ? s.https.error :
+    s.https.on ? "On: the recorder's link now starts with https." : "");
+  $("live-fingerprint").hidden = !s.https.fingerprint;
+  text($("live-fingerprint"), "To check a warning is about this device: its certificate's SHA-256 fingerprint begins " +
+    (s.https.fingerprint || "").slice(0, 23) + ".");
+  const host = recording && recording.links ? new URL(recording.links[0]).hostname : location.hostname;  // as the warning names it
+  for (const el of document.querySelectorAll(".live-host")) text(el, host);
+  if (document.activeElement !== $("app-address") && !$("app-address").value) $("app-address").value = s.app.address || "";
+  if (!s.app.connected && document.activeElement !== $("app-kind")) $("app-kind").value = s.app.app;
+  $("btn-app-stop").hidden = !s.app.connected;
+  text($("btn-app-connect"), s.app.connected ? "Connect again" : "Connect");
+  text($("live-status"), s.app.error || liveSaid(s));
+  $("live-tools").hidden = !s.live.on;
+  $("live-mirror").checked = !!s.live.mirror;
+  $("live-flip-row").hidden = s.live.kind !== "app";
+  $("live-flip").checked = !!s.live.flip;
+  const r = s.live.recording;
+  text($("btn-live-record"), r == null ? "Record a gesture" : "Stop recording (" + Math.round(r) + " s)");
+  $("btn-live-record").classList.toggle("danger", r != null);
+}
+
+async function liveCall(method, path, body, where) {
+  try { showLive(await api(method, path, body)); if (!where) text($("live-record-msg"), ""); }
+  catch (err) { text(where || $("live-status"), err.message); }
+}
+
+$("live-camera").addEventListener("change", (e) => {
+  text($("live-camera-msg"), e.target.checked ? "Starting…" : "");
+  liveCall("PUT", "/api/live", { camera: e.target.checked }, $("live-camera-msg"))
+    .then(() => { if (recording) startRecording(); });          // a link for the other kind of connection
+});
+$("btn-app-connect").addEventListener("click", () =>
+  liveCall("POST", "/api/live/app", { app: $("app-kind").value, address: $("app-address").value.trim() }));
+$("btn-app-stop").addEventListener("click", () => liveCall("DELETE", "/api/live/app"));
+$("live-mirror").addEventListener("change", (e) => liveCall("PUT", "/api/live", { mirror: e.target.checked }));
+$("live-flip").addEventListener("change", (e) => liveCall("PUT", "/api/live", { flip: e.target.checked }));
+$("btn-live-recentre").addEventListener("click", () => liveCall("POST", "/api/live/recentre"));
+$("btn-live-record").addEventListener("click", async () => {
+  const recordingNow = liveState && liveState.live.recording != null;
+  if (!recordingNow) return liveCall("POST", "/api/live/record", { action: "start" }, $("live-record-msg"));
+  finishLiveRecording();
+});
+
+async function finishLiveRecording() {
+  try {
+    const got = await api("POST", "/api/live/record", { action: "stop" });
+    await loadEditor();
+    editClip("my_gesture", true, got.entry);
+    text($("live-record-msg"), "Recorded: it " + got.moves.join(", ") + " (" + got.seconds.toFixed(1) + " s), playing on " +
+      "the screen. It is in the editor below: give it a name and what it means, then Save.");
+    $("ed-name").scrollIntoView({ behavior: "smooth", block: "center" });
+    loadLive().catch(() => {});
+  } catch (err) { text($("live-record-msg"), err.message); loadLive().catch(() => {}); }
+}
+setInterval(() => {
+  if (liveState && liveState.live.on && !$("animation").hidden) loadLive().catch(() => {});
+}, 2000);
 
 // ----- the gesture editor
 const TRACK_COLOURS = ["#3a5bd9", "#d9663a", "#2e9e5b", "#a03ad9", "#c9a227", "#d93a7a", "#3ab3d9", "#666"];

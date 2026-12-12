@@ -1,5 +1,5 @@
 # The Linux runner, and pictures for it and the tests (stb, never in the firmware).
-add_library(lite_host_support STATIC image.cpp scene.cpp)
+add_library(lite_host_support STATIC image.cpp scene.cpp websocket.cpp)
 target_include_directories(lite_host_support PUBLIC .)
 target_link_libraries(lite_host_support PUBLIC lite_stage)
 

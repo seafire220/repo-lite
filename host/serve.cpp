@@ -35,6 +35,7 @@
 #include <vector>
 
 #include "image.hpp"
+#include "websocket.hpp"
 #include "lite/core/device.hpp"
 #include "lite/core/settings.hpp"
 #include "lite/core/speech_text.hpp"
@@ -281,6 +282,7 @@ void answer(core::Web& web, int fd, const std::string& remote) {
         return;
     }
     request.body = data.substr(head_end + 4);
+    const std::string past_head = request.body;   // (a WebSocket's first bytes, if any came with the request)
     while (request.body.size() < length) {
         const ssize_t n = ::recv(fd, buffer, sizeof buffer, 0);
         if (n <= 0) return;
@@ -288,6 +290,22 @@ void answer(core::Web& web, int fd, const std::string& remote) {
     }
     request.body.resize(length);
     const core::HttpResponse out = web.handle(request);
+    if (out.socket) {
+        // A WebSocket (the phone's live camera): upgraded here, as the board's server does it there.
+        const auto upgrade = request.headers.find("upgrade"), key = request.headers.find("sec-websocket-key");
+        std::string kind = upgrade == request.headers.end() ? "" : upgrade->second;
+        for (auto& c : kind) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (kind == "websocket" && key != request.headers.end()) {
+            if (send_all(fd, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                             "Sec-WebSocket-Accept: " + lite::host::websocket_accept(key->second) + "\r\n\r\n"))
+                lite::host::websocket_serve(fd, length ? "" : past_head, out.socket->message);
+        } else {
+            send_all(fd, "HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 30\r\n"
+                         "Connection: close\r\n\r\nthis address is for WebSockets");
+        }
+        if (out.socket->closed) out.socket->closed();
+        return;
+    }
     std::string reply = "HTTP/1.1 " + std::to_string(out.status) + " " + reason(out.status) + "\r\nContent-Type: " + out.type +
                         "\r\nConnection: close\r\n";
     // A streamed answer (a backup) goes in chunks, so a download cut short shows as one.

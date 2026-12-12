@@ -16,6 +16,7 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -23,7 +24,9 @@
 #include <vector>
 
 #include "lite/core/device.hpp"
+#include "lite/core/live_motion.hpp"
 #include "lite/core/mocap.hpp"
+#include "lite/core/phone_apps.hpp"
 
 namespace lite::core {
 
@@ -43,6 +46,14 @@ struct HttpResponse {
     // with a writer that sends each piece; the writer says false once the caller has gone, and then it stops.
     using Writer = std::function<bool(std::string_view)>;
     std::function<void(const Writer&)> stream;
+    // A WebSocket (the phone's live camera) instead of an answer: the server upgrades the connection and hands each
+    // text message from the other side to `message`, sending back what it puts in `reply`; false closes it. `closed`
+    // is called once however it ends, the upgrade failing among the ways.
+    struct WebSocket {
+        std::function<bool(std::string_view message, std::string& reply)> message;
+        std::function<void()> closed;
+    };
+    std::shared_ptr<WebSocket> socket;
 };
 
 class Web {
@@ -91,6 +102,22 @@ private:
     std::string mocap_state(std::string& message);
     std::vector<std::string> phone_links(const HttpRequest& r);
     HttpResponse phone(const HttpRequest& r, const std::vector<std::string>& parts);
+    // Whether the character on the screen has the controls an entry needs (true when not known); and an entry played
+    // on the screen without being kept (false when no character is on it).
+    bool can_make(const json::Value& entry);
+    bool try_on_screen(const json::Value& entry);
+
+    // "Copy me": the character moves as a person does, live (Standard's live_motion.py and phone_apps.py): from the
+    // phone's live camera (a WebSocket from the recorder page) or a face-tracking app on the phone (over UDP). The
+    // app's link is destroyed first (its thread hands frames to the live motion), and never while app_mutex_ is held.
+    std::unique_ptr<live::LiveMotion> live_;
+    std::mutex app_mutex_;
+    std::unique_ptr<phone_apps::AppLink> app_link_;
+    std::string app_error_, tls_error_;
+    void live_changed();
+    json::Value live_status();
+    void stop_app();
+    HttpResponse live_socket(const HttpRequest& r, const std::string& code);
 
     double now() const;
     bool session_ok(const HttpRequest& r);

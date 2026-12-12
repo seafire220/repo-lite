@@ -4,7 +4,8 @@
 // stopped, good morning, the clock, the photo frame), change the device's settings (speaking first, captions, the
 // screen at night among them), watch the Animation tab and change a gesture, record one with a phone (Standard's
 // recorder page on an emulated phone, sent a recording of what MediaPipe reads; record_check.js reads a real video
-// with MediaPipe itself), download a backup and restore it, change the password, log out and in, and fit a phone's
+// with MediaPipe itself), let the character copy a face-tracking app (a stand-in phone speaking VTube Studio's
+// protocol) and record a gesture from it, download a backup and restore it, change the password, log out and in, and fit a phone's
 // screen. Against lite-host serve --stand-in (docs/07, "Trying the settings page on a computer"); CI runs it
 // (.github/workflows/page.yml).
 //
@@ -299,6 +300,37 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await page.selectOption("#ed-pick", "head_turn");
   await page.click("#btn-ed-reset");
   await expectText("#ed-msg", "Deleted.");
+
+  step("animation: Copy me, from a face-tracking app on a phone");
+  // A stand-in for VTube Studio on a phone (its protocol: asked on port 21412, it sends its face to the port given).
+  const dgram = require("dgram");
+  const vts = dgram.createSocket("udp4");
+  let sendTo = 0, yaw = 0;
+  vts.on("message", (m) => { try { const r = JSON.parse(m); if (r.messageType === "iOSTrackingDataRequest") sendTo = r.ports[0]; } catch (e) {} });
+  await new Promise((done) => vts.bind(21412, "127.0.0.1", done));
+  const sending = setInterval(() => {
+    if (!sendTo) return;
+    yaw += 0.05;
+    vts.send(JSON.stringify({ FaceFound: true, Rotation: { x: 2, y: 20 * Math.sin(yaw), z: 1 },
+                              BlendShapes: [{ k: "JawOpen", v: 0.3 }, { k: "MouthSmileLeft", v: 0.5 }] }), sendTo, "127.0.0.1");
+  }, 16);
+  await expectText("#live-camera-msg", "This device cannot offer it.");
+  if (!(await page.isDisabled("#live-camera"))) problems.push("the live camera can be turned on, which Lite cannot do yet");
+  await page.fill("#app-address", "127.0.0.1");
+  await page.click("#btn-app-connect");
+  await expectText("#live-status", "The character is copying you, from VTube Studio or MeowFace (");
+  await page.waitForSelector("#live-tools:not([hidden])");
+  await page.click("#btn-live-record");
+  await expectText("#btn-live-record", "Stop recording (");
+  await page.waitForTimeout(2500);
+  await page.click("#btn-live-record");
+  await expectText("#live-record-msg", "It is in the editor below: give it a name and what it means, then Save.");
+  if ((await page.inputValue("#ed-name")) !== "my_gesture") problems.push("the live recording is not in the editor");
+  await page.screenshot({ path: shots + "/7e-copy-me.png", fullPage: true });
+  await page.click("#btn-app-stop");
+  await page.waitForSelector("#live-tools", { state: "hidden" });
+  clearInterval(sending);
+  vts.close();
 
   step("a backup, downloaded and restored");
   await page.click('#tabs button[data-tab="device"]');

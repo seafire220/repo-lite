@@ -1092,6 +1092,147 @@
      "active_character": "test-character"
     }
    }
+  ],
+  [
+   {
+    "live": {
+     "camera": true
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "live": {
+      "camera": true,
+      "app": "vts",
+      "app_address": "",
+      "mirror": true,
+      "flip": false
+     }
+    }
+   }
+  ],
+  [
+   {
+    "live": {
+     "camera": "yes"
+    }
+   },
+   {
+    "ok": false,
+    "why": "live.camera must be true or false"
+   }
+  ],
+  [
+   {
+    "live": {
+     "mirror": false,
+     "flip": true
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "live": {
+      "camera": true,
+      "app": "vts",
+      "app_address": "",
+      "mirror": false,
+      "flip": true
+     }
+    }
+   }
+  ],
+  [
+   {
+    "live": {
+     "flip": null
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "live": {
+      "camera": true,
+      "app": "vts",
+      "app_address": "",
+      "mirror": false,
+      "flip": null
+     }
+    }
+   }
+  ],
+  [
+   {
+    "live": {
+     "app": "ifm",
+     "app_address": "192.168.1.40"
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "live": {
+      "camera": true,
+      "app": "ifm",
+      "app_address": "192.168.1.40",
+      "mirror": false,
+      "flip": null
+     }
+    }
+   }
+  ],
+  [
+   {
+    "live": {
+     "app": "zoom"
+    }
+   },
+   {
+    "ok": false,
+    "why": "live.app must be one of: vts, ifm"
+   }
+  ],
+  [
+   {
+    "live": {
+     "app_address": 5
+    }
+   },
+   {
+    "ok": false,
+    "why": "live.app_address must be the phone's address"
+   }
+  ],
+  [
+   {
+    "live": {
+     "app_address": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   },
+   {
+    "ok": false,
+    "why": "live.app_address must be the phone's address"
+   }
+  ],
+  [
+   {
+    "live": {
+     "app_address": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü"
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "live": {
+      "camera": true,
+      "app": "ifm",
+      "app_address": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü",
+      "mirror": false,
+      "flip": null
+     }
+    }
+   }
   ]
  ],
  "keys": [

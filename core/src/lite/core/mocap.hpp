@@ -51,8 +51,30 @@ Tracks mirror_tracks(const Tracks& tracks);
 // A library entry: it needs the control it moves most.
 json::Value entry_for(const Tracks& tracks, std::string_view kind = "gesture", std::string_view words = "");
 
+// ----- for copying a person live (live_motion.*, phone_apps.*)
+
+// The controls that only go one way, 0 to 1 (an open mouth, a blink, smiling eyes, a cheek); the rest go -1.2 to 1.2.
+bool one_sided(std::string_view name);
+// The face's controls from its expression scores (ARKit's blendshapes, by name), as a video's.
+Controls face_controls(const std::map<std::string, double>& blend);
+// Turned like a reflection: these change sign, and the arms swap.
+bool mirror_sign(std::string_view name);
+std::string mirror_name(const std::string& name);
+
+// The 1-euro filter (Casiez, Roussel and Vogel, 2012): smooths jitter, keeps quick moves quick.
+struct OneEuro {
+    double min_cutoff = 1.0, beta = 0.5, d_cutoff = 1.0;
+    std::optional<double> x;
+    double dx = 0;
+    double operator()(double value, double dt);
+};
+
 // ----- a recording from a phone (phone_record.py)
 
+// The picture's width and height from what a phone sends, checked.
+bool picture_size(const json::Value& body, double& width, double& height, std::string& why);
+// One frame of what a phone sends (the `i`th, for the words), checked, as the stage's controls.
+bool phone_frame_controls(const json::Value& frame, double width, double height, size_t i, Controls& out, std::string& why);
 // Per-frame controls and the frame rate from what the phone sends; false, with why, when it breaks the rules.
 bool frames_from_payload(const json::Value& body, std::vector<Controls>& frames, double& fps, std::string& why);
 // Tracks with at most `limit` keys each: a busy one is thinned until it fits.

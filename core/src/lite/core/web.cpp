@@ -177,6 +177,12 @@ Web::Web(Device& device, std::string folder, Page page, std::string version)
       version_(std::move(version)),
       started_(static_cast<double>(std::time(nullptr))) {
     files::make_dirs(folder);
+    live_ = std::make_unique<live::LiveMotion>(
+        [this](const std::string& line) {
+            if (StageLink* link = device_.stage()) link->send(line);
+        },
+        [] { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); },
+        [this] { return device_.state() == "speaking"; }, [this] { live_changed(); });
 }
 
 double Web::now() const { return clock ? clock() : static_cast<double>(std::time(nullptr)); }
@@ -383,6 +389,140 @@ std::vector<std::string> Web::phone_links(const HttpRequest& r) {
     return out;
 }
 
+// ----- "Copy me": the character moves as a person does, live (Standard's routes and words)
+
+void Web::live_changed() { event("live", json::dump(live_status())); }
+
+Value Web::live_status() {
+    const Value settings = device_.settings.get()["live"];
+    Value app = Value::make_object();
+    {
+        std::lock_guard lock(app_mutex_);
+        const phone_apps::AppLink* link = app_link_.get();
+        const std::string which = link ? link->app() : settings["app"].is_string() ? settings["app"].string() : "vts";
+        app.set("connected", Value::make_bool(link != nullptr));
+        app.set("app", Value::make_string(which));
+        app.set("address", link ? Value::make_string(link->address()) : settings["app_address"]);
+        app.set("frames", Value::make_number(link ? static_cast<double>(link->frames()) : 0.0));
+        app.set("error", Value::make_string(app_error_));
+        app.set("port", Value::make_number(which == "ifm" ? phone_apps::kIfmPort : phone_apps::kVtsPort));
+    }
+    // The device's own HTTPS for the phone's live camera (Standard's tls.py): not on Lite yet.
+    Value https = Value::make_object();
+    https.set("on", Value::make_bool(false));
+    https.set("port", Value());
+    https.set("error", Value::make_string(tls_error_));
+    https.set("fingerprint", Value::make_string(""));
+    https.set("available", Value::make_bool(false));
+    Value v = Value::make_object();
+    v.set("camera", settings["camera"]);
+    v.set("https", std::move(https));
+    v.set("app", std::move(app));
+    v.set("live", live_->status());
+    return v;
+}
+
+void Web::stop_app() {
+    std::unique_ptr<phone_apps::AppLink> link;
+    {
+        std::lock_guard lock(app_mutex_);
+        link = std::move(app_link_);
+    }
+    if (!link) return;
+    link.reset();   // its thread ends (outside the lock: it may be asking for the status)
+    live_->end("app");
+}
+
+HttpResponse Web::live_socket(const HttpRequest& r, const std::string& code) {
+    // The phone's live camera, copied as it moves (a WebSocket from the recorder page).
+    {
+        std::lock_guard lock(record_mutex_);
+        std::string why;
+        bool locked = false;
+        if (!recorder_.find(code, now(), why, locked)) return text(locked ? 429 : 404, why);
+    }
+    if (const auto origin = r.headers.find("origin"); origin != r.headers.end() && !origin->second.empty()) {
+        // The live movement comes from the recorder's own page: an origin of another host is refused.
+        const std::string& o = origin->second;
+        const size_t scheme = o.find("://");
+        std::string netloc = scheme == std::string::npos ? "" : o.substr(scheme + 3);
+        netloc = netloc.substr(0, netloc.find('/'));
+        const auto host = r.headers.find("host");
+        if (host == r.headers.end() || netloc != host->second)
+            return text(403, "the live movement comes from the recorder's own page");
+    }
+    stop_app();   // one person copied at a time: the newest
+    const Value settings = device_.settings.get()["live"];
+    live_->begin("browser", "the phone's live camera", day::truthy(settings.find("mirror"), true));
+    HttpResponse out;
+    out.status = 101;
+    out.socket = std::make_shared<HttpResponse::WebSocket>();
+    auto told = std::make_shared<double>(0.0);
+    out.socket->message = [this, code, told](std::string_view message, std::string& reply) {
+        {
+            std::lock_guard lock(record_mutex_);   // the owner stopped the link, or a new one was made: done
+            const mocap::Recorder::Session* session = recorder_.current(now());
+            if (!session || session->code != code) return false;
+        }
+        Value data;
+        if (!json::parse(message, data) || !data.is_object()) return true;
+        if (const Value* mirror = data.find("mirror")) {
+            const bool on = day::truthy(mirror, false);
+            live_->set_mirror(on);
+            Value change = Value::make_object(), live = Value::make_object(), merged;
+            live.set("mirror", Value::make_bool(on));
+            change.set("live", std::move(live));
+            std::string why;
+            device_.settings.update(change, merged, why);
+        }
+        if (day::truthy(data.find("recentre"), false)) live_->recentre();
+        if (const Value* frame = data.find("frame")) {
+            double width = 0, height = 0;
+            mocap::Controls controls;
+            std::string why;
+            if (mocap::picture_size(data, width, height, why) && mocap::phone_frame_controls(*frame, width, height, 0, controls, why) &&
+                !live_->frame(controls, "browser"))
+                return false;   // something else is copied now
+        }
+        const double t = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        if (t - *told > 0.5) {
+            *told = t;
+            reply = json::dump(live_->status());
+        }
+        return true;
+    };
+    out.socket->closed = [this] { live_->end("browser"); };
+    return out;
+}
+
+bool Web::can_make(const Value& entry) {
+    StageLink* link = device_.stage();
+    const auto have = link ? link->controls() : std::set<std::string>{};
+    if (have.empty()) return true;
+    for (const Value& need : entry["needs"].items()) {
+        bool any = false;
+        const std::string& n = need.string();
+        for (size_t at = 0; at <= n.size();) {
+            size_t bar = n.find('|', at);
+            if (bar == std::string::npos) bar = n.size();
+            any = any || have.count(n.substr(at, bar - at));
+            at = bar + 1;
+        }
+        if (!any) return false;
+    }
+    return true;
+}
+
+bool Web::try_on_screen(const Value& entry) {
+    StageLink* link = device_.stage();
+    Value checked;
+    std::string problem;
+    if (device_.active_id().empty() || !link || !motions::clean(motions::kTry, entry, checked, problem)) return false;
+    if (!link->define(std::string(motions::kTry), checked)) return false;
+    link->send("{\"gesture\":" + json::quote(motions::kTry) + "}");
+    return true;
+}
+
 HttpResponse Web::phone(const HttpRequest& r, const std::vector<std::string>& p) {
     const std::string& m = r.method;
     std::string why;
@@ -431,6 +571,7 @@ HttpResponse Web::phone(const HttpRequest& r, const std::vector<std::string>& p)
         return file;
     }
     if (p.size() != 3) return text(404, "not found");
+    if (m == "GET" && p[2] == "live") return live_socket(r, p[1]);
     std::lock_guard lock(record_mutex_);
     bool locked = false;
     mocap::Recorder::Session* session = recorder_.find(p[1], now(), why, locked);
@@ -462,32 +603,6 @@ HttpResponse Web::phone(const HttpRequest& r, const std::vector<std::string>& p)
     if (!body.is_object()) return text(400, "send an object");
     const bool mirror = day::truthy(body.find("mirror"), false);
     StageLink* link = device_.stage();
-    // Whether the character on the screen has the controls the clip needs (true when not known).
-    const auto can_make = [&](const Value& entry) {
-        const auto have = link ? link->controls() : std::set<std::string>{};
-        if (have.empty()) return true;
-        for (const Value& need : entry["needs"].items()) {
-            bool any = false;
-            const std::string& n = need.string();
-            for (size_t at = 0; at <= n.size();) {
-                size_t bar = n.find('|', at);
-                if (bar == std::string::npos) bar = n.size();
-                any = any || have.count(n.substr(at, bar - at));
-                at = bar + 1;
-            }
-            if (!any) return false;
-        }
-        return true;
-    };
-    // Play a clip on the screen without keeping it; false when no character is on it.
-    const auto try_on_screen = [&](const Value& entry) {
-        Value checked;
-        std::string problem;
-        if (cid.empty() || !link || !motions::clean(motions::kTry, entry, checked, problem)) return false;
-        if (!link->define(std::string(motions::kTry), checked)) return false;
-        link->send("{\"gesture\":" + json::quote(motions::kTry) + "}");
-        return true;
-    };
     Value v = ok();
     if (p[2] == "motion") {
         // The landmarks of a filmed gesture: made into a clip, played on the screen at once.
@@ -731,6 +846,104 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
         }
         record_changed();
         return reply(recording(&session));
+    }
+
+    // ----- "Copy me": the character moves as a person does, live (Standard's routes and words)
+    if (is({"api", "live"}) && m == "GET") return reply(live_status());
+    if (is({"api", "live"}) && m == "PUT") {
+        // The live camera on or off, and how the character copies (like a mirror; an app's nods flipped).
+        Value sent;
+        if (!json::parse(r.body, sent) || !sent.is_object()) return text(400, "send camera, mirror or flip");
+        Value changes = Value::make_object(), change = Value::make_object(), merged;
+        for (const char* k : {"camera", "mirror", "flip"})
+            if (const Value* v = sent.find(k)) changes.set(k, *v);
+        change.set("live", changes);
+        std::string problem;
+        if (!device_.settings.update(change, merged, problem)) return text(400, problem);
+        if (const Value* mirror = changes.find("mirror")) live_->set_mirror(day::truthy(mirror, false));
+        if (const Value* flip = changes.find("flip")) live_->set_flip(day::truthy(flip, false));
+        if (const Value* camera = changes.find("camera"); camera && camera->is_bool() && camera->boolean()) {
+            // The live camera needs the device's own HTTPS (Standard's tls.py), which Lite does not offer yet.
+            tls_error_ = "this device does not offer the live camera";
+            Value off = Value::make_object(), group = Value::make_object();
+            group.set("camera", Value::make_bool(false));
+            off.set("live", std::move(group));
+            device_.settings.update(off, merged, problem);
+            return text(503, "the live camera could not start: " + tls_error_);
+        }
+        live_changed();
+        return reply(live_status());
+    }
+    if (is({"api", "live", "app"}) && m == "POST") {
+        // Connect to a face-tracking app on the owner's phone, and copy its face.
+        Value sent;
+        if (!json::parse(r.body, sent) || !sent.is_object()) return text(400, "send the app and the phone's address");
+        const Value* given = sent.find("app");
+        const std::string app = !given ? "vts" : given->is_string() ? given->string() : json::dump(*given);
+        const Value* typed = sent.find("address");
+        const std::string text_given = !typed || !day::truthy(typed, false) ? "" : typed->is_string() ? typed->string() : json::dump(*typed);
+        std::string address, problem;
+        if (!phone_apps::phone_address(text_given, address, problem)) return text(400, problem);
+        if (phone_apps::app_label(app).empty()) return text(400, "the app is VTube Studio (or MeowFace) or iFacialMocap");
+        stop_app();
+        Value change = Value::make_object(), group = Value::make_object(), merged;
+        group.set("app", Value::make_string(app));
+        group.set("app_address", Value::make_string(address));
+        change.set("live", std::move(group));
+        if (!device_.settings.update(change, merged, problem)) return text(400, problem);
+        auto link = phone_apps::AppLink::start(app, address, [this](const mocap::Controls& c) { live_->frame(c, "app"); }, problem,
+                                               device_.app_port, device_.phone_port);
+        if (!link) {
+            {
+                std::lock_guard lock(app_mutex_);
+                app_error_ = problem;
+            }
+            return text(503, problem);
+        }
+        {
+            std::lock_guard lock(app_mutex_);
+            app_link_ = std::move(link);
+            app_error_.clear();
+        }
+        const Value settings = merged["live"];
+        live_->begin("app", phone_apps::app_label(app), day::truthy(settings.find("mirror"), true),
+                     day::truthy(settings.find("flip"), false));
+        return reply(live_status());
+    }
+    if (is({"api", "live", "app"}) && m == "DELETE") {
+        stop_app();
+        return reply(live_status());
+    }
+    if (is({"api", "live", "recentre"}) && m == "POST") {
+        live_->recentre();
+        return reply(live_status());
+    }
+    if (is({"api", "live", "record"}) && m == "POST") {
+        // Record what the character copies, up to 20 seconds, as a gesture for the editor.
+        Value sent;
+        json::parse(r.body, sent);
+        const Value* action = sent.is_object() ? sent.find("action") : nullptr;
+        const std::string what = action && action->is_string() ? action->string() : "";
+        std::string problem;
+        if (what == "start") {
+            if (!live_->start_recording(problem)) return text(400, problem);
+            return reply(live_status());
+        }
+        if (what != "stop") return text(400, "start or stop");
+        mocap::Tracks tracks;
+        if (!live_->stop_recording(tracks, problem)) return text(400, problem);
+        const Value entry = mocap::entry(tracks);
+        try_on_screen(entry);
+        Value moves = Value::make_array();
+        for (const auto& w : mocap::describe(tracks)) moves.push(Value::make_string(w));
+        double seconds = 0;
+        for (const auto& [name, keys] : tracks) seconds = std::max(seconds, keys.back().first);
+        Value v = Value::make_object();
+        v.set("entry", entry);
+        v.set("moves", std::move(moves));
+        v.set("seconds", Value::make_number(seconds));
+        v.set("can", Value::make_bool(can_make(entry)));
+        return reply(v);
     }
 
     // ----- the Animation tab: what the character is doing, and the gesture editor (Standard's routes and words)

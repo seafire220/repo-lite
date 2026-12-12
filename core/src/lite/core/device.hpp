@@ -158,6 +158,8 @@ public:
     // The device's address on the home network, for the links a phone opens (the board's Wi-Fi address; none known
     // on a computer unless told).
     std::function<std::string()> lan_address;
+    // The UDP ports for a face-tracking app (Copy me): -1 for the app's own (tests choose others).
+    int app_port = -1, phone_port = -1;
     void use_custom_motions();
     // Tell the stage the local time of day (the character is sleepy at night): when it starts, and every ten minutes
     // on the day's thread (Standard's tell_the_time).

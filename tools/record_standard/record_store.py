@@ -6,9 +6,8 @@ against.
 MAIN is a checkout of the main project (seafire220/repo), normally at the commit in shared/SOURCE. Its
 core/companion/store.py is given changes one after another (good ones and ones it refuses), in a fresh folder:
 each change's verdict (its words when refused), and the groups it changed as they then are; then keys set, refused,
-shown only as set or not, and taken out of text. Lite has fewer settings than Standard (no 3D avatars or live
-tracking: "character_format" and "live" are Standard's alone), and a different voice to start with, so only what
-both have is recorded. The result goes to fixtures/store.json. With --check, nothing is written: it fails if the
+shown only as set or not, and taken out of text. Lite has fewer settings than Standard (no 3D avatars:
+"character_format" is Standard's alone), and a different voice to start with, so only what both have is recorded. The result goes to fixtures/store.json. With --check, nothing is written: it fails if the
 recording is not what MAIN's store gives now.
 """
 import json
@@ -89,6 +88,15 @@ CHANGES = [
     {"listening": {"mode": "push", "end_silence": 1.2}},
     {"conversation": {"history_turns": 20}},
     {"active_character": "test-character"},
+    {"live": {"camera": True}},
+    {"live": {"camera": "yes"}},
+    {"live": {"mirror": False, "flip": True}},
+    {"live": {"flip": None}},
+    {"live": {"app": "ifm", "app_address": "192.168.1.40"}},
+    {"live": {"app": "zoom"}},
+    {"live": {"app_address": 5}},
+    {"live": {"app_address": "x" * 65}},
+    {"live": {"app_address": "ü" * 64}},
 ]
 
 KEYS = [("openai", "sk-test-not-real-0123456789"), ("groq", "  gsk_test_not_real_abcdef  "), ("nope", "x"),

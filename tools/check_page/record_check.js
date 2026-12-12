@@ -4,14 +4,20 @@
 // in the phone's browser, sends it, and keeps the gesture; the settings page follows each step. The page check
 // (check.js) does the same without MediaPipe, sending a recording of what it reads instead; this one needs the card's
 // mocap folder (tools/fetch_mocap_assets.py) and a video of a person moving (WebM: Playwright's Chromium has no H.264).
+// With --camera FILE.y4m, the same video is the phone's camera too, for Copy me with the live camera: the recorder
+// page's live mode reads it with MediaPipe and sends the movement over its WebSocket, and the character copies it
+// (the camera's page needs a secure context: this computer's own address is one).
 // Against lite-host serve --stand-in, on a computer only (not in CI: 25 MB of MediaPipe and a video).
 //
-//   node tools/check_page/record_check.js http://127.0.0.1:8087 fixtures/characters/good.char VIDEO OUT_DIR [NAME]
+//   node tools/check_page/record_check.js http://127.0.0.1:8087 fixtures/characters/good.char VIDEO OUT_DIR [NAME] [--camera FILE.y4m]
 const { chromium, devices } = require("playwright");
-const [base, charFile, video, shots] = process.argv.slice(2);
-const who = process.argv[6] || "Test Character";
+const args = process.argv.slice(2);
+const cameraAt = args.indexOf("--camera"), camera = cameraAt >= 0 ? args.splice(cameraAt, 2)[1] : null;
+const [base, charFile, video, shots] = args;
+const who = args[4] || "Test Character";
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(camera ? { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
+                                                          "--use-file-for-fake-video-capture=" + camera] } : {});
   const problems = [];
   const page = await browser.newPage({ viewport: { width: 900, height: 1000 } });
   page.on("pageerror", (e) => problems.push("settings page error: " + e.message));
@@ -72,6 +78,29 @@ const who = process.argv[6] || "Test Character";
     console.log("step: in the gesture editor: " + JSON.stringify({ origin: kept.origin, words: kept.words, needs: kept.needs, tracks: Object.keys(kept.tracks) }));
     await page.screenshot({ path: shots + "/settings-kept.png", fullPage: true });
     await phone.close();
+    if (camera) {
+      // Copy me with the live camera: the recorder page's own camera, read by MediaPipe on the phone, sent live.
+      const live = await browser.newContext({ ...devices["Pixel 7"], permissions: ["camera"] });
+      const l = await live.newPage();
+      l.on("pageerror", (e) => problems.push("live camera page error: " + e.message));
+      l.on("console", (m) => { if (m.type() === "error" && !m.text().startsWith("INFO:")) problems.push("live camera console: " + m.text()); });
+      await l.goto(link);
+      await l.waitForSelector("#live:not([hidden])");
+      await l.click("#btn-cam");
+      await l.waitForSelector("#cam-tools:not([hidden])", { timeout: 180000 });
+      await l.click("#btn-copy");
+      await expectText(l, "#btn-copy", "Stop copying me");
+      await expectText(l, "#cam-note", "The character is copying you (", 60000);
+      console.log("step: the phone says: " + (await l.textContent("#cam-note")));
+      await expectText(page, "#live-status", "The character is copying you, from the phone's live camera (", 30000);
+      console.log("step: the settings page says: " + (await page.textContent("#live-status")));
+      await l.screenshot({ path: shots + "/phone-live.png" });
+      await l.click("#btn-copy");
+      await expectText(l, "#btn-copy", "Copy me on the screen");
+      await page.waitForFunction(() => document.querySelector("#live-tools").hidden, null, { timeout: 30000 });
+      console.log("step: stopped copying; the character has its controls back");
+      await live.close();
+    }
   } catch (err) {
     problems.push("FAILED: " + err.message);
   }

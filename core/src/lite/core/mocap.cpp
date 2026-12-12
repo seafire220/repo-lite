@@ -37,10 +37,6 @@ constexpr double kNeutral = 0.3;     // seconds at the start that give the perso
 constexpr double kVisible = 0.5;     // how sure the body model must be that a joint is in the picture
 constexpr double kRadToDeg = 180.0 / std::numbers::pi;   // Python's math.degrees
 
-bool one_sided(std::string_view name) {
-    return name == "mouth_open" || name == "blink" || name == "eye_smile" || name == "cheek";
-}
-
 double clamp(double x, double lo = -1.2, double hi = 1.2) { return std::max(lo, std::min(hi, x)); }
 
 // Python's round(x, 3): the nearest thousandth, decided on the number's exact value (as printf does).
@@ -65,7 +61,7 @@ Controls head_controls(const std::map<int, Point>& face) {
     return {{"head_yaw", 2.0 * yaw}, {"head_pitch", -5.0 * pitch}, {"head_roll", roll / 20.0}};
 }
 
-Controls face_controls(const std::map<std::string, double>& blend) {
+Controls face_from_blend(const std::map<std::string, double>& blend) {
     const auto b = [&](const char* name) {
         const auto it = blend.find(name);
         return it == blend.end() ? 0.0 : it->second;
@@ -121,29 +117,10 @@ Controls body_controls(const Joints& pose) {
     return out;
 }
 
-// The 1-euro filter (Casiez, Roussel and Vogel, 2012): smooths jitter, keeps quick moves quick.
-struct OneEuro {
-    double min_cutoff = 1.0, beta = 0.5, d_cutoff = 1.0;
-    std::optional<double> x;
-    double dx = 0;
-    static double alpha(double cutoff, double dt) {
-        const double tau = 1.0 / (2 * std::numbers::pi * cutoff);
-        return 1.0 / (1.0 + tau / dt);
-    }
-    double operator()(double value, double dt) {
-        if (!x) {
-            x = value;
-            dx = 0.0;
-            return value;
-        }
-        const double d = (value - *x) / dt;
-        double a = alpha(d_cutoff, dt);
-        dx += a * (d - dx);
-        a = alpha(min_cutoff + beta * std::abs(dx), dt);
-        *x += a * (value - *x);
-        return *x;
-    }
-};
+double one_euro_alpha(double cutoff, double dt) {
+    const double tau = 1.0 / (2 * std::numbers::pi * cutoff);
+    return 1.0 / (1.0 + tau / dt);
+}
 
 // Missing readings filled in from their neighbours; none when none were read.
 std::optional<std::vector<double>> fill(const std::vector<std::optional<double>>& values) {
@@ -184,6 +161,35 @@ bool number(const Value* v, double low, double high, const char* low_text, const
 
 }  // namespace
 
+bool one_sided(std::string_view name) {
+    return name == "mouth_open" || name == "blink" || name == "eye_smile" || name == "cheek";
+}
+
+Controls face_controls(const std::map<std::string, double>& blend) { return face_from_blend(blend); }
+
+bool mirror_sign(std::string_view name) {
+    return name == "head_yaw" || name == "head_roll" || name == "gaze_x" || name == "body_yaw" || name == "body_roll";
+}
+
+std::string mirror_name(const std::string& name) {
+    return name == "arm_left" ? "arm_right" : name == "arm_right" ? "arm_left"
+         : name == "arm_left_b" ? "arm_right_b" : name == "arm_right_b" ? "arm_left_b" : name;
+}
+
+double OneEuro::operator()(double value, double dt) {
+    if (!x) {
+        x = value;
+        dx = 0.0;
+        return value;
+    }
+    const double d = (value - *x) / dt;
+    double a = one_euro_alpha(d_cutoff, dt);
+    dx += a * (d - dx);
+    a = one_euro_alpha(min_cutoff + beta * std::abs(dx), dt);
+    *x += a * (value - *x);
+    return *x;
+}
+
 json::Value layout() {
     Value out = Value::make_object();
     Value face = Value::make_array(), blend = Value::make_array(), pose = Value::make_array();
@@ -201,7 +207,7 @@ Controls frame_controls(const std::map<int, Point>* face, const std::map<std::st
     Controls controls;
     if (face && !face->empty()) controls.merge(head_controls(*face));
     if (blend && !blend->empty())
-        for (auto& [k, v] : face_controls(*blend)) controls[k] = v;
+        for (auto& [k, v] : face_from_blend(*blend)) controls[k] = v;
     if (pose && !pose->empty()) {
         // The arms count only when the body model is sure they are in the picture; the shoulders whenever found.
         Joints seen;
@@ -298,10 +304,9 @@ Tracks mirror_tracks(const Tracks& tracks) {
     Tracks out;
     for (const auto& [name, keys] : tracks) {
         Keys k = keys;
-        if (name == "head_yaw" || name == "head_roll" || name == "gaze_x" || name == "body_yaw" || name == "body_roll")
+        if (mirror_sign(name))
             for (auto& [t, v] : k) v = -v;
-        std::string to = name == "arm_left" ? "arm_right" : name == "arm_right" ? "arm_left"
-                       : name == "arm_left_b" ? "arm_right_b" : name == "arm_right_b" ? "arm_left_b" : name;
+        std::string to = mirror_name(name);
         // As a Python dictionary: a name given again keeps its place.
         const auto found = std::find_if(out.begin(), out.end(), [&](const auto& t) { return t.first == to; });
         if (found != out.end()) found->second = std::move(k);
@@ -354,59 +359,69 @@ json::Value entry_for(const Tracks& tracks, std::string_view kind, std::string_v
 
 // ----- a recording from a phone
 
+bool picture_size(const json::Value& body, double& width, double& height, std::string& why) {
+    return number(body.find("width"), 16, 8192, "16", "8192", "width", width, why) &&
+           number(body.find("height"), 16, 8192, "16", "8192", "height", height, why);
+}
+
+bool phone_frame_controls(const json::Value& f, double width, double height, size_t i, Controls& out, std::string& why) {
+    const std::string at = "frame " + std::to_string(i);
+    if (!f.is_object()) return why = at + " is not an object", false;
+    std::optional<std::map<int, Point>> face;
+    std::optional<std::map<std::string, double>> blend;
+    std::optional<std::map<std::string, std::array<double, 4>>> pose;
+    if (const Value* points = f.find("face"); points && !points->is_null()) {
+        if (!points->is_array() || points->size() != kFacePoints.size()) return why = at + ": the face needs 6 points", false;
+        face.emplace();
+        for (size_t k = 0; k < kFacePoints.size(); ++k) {
+            const Value& p = (*points)[k];
+            if (!p.is_array() || p.size() != 2) return why = at + ": a face point is [x, y]", false;
+            double x = 0, y = 0;
+            if (!number(&p[0], -2, 3, "-2", "3", "x", x, why) || !number(&p[1], -2, 3, "-2", "3", "y", y, why)) return false;
+            (*face)[kFacePoints[k]] = {x * width, y * height};
+        }
+    }
+    if (const Value* scores = f.find("blend"); scores && !scores->is_null()) {
+        if (!scores->is_array() || scores->size() != kBlendshapes.size())
+            return why = at + ": the face needs 22 expression scores", false;
+        blend.emplace();
+        for (size_t k = 0; k < kBlendshapes.size(); ++k) {
+            double v = 0;
+            if (!number(&(*scores)[k], 0, 1, "0", "1", "an expression score", v, why)) return false;
+            (*blend)[kBlendshapes[k]] = v;
+        }
+    }
+    if (const Value* points = f.find("pose"); points && !points->is_null()) {
+        if (!points->is_array() || points->size() != kPose.size()) return why = at + ": the body needs 9 points", false;
+        pose.emplace();
+        for (size_t k = 0; k < kPose.size(); ++k) {
+            const Value& p = (*points)[k];
+            if (!p.is_array() || p.size() != 4) return why = at + ": a body point is [x, y, z, visibility]", false;
+            double x = 0, y = 0, z = 0, seen = 0;
+            if (!number(&p[0], -2, 3, "-2", "3", "x", x, why) || !number(&p[1], -2, 3, "-2", "3", "y", y, why) ||
+                !number(&p[2], -5, 5, "-5", "5", "z", z, why) || !number(&p[3], 0, 1, "0", "1", "visibility", seen, why))
+                return false;
+            (*pose)[kPose[k].first] = {x * width, y * height, z * width, seen};
+        }
+    }
+    out = frame_controls(face ? &*face : nullptr, blend ? &*blend : nullptr, pose ? &*pose : nullptr);
+    return true;
+}
+
 bool frames_from_payload(const json::Value& body, std::vector<Controls>& frames, double& fps, std::string& why) {
     frames.clear();
     if (!body.is_object()) return why = "send the landmarks as an object", false;
     double width = 0, height = 0;
     if (!number(body.find("fps"), 2.0, 30.0, "2.0", "30.0", "fps", fps, why)) return false;
-    if (!number(body.find("width"), 16, 8192, "16", "8192", "width", width, why)) return false;
-    if (!number(body.find("height"), 16, 8192, "16", "8192", "height", height, why)) return false;
+    if (!picture_size(body, width, height, why)) return false;
     const Value* raw = body.find("frames");
     if (!raw || !raw->is_array() || raw->size() < 2) return why = "send the landmarks of at least two frames", false;
     if (raw->size() > kMaxFrames || static_cast<double>(raw->size() - 1) / fps > kMaxSeconds + 0.5)
         return why = "a gesture can be 20 seconds at most", false;
     for (size_t i = 0; i < raw->size(); ++i) {
-        const Value& f = (*raw)[i];
-        const std::string at = "frame " + std::to_string(i);
-        if (!f.is_object()) return why = at + " is not an object", false;
-        std::optional<std::map<int, Point>> face;
-        std::optional<std::map<std::string, double>> blend;
-        std::optional<std::map<std::string, std::array<double, 4>>> pose;
-        if (const Value* points = f.find("face"); points && !points->is_null()) {
-            if (!points->is_array() || points->size() != kFacePoints.size()) return why = at + ": the face needs 6 points", false;
-            face.emplace();
-            for (size_t k = 0; k < kFacePoints.size(); ++k) {
-                const Value& p = (*points)[k];
-                if (!p.is_array() || p.size() != 2) return why = at + ": a face point is [x, y]", false;
-                double x = 0, y = 0;
-                if (!number(&p[0], -2, 3, "-2", "3", "x", x, why) || !number(&p[1], -2, 3, "-2", "3", "y", y, why)) return false;
-                (*face)[kFacePoints[k]] = {x * width, y * height};
-            }
-        }
-        if (const Value* scores = f.find("blend"); scores && !scores->is_null()) {
-            if (!scores->is_array() || scores->size() != kBlendshapes.size())
-                return why = at + ": the face needs 22 expression scores", false;
-            blend.emplace();
-            for (size_t k = 0; k < kBlendshapes.size(); ++k) {
-                double v = 0;
-                if (!number(&(*scores)[k], 0, 1, "0", "1", "an expression score", v, why)) return false;
-                (*blend)[kBlendshapes[k]] = v;
-            }
-        }
-        if (const Value* points = f.find("pose"); points && !points->is_null()) {
-            if (!points->is_array() || points->size() != kPose.size()) return why = at + ": the body needs 9 points", false;
-            pose.emplace();
-            for (size_t k = 0; k < kPose.size(); ++k) {
-                const Value& p = (*points)[k];
-                if (!p.is_array() || p.size() != 4) return why = at + ": a body point is [x, y, z, visibility]", false;
-                double x = 0, y = 0, z = 0, seen = 0;
-                if (!number(&p[0], -2, 3, "-2", "3", "x", x, why) || !number(&p[1], -2, 3, "-2", "3", "y", y, why) ||
-                    !number(&p[2], -5, 5, "-5", "5", "z", z, why) || !number(&p[3], 0, 1, "0", "1", "visibility", seen, why))
-                    return false;
-                (*pose)[kPose[k].first] = {x * width, y * height, z * width, seen};
-            }
-        }
-        frames.push_back(frame_controls(face ? &*face : nullptr, blend ? &*blend : nullptr, pose ? &*pose : nullptr));
+        Controls c;
+        if (!phone_frame_controls((*raw)[i], width, height, i, c, why)) return false;
+        frames.push_back(std::move(c));
     }
     return true;
 }

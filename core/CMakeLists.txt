@@ -11,12 +11,14 @@ add_library(lite_core STATIC
   src/lite/core/files.cpp
   src/lite/core/listen.cpp
   src/lite/core/listening.cpp
+  src/lite/core/live_motion.cpp
   src/lite/core/llm.cpp
   src/lite/core/memory.cpp
   src/lite/core/mocap.cpp
   src/lite/core/motions.cpp
   src/lite/core/onboard.cpp
   src/lite/core/overlays.cpp
+  src/lite/core/phone_apps.cpp
   src/lite/core/persona.cpp
   src/lite/core/planner.cpp
   src/lite/core/net.cpp

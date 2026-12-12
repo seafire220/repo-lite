@@ -40,6 +40,7 @@ const char* const kDefaults = R"({
  "wake_word": {"on": false, "phrase": "", "sensitivity": "normal"},
  "touch": {"character_touch": true, "spoken_reactions": true, "reaction_cooldown": 25, "effects": true, "sounds": true,
            "auto_hide": 8, "rotation": 0},
+ "live": {"camera": false, "app": "vts", "app_address": "", "mirror": true, "flip": false},
  "background": {"choice": "auto", "dim": 0.0, "parallax": true, "every": 10},
  "owner": {"name": "", "birthday": ""},
  "weather": {"provider": "", "place": {}, "units": "auto"},
@@ -177,7 +178,8 @@ bool Settings::update(const Value& changes_in, Value& merged, std::string& why) 
     // Switches true or false, hours 0 to 23, choices from their lists.
     const std::pair<const char*, const char*> switches[] = {
         {"captions", "on"}, {"captions", "heard"}, {"microphone", "muted"}, {"screen", "sleep"}, {"family_safe", "on"},
-        {"wake_word", "on"}, {"background", "parallax"}, {"speak_first", "morning"}, {"alarms", "repeat"},
+        {"wake_word", "on"}, {"live", "camera"}, {"live", "mirror"}, {"live", "flip"}, {"background", "parallax"},
+        {"speak_first", "morning"}, {"alarms", "repeat"},
         {"special_days", "on"}, {"special_days", "holidays"}, {"special_days", "festive"}, {"clock", "weather"},
         {"touch", "enabled"}, {"touch", "character_touch"}, {"touch", "spoken_reactions"}, {"touch", "effects"},
         {"touch", "sounds"}};
@@ -200,6 +202,11 @@ bool Settings::update(const Value& changes_in, Value& merged, std::string& why) 
             for (char c : picked->string()) ok = ok && ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_');
         if (!ok) return fail(why, "background.choice must be the name of a background");
     }
+    // Copying a person live: the face-tracking app, and the phone it is on.
+    if (!choice("live", "app", {"vts", "ifm"})) return false;
+    if (const Value* address = group("live").find("app_address");
+        address && !address->is_null() && (!address->is_string() || to_u32(address->string()).size() > 64))
+        return fail(why, "live.app_address must be the phone's address");
     if (!choice("captions", "size", {"normal", "large"}) || !choice("screen", "how", {"off", "dim"}) ||
         !choice("wake_word", "sensitivity", {"low", "normal", "high"}) || !number("screen", "sleep_from", 0, 23) ||
         !number("screen", "sleep_to", 0, 23) || !number("screen", "brightness", 10, 100))

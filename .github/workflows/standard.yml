@@ -79,6 +79,9 @@ jobs:
       - name: The phone recording's recording (what MediaPipe read made into gestures, refused, named)
         run: python tools/record_standard/record_mocap.py main-project --check
 
+      - name: Copy me's recording (addresses, the apps' packets, whole sessions of copying, step by step)
+        run: python tools/record_standard/record_live.py main-project --check
+
       - name: The wake word's recording (its words cleaned, the words listened for, what is said after them)
         run: python tools/record_standard/record_wakeword.py main-project --check
 
