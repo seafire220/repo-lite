@@ -39,7 +39,9 @@ TEST(live_the_named_controls_follow_the_person_and_the_rest_are_left_alone) {
     pose = run(live, 0.3f, rest);
     CHECK(std::abs(pose.head_yaw - 0.6f) < 0.01f);
     CHECK(std::abs(pose.smile - 0.8f) < 0.01f);
-    CHECK(pose.head_roll == 0.2f);   // a control it does not name keeps the character's own movement
+    // A control it does not name keeps the character's own movement (to a hair: a 32-bit build compares a literal at
+    // 80 bits).
+    CHECK(std::abs(pose.head_roll - 0.2f) < 1e-6f);
 }
 
 TEST(live_follows_updates_smoothly) {
@@ -61,7 +63,7 @@ TEST(live_gives_the_controls_back_when_updates_stop_or_it_is_told) {
     Live live;
     live.set({{key("head_yaw"), 0.7f}});
     CHECK(std::abs(run(live, 0.45f, rest).head_yaw - 0.7f) < 0.02f);   // half a second without an update is patience
-    CHECK(run(live, 0.9f, rest).head_yaw == -0.3f);                    // then the character has it back
+    CHECK(std::abs(run(live, 0.9f, rest).head_yaw + 0.3f) < 1e-6f);   // then the character has it back
     CHECK(!live.is_on());
     live.set({{key("head_yaw"), 0.7f}});
     run(live, 0.3f, rest);
@@ -69,7 +71,7 @@ TEST(live_gives_the_controls_back_when_updates_stop_or_it_is_told) {
     Controls pose = rest;
     live.apply(1.0f / 60.0f, pose);
     CHECK(pose.head_yaw > 0.5f);   // it eases back, not in one jump
-    CHECK(run(live, 0.5f, rest).head_yaw == -0.3f);
+    CHECK(std::abs(run(live, 0.5f, rest).head_yaw + 0.3f) < 1e-6f);
 }
 
 TEST(live_values_stay_in_range) {
@@ -82,7 +84,7 @@ TEST(live_values_stay_in_range) {
     pose = run(live, 0.5f, Controls{});
     const Controls none;
     bool all = true;
-    for (int k = 0; k < kKeys; ++k) all = all && control_slot(pose, k) == control_slot(const_cast<Controls&>(none), k);
+    for (int k = 0; k < kKeys; ++k) all = all && std::abs(control_slot(pose, k) - control_slot(const_cast<Controls&>(none), k)) < 1e-6f;
     CHECK(all);   // an empty update ends it
 }
 
