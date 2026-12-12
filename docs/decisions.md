@@ -245,3 +245,25 @@ those still hold here unless one of these says otherwise.
   browser (`tools/check_page/check.js`), and Copy me from Chromium's stand-in camera over a secure WebSocket with
   MediaPipe itself (`tools/check_page/record_check.js --camera ... --https`). On the board, built (the firmware's CI);
   it runs once the board serves the page (phase 2), and needs the clock set from the internet first.
+
+## L-014 — The free voice on the board (proposed: SVOX Pico, British English; the owner chooses by ear)
+
+- Date: 2026-12-12
+- Status: proposed. L-010 left the free voice open, to decide with the owner. The permissive candidates small enough
+  for the chip are now measured side by side (`tools/free_voice_check.py`; samples on a listening page for the
+  owner): CMU Flite 2.2's voices (BSD-style; kal, slt, rms, awb) and SVOX Pico (Apache-2.0; British and American
+  English), next to Standard's Kokoro voice, which cannot come (its English reader is espeak-ng, GPL, and the model
+  is far too large).
+- Measured, on the four test sentences (36 words) and a morning greeting: every candidate is as clear to the board's
+  own listening model as Kokoro (Kokoro 6 words wrong; Flite slt 2, rms 4, kal 6, awb 7; Pico British 4, American 6).
+  Processor time per second of speech here, about 25 times more on the board's core: Flite kal 1 ms, Pico 4 to 5 ms,
+  Flite slt, rms and awb 11 to 15 ms (so about 0.1 s of one core per second of speech for Pico on the chip, 0.3 s for
+  Flite's newer voices). Size with the engine: Pico 1.3 MB (British) or 1.7 MB (American); Flite about 5 MB.
+- Proposed: Pico, British English as the board's free voice: the lightest of the newer-style voices (it leaves the
+  other core to the character), small, Apache-2.0 (its language files come without the material they were made
+  from, which is why Debian files Pico as non-free; the licence allows shipping them). Flite's slt, the clearest to
+  the machine, if the owner prefers its sound. A machine's ear measures clarity only: the choice is made by
+  listening.
+- Then: the chosen engine goes into the firmware as the free choice, said through the same path as the voice
+  services (16-bit sound, the mouth moving with it), with its licence in `docs/05-licences.md`.
+

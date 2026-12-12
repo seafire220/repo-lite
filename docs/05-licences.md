@@ -40,6 +40,7 @@ owner's own work, but for the towns (GeoNames', above).
 |---|---|---|
 | stb_image, stb_image_write | MIT (or public domain) | `host/` (the Linux runner and tests) |
 | OpenSSL (libssl, libcrypto) | Apache-2.0 | `host/` (`lite-host serve`'s HTTPS for the live camera, and the certificate it makes; the board does the same with ESP-IDF's mbedTLS) |
+| CMU Flite and SVOX Pico (the `flite` and `pico2wave` commands) | BSD-style; Apache-2.0 | `tools/free_voice_check.py`, on a computer: the candidates for the board's free voice, measured (L-014); neither is in the firmware until one is chosen |
 | libcurl | curl's licence (MIT-style) | `host/` (`lite-host serve`'s way to the AI services on a computer; the board's own HTTP client does it there) |
 | Playwright and its Chromium | Apache-2.0, BSD-3-Clause | `tools/check_page/` (the settings page's check in a browser, on a computer and in CI) |
 | The test recordings (`fixtures/speech/`), spoken by the Kokoro voice | Apache-2.0 (the voice) | `tests/` only |
