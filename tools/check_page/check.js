@@ -1,6 +1,7 @@
 // The settings page in a browser, step by step as an owner uses it: set a password, add a character, write its
-// persona with the guided form, choose and test the AI services, talk, look at the memory, change the device's
-// settings, change the password, log out and in, and fit a phone's screen. Against lite-host serve --stand-in
+// persona with the guided form, choose and test the AI services, talk, look at the memory, set up the day (the
+// weather with its key and town, a wake-up, an alarm tried and stopped), change the device's settings, change the
+// password, log out and in, and fit a phone's screen. Against lite-host serve --stand-in
 // (docs/07, "Trying the settings page on a computer"); CI runs it (.github/workflows/page.yml).
 //
 //   node tools/check_page/check.js http://127.0.0.1:8085 fixtures/characters/good.char OUT_DIR [NAME] [SCALE]
@@ -18,7 +19,8 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   const step = (name) => console.log("step: " + name);
   // On a failure: what the page's messages said.
   globalThis.dump = async () => {
-    for (const id of ["device-msg", "mic-status", "mic-msg", "pw-msg", "login-error", "test-llm", "test-tts", "test-stt", "edit-msg", "mem-add-msg"])
+    for (const id of ["device-msg", "mic-status", "mic-msg", "pw-msg", "login-error", "test-llm", "test-tts", "test-stt", "edit-msg", "mem-add-msg",
+                      "day-msg", "day-weather-msg", "day-place", "day-next", "day-try-msg", "tz-device"])
       console.log("  #" + id + ": " + (await page.textContent("#" + id).catch(() => "?")));
     console.log(problems.join("\n"));
   };
@@ -95,6 +97,33 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await expectText("#mem-sessions", "A chat with the stand-in", 20000);
   await page.screenshot({ path: shots + "/5-memory.png", fullPage: true });
 
+  step("your day");
+  await page.click('#tabs button[data-tab="day"]');
+  await page.waitForSelector("#day-wakeups li");
+  await page.fill("#day-name", "Sam");
+  await page.selectOption("#day-bmonth", "03");
+  await page.fill("#day-bday", "14");
+  await page.selectOption("#day-wx-provider", "openweather");
+  await page.fill("#day-wx-key-input", "ow-stand-in-not-real-1234");
+  await page.click("#btn-day-wx-key");
+  await expectText("#day-wx-key", "Key saved");
+  await page.click("#btn-day-place");
+  await page.fill("#day-place-q", "perth");
+  await page.waitForSelector("#day-place-list li button");
+  await page.click("#day-place-list li button >> nth=0");
+  await expectText("#day-place", "Perth, Western Australia, Australia");
+  await page.click("#btn-day-add-wake");
+  await page.click("#btn-day-weather-check");
+  await expectText("#day-weather-msg", "The character would say: The weather in Perth", 20000);
+  await expectText("#day-next", "Next wake-up:");
+  if ((await page.content()).includes("ow-stand-in-not-real")) problems.push("the weather key is shown on the page");
+  await page.click("#btn-day-try-wake");
+  await page.waitForSelector("#day-ringing:not([hidden])", { timeout: 15000 });
+  await page.screenshot({ path: shots + "/6-day.png", fullPage: true });
+  await page.click("#btn-day-stop");
+  await page.waitForSelector("#day-ringing", { state: "hidden", timeout: 15000 });
+  await expectText("#log", "Wake-up:");
+
   step("the device");
   await page.click('#tabs button[data-tab="device"]');
   await page.check("#dev-family");
@@ -112,7 +141,7 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await expectText("#mic-status", "Off.");
   await page.click("#btn-mic");
   await expectText("#mic-status", "On.");
-  await page.screenshot({ path: shots + "/6-device.png", fullPage: true });
+  await page.screenshot({ path: shots + "/7-device.png", fullPage: true });
 
   step("password, log out, log in");
   await page.fill("#pw-old", "a long password");
@@ -133,7 +162,7 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await page.setViewportSize({ width: 390, height: 844 });
   const wide = await page.evaluate(() => document.documentElement.scrollWidth);
   if (wide > 390) problems.push("the page is wider than a phone: " + wide + "px");
-  await page.screenshot({ path: shots + "/7-phone.png" });
+  await page.screenshot({ path: shots + "/8-phone.png" });
 
   await browser.close();
   if (problems.length) { console.log("PROBLEMS:\n" + problems.join("\n")); process.exit(1); }

@@ -5,7 +5,7 @@ target_link_libraries(lite_host_support PUBLIC lite_stage)
 
 add_executable(lite-host lite_host.cpp converse.cpp serve.cpp)
 target_link_libraries(lite-host PRIVATE lite_host_support lite_core)
-target_compile_definitions(lite-host PRIVATE LITE_PAGE="${PROJECT_SOURCE_DIR}/core/page"
+target_compile_definitions(lite-host PRIVATE LITE_ROOT="${PROJECT_SOURCE_DIR}" LITE_PAGE="${PROJECT_SOURCE_DIR}/core/page"
                                              LITE_LICENCES="${PROJECT_SOURCE_DIR}/docs/05-licences.md")
 # libcurl, for lite-host serve's way to the AI services (computers only: never in the firmware, where the board's own
 # HTTP client carries the same requests). Without it, serve has only its stand-in for them.

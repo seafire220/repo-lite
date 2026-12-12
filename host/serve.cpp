@@ -25,6 +25,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -144,6 +145,22 @@ struct StandIn : core::Net {
             on_body(status, body);
             return {status, ""};
         };
+        if (r.url.find("api.openweathermap.org/data/2.5/weather") != std::string::npos ||
+            r.url.find("api.openweathermap.org/data/2.5/forecast") != std::string::npos) {
+            // A mild day, as OpenWeather answers: now, then every three hours for two days.
+            const long now = static_cast<long>(std::time(nullptr));
+            if (r.url.find("/weather?") != std::string::npos)
+                return whole(200, "{\"dt\":" + std::to_string(now - 300) +
+                                      ",\"weather\":[{\"id\":801,\"icon\":\"02d\"}],\"main\":{\"temp\":21.4}}");
+            std::string list;
+            for (int i = 1; i <= 16; ++i) {
+                const long t = now - now % 10800 + 10800L * i;
+                list += (i > 1 ? "," : "") + std::string("{\"dt\":") + std::to_string(t) + ",\"main\":{\"temp\":" +
+                        std::to_string(16 + (i % 4) * 2) + "},\"weather\":[{\"id\":" + (i % 5 == 0 ? "500" : "800") +
+                        ",\"icon\":\"01d\"}]}";
+            }
+            return whole(200, "{\"list\":[" + list + "]}");
+        }
         if (r.url.find("/models") != std::string::npos)
             return whole(200, "{\"data\":[{\"id\":\"stand-in-model\"},{\"id\":\"stand-in-model-mini\"}]}");
         if (r.url.find("/audio/transcriptions") != std::string::npos) return whole(200, "{\"text\":\"\"}");
@@ -180,7 +197,7 @@ struct StandIn : core::Net {
                 if (!on_body(200, sound.substr(at, 4800))) break;
             return {200, ""};
         }
-        return whole(501, "{\"error\":{\"message\":\"the stand-in only answers as OpenAI does: choose OpenAI on the page\"}}");
+        return whole(501, "{\"error\":{\"message\":\"the stand-in only answers as OpenAI and OpenWeather do: choose those on the page\"}}");
     }
 };
 
@@ -308,7 +325,14 @@ int serve(int argc, char** argv) {
     core::Speaker speaker(nullptr, core::kOutputLatency, true);   // in real time, heard by nobody
     core::StageLink stage([](const std::string&) { return true; });   // nothing drawn
     core::FileSecrets secrets(data + "/secrets.json");
-    core::Device device(core::Device::Parts{data, &secrets, &net, &speaker, &stage, nullptr});
+    // Standard's towns and the zone tables, as the firmware carries them built in.
+    std::string places, zone1970, zones;
+    lite::host::read_text(LITE_ROOT "/shared/core/companion/data/places.tsv.gz", places);
+    lite::host::read_text(LITE_ROOT "/third_party/tzdata/zone1970.tab", zone1970);
+    lite::host::read_text(LITE_ROOT "/third_party/tzdata/zone.tab", zones);
+    core::Device device(core::Device::Parts{data, &secrets, &net, &speaker, &stage, nullptr,
+                                            {reinterpret_cast<const uint8_t*>(places.data()), places.size()},
+                                            {zone1970, zones}, "lite"});
     core::Web web(device, data, [&](const std::string& name, std::string& body) {
         if (name == "licences.txt") return lite::host::read_text(licences, body);
         if (name != "index.html" && name != "app.js" && name != "style.css") return false;

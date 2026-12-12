@@ -48,3 +48,18 @@ summary { cursor: pointer; color: var(--muted); }
 [hidden] { display: none !important; }
 .sliders label { display: flex; align-items: center; gap: 0.6em; max-width: 32em; }
 .notice { background: var(--card); border: 1px solid var(--bad); border-radius: 10px; padding: 6px 10px; }
+.notice.ring { border-color: var(--accent); }
+.rows { list-style: none; padding: 0; margin: 6px 0; }
+.rows li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.rows li input[type=text] { flex: 1; min-width: 120px; }
+.days { display: inline-flex; gap: 2px; }
+.days label { display: inline-block; margin: 0; }
+.days input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.days span { display: inline-block; width: 30px; text-align: center; padding: 4px 0; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
+.days input:checked + span { background: var(--accent); color: #fff; border-color: var(--accent); }
+.days input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.date-row { margin: 10px 0; }
+.date-row input[type=number] { flex: 0 1 9em; }
+.choices { list-style: none; padding: 0; margin: 4px 0 8px; }
+.choices li { margin: 4px 0; }
+.choices button { text-align: left; }
