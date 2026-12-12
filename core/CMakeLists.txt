@@ -13,6 +13,7 @@ add_library(lite_core STATIC
   src/lite/core/llm.cpp
   src/lite/core/memory.cpp
   src/lite/core/onboard.cpp
+  src/lite/core/overlays.cpp
   src/lite/core/persona.cpp
   src/lite/core/planner.cpp
   src/lite/core/net.cpp

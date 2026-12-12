@@ -1,0 +1,475 @@
+[
+ {
+  "kind": "caption",
+  "text": "Good morning, Sam!",
+  "size": "normal",
+  "screen": [
+   1024,
+   600
+  ],
+  "page": 0,
+  "pages": 1,
+  "share": 1.0,
+  "file": "caption-short-1024x600-0.png"
+ },
+ {
+  "kind": "caption",
+  "text": "I was thinking about what you said yesterday, about the garden and the old apple tree by the fence. Shall we plan where the new beds go this weekend, before the rain comes back on Monday?",
+  "size": "normal",
+  "screen": [
+   1024,
+   600
+  ],
+  "page": 0,
+  "pages": 2,
+  "share": 0.726775956284153,
+  "file": "caption-long-1024x600-0.png"
+ },
+ {
+  "kind": "caption",
+  "text": "I was thinking about what you said yesterday, about the garden and the old apple tree by the fence. Shall we plan where the new beds go this weekend, before the rain comes back on Monday?",
+  "size": "normal",
+  "screen": [
+   1024,
+   600
+  ],
+  "page": 1,
+  "pages": 2,
+  "share": 0.273224043715847,
+  "file": "caption-long-1024x600-1.png"
+ },
+ {
+  "kind": "caption",
+  "text": "Supercalifragilisticexpialidociousnessly-wonderfully-marvellous, isn't it?",
+  "size": "normal",
+  "screen": [
+   1024,
+   600
+  ],
+  "page": 0,
+  "pages": 1,
+  "share": 1.0,
+  "file": "caption-word-1024x600-0.png"
+ },
+ {
+  "kind": "caption",
+  "text": "It's half past seven. Time to get up, sleepyhead!",
+  "size": "large",
+  "screen": [
+   1024,
+   600
+  ],
+  "page": 0,
+  "pages": 1,
+  "share": 1.0,
+  "file": "caption-large-1024x600-0.png"
+ },
+ {
+  "kind": "caption",
+  "text": "Crème brûlée in Zürich, señor — “fine”, naïve café…",
+  "size": "normal",
+  "screen": [
+   1024,
+   600
+  ],
+  "page": 0,
+  "pages": 1,
+  "share": 1.0,
+  "file": "caption-accents-1024x600-0.png"
+ },
+ {
+  "kind": "heard",
+  "text": "What's the weather like today?",
+  "screen": [
+   1024,
+   600
+  ],
+  "file": "heard-short-1024x600.png"
+ },
+ {
+  "kind": "heard",
+  "text": "Can you remind me to take the bins out tonight, and then tell me the weather for tomorrow morning, and also whether I need an umbrella for the walk to the station at eight?",
+  "screen": [
+   1024,
+   600
+  ],
+  "file": "heard-long-1024x600.png"
+ },
+ {
+  "kind": "hint",
+  "text": "Microphone off",
+  "screen": [
+   1024,
+   600
+  ],
+  "file": "hint-mute-1024x600.png"
+ },
+ {
+  "kind": "hint",
+  "text": "Keep holding to forget the Wi-Fi and the settings-page password",
+  "screen": [
+   1024,
+   600
+  ],
+  "file": "hint-long-1024x600.png"
+ },
+ {
+  "kind": "mic-off",
+  "screen": [
+   1024,
+   600
+  ],
+  "file": "mic-off-1024x600.png"
+ },
+ {
+  "kind": "clock",
+  "time": "7:05",
+  "suffix": "am",
+  "date": "Wed 9 Dec",
+  "glance": [
+   "partly",
+   21
+  ],
+  "screen": [
+   1024,
+   600
+  ],
+  "file": "clock-morning-1024x600.png"
+ },
+ {
+  "kind": "clock",
+  "time": "19:45",
+  "suffix": "",
+  "date": "Sat 31 Jan",
+  "glance": [
+   "rain-night",
+   -3
+  ],
+  "screen": [
+   1024,
+   600
+  ],
+  "file": "clock-evening-1024x600.png"
+ },
+ {
+  "kind": "clock",
+  "time": "12:00",
+  "suffix": "pm",
+  "date": "Mon 1 Jun",
+  "glance": null,
+  "screen": [
+   1024,
+   600
+  ],
+  "file": "clock-plain-1024x600.png"
+ },
+ {
+  "kind": "caption",
+  "text": "Good morning, Sam!",
+  "size": "normal",
+  "screen": [
+   600,
+   1024
+  ],
+  "page": 0,
+  "pages": 1,
+  "share": 1.0,
+  "file": "caption-short-600x1024-0.png"
+ },
+ {
+  "kind": "caption",
+  "text": "I was thinking about what you said yesterday, about the garden and the old apple tree by the fence. Shall we plan where the new beds go this weekend, before the rain comes back on Monday?",
+  "size": "normal",
+  "screen": [
+   600,
+   1024
+  ],
+  "page": 0,
+  "pages": 3,
+  "share": 0.4,
+  "file": "caption-long-600x1024-0.png"
+ },
+ {
+  "kind": "caption",
+  "text": "I was thinking about what you said yesterday, about the garden and the old apple tree by the fence. Shall we plan where the new beds go this weekend, before the rain comes back on Monday?",
+  "size": "normal",
+  "screen": [
+   600,
+   1024
+  ],
+  "page": 1,
+  "pages": 3,
+  "share": 0.35,
+  "file": "caption-long-600x1024-1.png"
+ },
+ {
+  "kind": "caption",
+  "text": "I was thinking about what you said yesterday, about the garden and the old apple tree by the fence. Shall we plan where the new beds go this weekend, before the rain comes back on Monday?",
+  "size": "normal",
+  "screen": [
+   600,
+   1024
+  ],
+  "page": 2,
+  "pages": 3,
+  "share": 0.25,
+  "file": "caption-long-600x1024-2.png"
+ },
+ {
+  "kind": "caption",
+  "text": "Supercalifragilisticexpialidociousnessly-wonderfully-marvellous, isn't it?",
+  "size": "normal",
+  "screen": [
+   600,
+   1024
+  ],
+  "page": 0,
+  "pages": 1,
+  "share": 1.0,
+  "file": "caption-word-600x1024-0.png"
+ },
+ {
+  "kind": "caption",
+  "text": "It's half past seven. Time to get up, sleepyhead!",
+  "size": "large",
+  "screen": [
+   600,
+   1024
+  ],
+  "page": 0,
+  "pages": 1,
+  "share": 1.0,
+  "file": "caption-large-600x1024-0.png"
+ },
+ {
+  "kind": "caption",
+  "text": "Crème brûlée in Zürich, señor — “fine”, naïve café…",
+  "size": "normal",
+  "screen": [
+   600,
+   1024
+  ],
+  "page": 0,
+  "pages": 1,
+  "share": 1.0,
+  "file": "caption-accents-600x1024-0.png"
+ },
+ {
+  "kind": "heard",
+  "text": "What's the weather like today?",
+  "screen": [
+   600,
+   1024
+  ],
+  "file": "heard-short-600x1024.png"
+ },
+ {
+  "kind": "heard",
+  "text": "Can you remind me to take the bins out tonight, and then tell me the weather for tomorrow morning, and also whether I need an umbrella for the walk to the station at eight?",
+  "screen": [
+   600,
+   1024
+  ],
+  "file": "heard-long-600x1024.png"
+ },
+ {
+  "kind": "hint",
+  "text": "Microphone off",
+  "screen": [
+   600,
+   1024
+  ],
+  "file": "hint-mute-600x1024.png"
+ },
+ {
+  "kind": "hint",
+  "text": "Keep holding to forget the Wi-Fi and the settings-page password",
+  "screen": [
+   600,
+   1024
+  ],
+  "file": "hint-long-600x1024.png"
+ },
+ {
+  "kind": "mic-off",
+  "screen": [
+   600,
+   1024
+  ],
+  "file": "mic-off-600x1024.png"
+ },
+ {
+  "kind": "clock",
+  "time": "7:05",
+  "suffix": "am",
+  "date": "Wed 9 Dec",
+  "glance": [
+   "partly",
+   21
+  ],
+  "screen": [
+   600,
+   1024
+  ],
+  "file": "clock-morning-600x1024.png"
+ },
+ {
+  "kind": "clock",
+  "time": "19:45",
+  "suffix": "",
+  "date": "Sat 31 Jan",
+  "glance": [
+   "rain-night",
+   -3
+  ],
+  "screen": [
+   600,
+   1024
+  ],
+  "file": "clock-evening-600x1024.png"
+ },
+ {
+  "kind": "clock",
+  "time": "12:00",
+  "suffix": "pm",
+  "date": "Mon 1 Jun",
+  "glance": null,
+  "screen": [
+   600,
+   1024
+  ],
+  "file": "clock-plain-600x1024.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "clear",
+  "size": 39,
+  "file": "icon-clear-39.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "clear",
+  "size": 96,
+  "file": "icon-clear-96.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "clear-night",
+  "size": 39,
+  "file": "icon-clear-night-39.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "clear-night",
+  "size": 96,
+  "file": "icon-clear-night-96.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "fair",
+  "size": 39,
+  "file": "icon-fair-39.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "fair",
+  "size": 96,
+  "file": "icon-fair-96.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "fair-night",
+  "size": 39,
+  "file": "icon-fair-night-39.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "fair-night",
+  "size": 96,
+  "file": "icon-fair-night-96.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "partly",
+  "size": 39,
+  "file": "icon-partly-39.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "partly",
+  "size": 96,
+  "file": "icon-partly-96.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "partly-night",
+  "size": 39,
+  "file": "icon-partly-night-39.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "partly-night",
+  "size": 96,
+  "file": "icon-partly-night-96.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "cloud",
+  "size": 39,
+  "file": "icon-cloud-39.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "cloud",
+  "size": 96,
+  "file": "icon-cloud-96.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "rain",
+  "size": 39,
+  "file": "icon-rain-39.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "rain",
+  "size": 96,
+  "file": "icon-rain-96.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "snow",
+  "size": 39,
+  "file": "icon-snow-39.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "snow",
+  "size": 96,
+  "file": "icon-snow-96.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "thunder",
+  "size": 39,
+  "file": "icon-thunder-39.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "thunder",
+  "size": 96,
+  "file": "icon-thunder-96.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "fog",
+  "size": 39,
+  "file": "icon-fog-39.png"
+ },
+ {
+  "kind": "icon",
+  "icon": "fog",
+  "size": 96,
+  "file": "icon-fog-96.png"
+ }
+]

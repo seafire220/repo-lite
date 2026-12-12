@@ -2,6 +2,7 @@
 add_library(lite_stage STATIC
   src/lite/backdrop.cpp
   src/lite/json.cpp
+  src/lite/paint.cpp
   src/lite/puppet.cpp
   src/lite/physics.cpp
   src/lite/raster.cpp
@@ -14,4 +15,5 @@ add_library(lite_stage STATIC
   src/lite/director/speech.cpp
 )
 target_include_directories(lite_stage PUBLIC src)
+target_link_libraries(lite_stage PRIVATE stb_truetype)
 target_compile_options(lite_stage PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)

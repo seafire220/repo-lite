@@ -4,5 +4,5 @@ file(GLOB STAGE_SOURCES ${ROOT}/stage/src/lite/*.cpp ${ROOT}/stage/src/lite/dire
 file(GLOB CORE_SOURCES ${ROOT}/core/src/lite/core/*.cpp)
 idf_component_register(SRCS ${STAGE_SOURCES} ${CORE_SOURCES}
                        INCLUDE_DIRS ${ROOT}/stage/src ${ROOT}/core/src
-                       PRIV_REQUIRES babytalk miniz pthread)
+                       PRIV_REQUIRES babytalk miniz stb_truetype pthread)
 target_compile_options(${COMPONENT_LIB} PRIVATE -std=gnu++20 -O2)
