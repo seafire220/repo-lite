@@ -27,7 +27,7 @@ constexpr const char* kSubject = "CN=Character device on your home network";
 std::string stamp(std::time_t t) {
     std::tm utc{};
     gmtime_r(&t, &utc);
-    char text[16];
+    char text[64];   // (room for any int, as the compiler cannot know the fields are small)
     std::snprintf(text, sizeof text, "%04d%02d%02d%02d%02d%02d", utc.tm_year + 1900, utc.tm_mon + 1, utc.tm_mday, utc.tm_hour,
                   utc.tm_min, utc.tm_sec);
     return text;
@@ -40,7 +40,7 @@ bool fresh_enough(const std::string& pem) {
     bool ok = mbedtls_x509_crt_parse(&crt, reinterpret_cast<const unsigned char*>(pem.c_str()), pem.size() + 1) == 0;
     if (ok) {
         const std::string until = stamp(std::time(nullptr) + static_cast<std::time_t>(kRenewWithin) * 86400);
-        char ends[16];
+        char ends[64];
         const mbedtls_x509_time& v = crt.valid_to;
         std::snprintf(ends, sizeof ends, "%04d%02d%02d%02d%02d%02d", v.year, v.mon, v.day, v.hour, v.min, v.sec);
         ok = std::string(ends) > until;
