@@ -167,6 +167,7 @@ function setStatus(s) {
   text($("btn-listen"), s.listening ? "Stop listening" : "Start listening");
   showMicrophone(s);
   if (s.version) text($("dev-version"), s.version);
+  if (s.backlight !== undefined) $("dev-brightness-row").hidden = !s.backlight;
   if (s.ringing) showRinging(s.ringing);
   if (s.providers) showSteps(s);
   if (s.timezone !== undefined) text($("tz-device"), s.timezone || "not set");
@@ -513,6 +514,15 @@ async function loadSettings() {
   $("dev-memory").checked = !!s.conversation.memory;
   $("dev-search").checked = s.conversation.web_search !== false;
   $("dev-gestures").checked = s.conversation.gestures !== false;
+  const captions = s.captions || {}, screen = s.screen || {};
+  $("dev-captions").checked = !!captions.on;
+  $("dev-captions-heard").checked = !!captions.heard;
+  $("dev-captions-size").value = captions.size || "normal";
+  $("dev-sleep").checked = !!screen.sleep;
+  $("dev-sleep-how").value = screen.how || "off";
+  $("dev-sleep-from").value = screen.sleep_from ?? 23;
+  $("dev-sleep-to").value = screen.sleep_to ?? 7;
+  $("dev-brightness").value = screen.brightness ?? 100;
   const first = s.speak_first || {};
   $("dev-speak-first").checked = !!first.on;
   $("dev-speak-after").value = String(first.after_hours || 3);
@@ -685,6 +695,10 @@ async function loadDay() {
   $("day-wx-provider").value = weather.provider || "";
   $("day-units").value = weather.units || "auto";
   $("day-morning").checked = (s.speak_first || {}).morning !== false;
+  const clockOpts = s.clock || {};
+  $("day-clock").value = clockOpts.show || "off";
+  $("day-hours").value = clockOpts.hours || "auto";
+  $("day-clock-weather").checked = clockOpts.weather !== false;
   day.place = undefined;
   $("day-place-find").hidden = true;
   $("day-repeat").checked = alarms.repeat !== false;
@@ -848,6 +862,7 @@ function dayChanges() {
       days: w.days || [0, 1, 2, 3, 4, 5, 6], label: (w.label || "").trim(), on: w.on !== false })) },
     special_days: { on: $("day-special").checked, holidays: $("day-holidays").checked, dates },
     speak_first: { morning: $("day-morning").checked },
+    clock: { show: $("day-clock").value, hours: $("day-hours").value, weather: $("day-clock-weather").checked },
   };
   if (day.place !== undefined) changes.weather.place = day.place;
   return changes;
@@ -934,6 +949,9 @@ $("btn-save-device").addEventListener("click", async () => {
                       gestures: $("dev-gestures").checked },
       speak_first: { on: $("dev-speak-first").checked, after_hours: Number($("dev-speak-after").value),
                      quiet_from: Number($("dev-quiet-from").value), quiet_to: Number($("dev-quiet-to").value) },
+      captions: { on: $("dev-captions").checked, heard: $("dev-captions-heard").checked, size: $("dev-captions-size").value },
+      screen: { sleep: $("dev-sleep").checked, how: $("dev-sleep-how").value, sleep_from: Number($("dev-sleep-from").value),
+                sleep_to: Number($("dev-sleep-to").value), brightness: Number($("dev-brightness").value) },
     });
     const family = $("dev-family").checked;
     if (family !== !!(state.settings.family_safe || {}).on) {

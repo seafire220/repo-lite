@@ -202,6 +202,13 @@
     <ul id="day-dates" class="rows"></ul>
     <p><button type="button" class="small secondary" id="btn-day-add-date">Add a day</button></p>
 
+    <h3>Clock</h3>
+    <label>A clock over the character, with the date <select id="day-clock"><option value="off">never</option>
+      <option value="idle">while nobody is talking</option><option value="always">all the time</option></select></label>
+    <label>…as <select id="day-hours"><option value="auto">the usual way here</option><option value="12">7:30 pm</option>
+      <option value="24">19:30</option></select></label>
+    <label><input type="checkbox" id="day-clock-weather"> …and the weather (when the weather is on)</label>
+
     <h3>Time zone</h3>
     <p>Alarms use the device's time zone: <strong id="tz-device">…</strong>.
        <button type="button" id="btn-tz" class="small">Use this phone's time zone (<span id="tz-phone"></span>)</button> <span id="tz-msg"></span></p>
@@ -300,6 +307,15 @@
       <input type="number" id="dev-quiet-from" min="0" max="23" step="1"> and <input type="number" id="dev-quiet-to" min="0" max="23" step="1"> o'clock</label>
     <label><input type="checkbox" id="dev-family"> Family-safe: every reply suitable for children, whatever the
       character's description says</label>
+    <label><input type="checkbox" id="dev-captions"> Captions: write what the character says on the screen</label>
+    <label><input type="checkbox" id="dev-captions-heard"> …and what it heard, at the top</label>
+    <label>Caption size <select id="dev-captions-size"><option value="normal">normal</option>
+      <option value="large">large</option></select></label>
+    <label><input type="checkbox" id="dev-sleep"> Screen at night: <select id="dev-sleep-how"><option value="off">dark</option>
+      <option value="dim">dim</option></select> from <input type="number" id="dev-sleep-from" min="0" max="23" step="1">
+      to <input type="number" id="dev-sleep-to" min="0" max="23" step="1"> o'clock while nobody is talking to it (the
+      button or an alarm lights it again)</label>
+    <label id="dev-brightness-row" hidden>Screen brightness <input type="range" id="dev-brightness" min="10" max="100" step="5"></label>
     <label id="dev-family-pw-row" hidden>To turn family-safe mode off, the settings-page password
       <input type="password" id="dev-family-pw" autocomplete="current-password"></label>
     <label><input type="checkbox" id="dev-search"> Allow web search (Claude searches by itself; other services need a free "Web search" key from tavily.com, under AI services → All saved keys)</label>

@@ -2,6 +2,7 @@
 add_library(lite_stage STATIC
   src/lite/backdrop.cpp
   src/lite/json.cpp
+  src/lite/overlay.cpp
   src/lite/paint.cpp
   src/lite/puppet.cpp
   src/lite/physics.cpp

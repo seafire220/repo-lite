@@ -375,11 +375,16 @@ int converse(int argc, char** argv) {
                 for (const Command& c : commands) stage.handle(c);
         }
         stage.tick(static_cast<float>(dt));
-        renderer.prepare(stage.pose(), Camera::fit(stage.view(), width, height), width, height);
         Surface s{picture.pixels.data(), width, height, width};
-        clear(s, background);
-        stage.backdrop().draw(s, 0, width, height);
-        renderer.draw(s, 0);
+        if (stage.dark()) {   // the screen dark at night: only what shows over the dark
+            clear(s, rgba(0, 0, 0));
+        } else {
+            renderer.prepare(stage.pose(), Camera::fit(stage.view(), width, height), width, height);
+            clear(s, background);
+            stage.backdrop().draw(s, 0, width, height);
+            renderer.draw(s, 0);
+        }
+        stage.overlays().draw(s, 0, width, height);
         // Behind time (a slow frame): the same picture for the frames missed, so the video keeps the clock's time.
         const int64_t due = static_cast<int64_t>(since(t0) / dt);
         do {

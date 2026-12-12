@@ -402,6 +402,8 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
         v.set("ringing", ringing);
         v.set("timezone", Value::make_string(device_.timezone()));
         v.set("can_set_timezone", Value::make_bool(true));
+        v.set("backlight", Value::make_bool(static_cast<bool>(device_.backlight)));   // a brightness to set (the board's)
+        v.set("screen", Value::make_string(device_.screen_mode()));
         return reply(v);
     }
     if (m == "GET" && is({"api", "events"})) {

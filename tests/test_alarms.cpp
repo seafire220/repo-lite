@@ -1,14 +1,17 @@
 // Timers, alarms and daily wake-ups (the device's part of core/src/lite/core/day.*, as Standard's device.py), with
 // stand-in services and the ringing's waits made short: asked for in a reply, kept across a restart, said by the
 // character in the model's words then in fixed lines, again until answered (by speaking, or the button), cancelled.
-// And speaking first: someone heard in the room, greeted with good morning or after a while apart, as Standard's.
+// And speaking first: someone heard in the room, greeted with good morning or after a while apart, as Standard's;
+// and the clock over the character, captions, and the screen asleep at night, as Standard's device.py shows them.
 #include <algorithm>
+#include <atomic>
 #include <filesystem>
 
 #include "check.hpp"
 #include "fakes.hpp"
 #include "image.hpp"
 #include "lite/core/device.hpp"
+#include "lite/core/overlays.hpp"
 #include "lite/json.hpp"
 
 using namespace fakes;
@@ -27,9 +30,19 @@ struct AlarmRig {
     std::mutex mutex;
     std::vector<std::pair<std::string, Value>> events;
     std::vector<std::string> prompts, spoken;
-    double now = 1796626800;   // Monday 7 December 2026, 07:00 UTC
+    std::atomic<double> now{1796626800};   // Monday 7 December 2026, 07:00 UTC (read by the device's threads)
 
-    explicit AlarmRig(const std::string& name, bool model = true) : folder(check::scratch(name)) {
+    // The pictures over the character, for the clock, captions and the screen at night: the fonts and the shelf.
+    std::vector<uint8_t> font, font_bold;
+    OverlayShelf shelf;
+    bool overlays = false;
+
+    explicit AlarmRig(const std::string& name, bool model = true, bool with_overlays = false)
+        : folder(check::scratch(name)), overlays(with_overlays) {
+        if (overlays) {
+            host::read_file(check::fixture("../third_party/dejavu/DejaVuSans.ttf"), font);
+            host::read_file(check::fixture("../third_party/dejavu/DejaVuSans-Bold.ttf"), font_bold);
+        }
         setenv("TZ", "UTC0", 1);
         tzset();
         std::filesystem::remove_all(folder);
@@ -72,8 +85,14 @@ struct AlarmRig {
     void open() {
         stage.set_send(lines.sender());
         secrets = std::make_unique<FileSecrets>(folder + "/secrets.json");
-        device = std::make_unique<Device>(Device::Parts{folder + "/data", secrets.get(), &net, &speaker, &stage, nullptr});
-        device->clock = [this] { return now; };
+        Device::Parts parts{folder + "/data", secrets.get(), &net, &speaker, &stage, nullptr};
+        if (overlays) {
+            parts.font = font;
+            parts.font_bold = font_bold;
+            parts.shelf = &shelf;
+        }
+        device = std::make_unique<Device>(std::move(parts));
+        device->clock = [this] { return now.load(); };
         device->ring_timing.again_timer = device->ring_timing.again_alarm = device->ring_timing.again_wake = 0.3;
         device->ring_timing.answer = 0.3;
         device->ring_timing.wait_quiet = 2;
@@ -293,5 +312,112 @@ TEST(alarms_speaking_first_greets_whoever_comes_back) {
     rig.device->someone_near();
     rig.device->wait();
     CHECK(rig.told().size() == 2);
+}
+
+namespace {
+
+// The overlay commands sent to the stage so far, for a slot (the picture's name, or "" for one that fades out).
+std::vector<std::string> overlay_lines(AlarmRig& rig, const std::string& slot) {
+    std::vector<std::string> out;
+    for (const auto& line : rig.lines.all()) {
+        Value v;
+        if (!json::parse(line, v) || !v.find("overlay") || v["overlay"]["slot"].string() != slot) continue;
+        out.push_back(v["overlay"]["image"].is_string() ? v["overlay"]["image"].string() : "");
+    }
+    return out;
+}
+
+void settle(AlarmRig& rig) {
+    rig.device->wait();
+    rig.device->overlays()->poke();
+    rig.device->overlays()->wait();
+}
+
+}  // namespace
+
+TEST(alarms_the_clock_captions_and_the_screen_at_night) {
+    AlarmRig rig("lite-alarms-overlays", true, true);
+    REQUIRE(rig.device->overlays());
+    rig.device->overlays()->set_time([&rig] { return rig.now.load(); });
+    std::string why;
+    Value change, merged;
+    rig.now = 1796637600;   // Monday 7 December 2026, 10:00 UTC
+    REQUIRE(json::parse("{\"clock\":{\"show\":\"idle\",\"hours\":\"24\"},\"captions\":{\"on\":true,\"heard\":true},"
+                        "\"screen\":{\"sleep\":true,\"sleep_from\":23,\"sleep_to\":7,\"how\":\"dim\"}}", change) &&
+            rig.device->settings.update(change, merged, why));
+    rig.device->changed();
+    // The clock while nobody is talking (shown as the setting changed), drawn as Standard draws it, changed each minute.
+    CHECK(rig.device->clock_step(rig.now) == "10:00||Mon 7 Dec|1024x600");
+    settle(rig);
+    auto clocks = overlay_lines(rig, "clock");
+    REQUIRE(clocks.size() == 1);
+    const auto picture = rig.shelf.take(clocks[0]);
+    REQUIRE(picture);
+    const auto want = overlays::clock(*[&] {
+        static overlays::Fonts f;
+        f.regular.load(rig.font);
+        f.bold.load(rig.font_bold);
+        return &f;
+    }(), "10:00", "", "Mon 7 Dec", std::nullopt, {1024, 600});
+    CHECK(picture->width == want.width && picture->height == want.height && picture->pixels == want.premultiplied());
+    rig.now += 30;
+    rig.device->clock_step(rig.now);
+    settle(rig);
+    CHECK(overlay_lines(rig, "clock").size() == 1);   // the same minute: nothing new
+    rig.now += 31;
+    CHECK(rig.device->clock_step(rig.now) == "10:01||Mon 7 Dec|1024x600");
+    settle(rig);
+    CHECK(overlay_lines(rig, "clock").size() == 2);
+    // Talking: what it heard at the top, the clock gone to make room, the reply's sentences as captions; after the
+    // reply, the caption stays three seconds, then the clock comes back.
+    REQUIRE(rig.device->say("Hello there", why));
+    settle(rig);
+    CHECK(!overlay_lines(rig, "heard").empty());
+    CHECK(overlay_lines(rig, "clock").back().empty());
+    const auto captions = overlay_lines(rig, "caption");
+    CHECK(!captions.empty() && !captions[0].empty());
+    CHECK(rig.device->overlays()->shown("caption"));
+    rig.now += 3.1;
+    settle(rig);
+    CHECK(!rig.device->overlays()->shown("caption") && !rig.device->overlays()->shown("heard"));
+    CHECK(!rig.device->clock_step(rig.now).empty());
+    settle(rig);
+    CHECK(!overlay_lines(rig, "clock").back().empty());
+    // The screen at night: dimmed in its hours once nothing has happened for 90 seconds; lit again by the button.
+    rig.now = 1796686200;   // 23:30
+    CHECK(rig.device->screen_step(rig.now) == "dim");
+    bool veiled = false;
+    for (const auto& line : rig.lines.all()) veiled = veiled || line == "{\"screen\":\"dim\"}";
+    CHECK(veiled);   // the stage told
+    bool told = false;
+    for (const auto& [kind, v] : rig.all_events()) told = told || (kind == "screen" && v["screen"].string() == "dim");
+    CHECK(told && rig.device->screen_mode() == "dim");
+    CHECK(!rig.device->clock_step(rig.now).empty());   // a dimmed screen keeps the clock
+    rig.device->button();   // listening, too
+    CHECK(rig.device->screen_mode() == "on");
+    CHECK(rig.device->screen_step(rig.now + 200) == "on");   // not while it listens
+    rig.device->button();   // listening off
+    CHECK(rig.device->screen_step(rig.now + 60) == "on");    // just now: not yet
+    CHECK(rig.device->screen_step(rig.now + 91) == "dim");   // 90 seconds of nothing
+    // Dark ("off"): the clock goes too.
+    REQUIRE(json::parse("{\"screen\":{\"how\":\"off\"}}", change) && rig.device->settings.update(change, merged, why));
+    rig.device->changed();
+    CHECK(rig.device->screen_step(rig.now + 92) == "off" && rig.device->screen_mode() == "off");
+    CHECK(rig.device->clock_step(rig.now + 92).empty());
+    // The microphone turned off: its sign; on again: gone.
+    REQUIRE(json::parse("{\"microphone\":{\"muted\":true},\"screen\":{\"sleep\":false}}", change) &&
+            rig.device->settings.update(change, merged, why));
+    rig.device->changed();
+    settle(rig);
+    CHECK(rig.device->screen_mode() == "on" && rig.device->overlays()->shown("mic-off") && !overlay_lines(rig, "mic-off").back().empty());
+    // A stage that starts again shows nothing over the character: the sign, still wanted, is sent again.
+    const size_t signs = overlay_lines(rig, "mic-off").size();
+    rig.device->stage_event("{\"event\":\"ready\",\"width\":600,\"height\":1024}");
+    settle(rig);
+    CHECK(overlay_lines(rig, "mic-off").size() == signs + 1);
+    REQUIRE(json::parse("{\"microphone\":{\"muted\":false}}", change) && rig.device->settings.update(change, merged, why));
+    rig.device->changed();
+    settle(rig);
+    CHECK(!rig.device->overlays()->shown("mic-off") && overlay_lines(rig, "mic-off").back().empty());
 }
 

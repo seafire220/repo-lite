@@ -116,6 +116,15 @@ Device::Device(Parts parts)
     places_ = std::make_unique<weather::Places>(p_.places);
     weather_ = std::make_unique<weather::Weather>(p_.data, *p_.net, [this](const std::string& name) { return secrets().get(name); },
                                                   p_.zones, p_.version);
+    // The pictures over the character, when the fonts and the stage's shelf are there.
+    if (p_.shelf && p_.stage && fonts_.regular.load(p_.font) && fonts_.bold.load(p_.font_bold))
+        overlays_ = std::make_unique<overlays::Manager>(
+            fonts_, *p_.shelf, [this](const std::string& line) { return p_.stage->send(line); },
+            [this] {
+                const auto [w, h] = p_.stage->screen();
+                return overlays::Screen{w, h};
+            });
+    applied_ = settings.get();
 }
 
 Device::~Device() {
@@ -388,6 +397,7 @@ std::shared_ptr<Device::Talk> Device::talk(std::string& why) {
     c.family_safe = s["family_safe"]["on"].boolean(false);
     Talk* self = t.get();
     c.on_event = [this, self](std::string_view kind, const std::string& data) { conversation_event(self, kind, data); };
+    c.on_caption = [this](const std::string& text) { caption(text); };
     c.on_action = [this](const Action& a) { action(a); };
     c.today = [this] { return today_text(now()); };
     if (s["conversation"]["web_search"].boolean(true) && str_or_empty(s["llm"]["provider"]).string() != "anthropic" &&
@@ -410,7 +420,10 @@ std::shared_ptr<Device::Talk> Device::talk(std::string& why) {
     ls.max_turn = l["max_turn"].number(30.0);
     ls.voice_interrupt = l["voice_interrupt"].boolean(false);
     t->listener = std::make_unique<Listener>(c, *p_.stage, recogniser(), ls);
-    t->listener->on_event = [this](std::string_view kind, const std::string& data) { emit(kind, data); };
+    t->listener->on_event = [this](std::string_view kind, const std::string& data) {
+        emit(kind, data);
+        if (kind == "state") clock_step(now());   // the clock goes while someone talks to the character, and comes back
+    };
     t->listener->notice = [this] {
         if (p_.speaker) p_.speaker->play(tone(), 24000);
     };
@@ -427,9 +440,22 @@ void Device::conversation_event(Talk* from, std::string_view kind, const std::st
         std::lock_guard lock(from->listener_mutex);
         if (from->listener) from->listener->conversation_event(kind);
     }
+    if (kind == "heard" || kind == "saying") activity();
     if (kind == "heard") stop_ringing("answered");   // they spoke to it: the alarm has done its job
     emit(kind, data);
-    if (kind == "replied") keep_memory();
+    if (kind == "heard") {
+        // What it heard, at the top of the screen, if the owner wants it; the clock makes room for it.
+        const json::Value s = settings.get();
+        json::Value d;
+        if (overlays_ && s["captions"]["on"].boolean(false) && s["captions"]["heard"].boolean(false) && json::parse(data, d) &&
+            d["text"].is_string() && !d["text"].string().empty())
+            overlays_->heard(d["text"].string());
+        clock_step(now());
+    }
+    if (kind == "replied") {
+        if (overlays_) overlays_->caption_done();
+        keep_memory();
+    }
 }
 
 bool Device::say(std::string_view text, std::string& why) {
@@ -448,6 +474,7 @@ void Device::interrupt() {
 }
 
 void Device::button() {
+    activity();   // someone is there
     if (stop_ringing()) {
         // An alarm was ringing: it stops, and the character listens (to "five more minutes", say).
         emit("button", "{\"did\":\"alarm stopped\"}");
@@ -472,6 +499,7 @@ void Device::frame(std::span<const int16_t> samples) {
 }
 
 void Device::changed() {
+    settings_changed();
     std::shared_ptr<Talk> going;
     {
         std::lock_guard lock(mutex_);
@@ -620,6 +648,11 @@ void Device::wait() {
 void Device::start() {
     restore_timers();
     keep_memory();
+    {
+        std::lock_guard lock(screen_mutex_);
+        last_activity_ = now();
+    }
+    if (overlays_ && settings.get()["microphone"]["muted"].boolean(false)) overlays_->microphone(true);
     std::lock_guard lock(day_mutex_);
     if (!day_thread_.joinable()) day_thread_ = start_thread("day", kNetStack, [this] { day_loop(); });
 }
@@ -780,6 +813,8 @@ void Device::day_loop() {
     while (!stopping_) {
         lock.unlock();
         day_step(now());
+        clock_step(now());
+        screen_step(now());
         lock.lock();
         double next = 5.0;   // the daily wake-ups are looked at every few seconds; a timer wakes it sooner
         for (const auto& [label, t] : timers_) next = std::min(next, std::max(0.05, t.due - now()));
@@ -843,6 +878,8 @@ void Device::ring_one(const Ring& r) {
     };
     bool done = false;
     for (int attempt = 0; attempt < times && !done; ++attempt) {
+        activity();
+        if (overlays_) overlays_->hint(day::ring_hint(r.label, r.kind));
         // Let a reply in progress end (for a while) before speaking over it.
         for (const auto until = Clock::now() + std::chrono::duration<double>(ring_timing.wait_quiet);
              busy() && !answered() && Clock::now() < until;)
@@ -852,6 +889,7 @@ void Device::ring_one(const Ring& r) {
         const bool last = attempt + 1 == times;
         done = answered() || wait_answer(last ? ring_timing.answer : ring_timing.again(r.kind));
     }
+    if (overlays_) overlays_->hide(overlays::kHint);
     if (!answered() && !done)
         emit("timer", event_of({{"label", text_of(r.label)}, {"did", text_of("not answered")}, {"type", text_of(r.kind)}}));
     if (p_.speaker) p_.speaker->volume = static_cast<float>(settings.get()["volume"].number(0.8));
@@ -873,6 +911,165 @@ void Device::ring_call(const Ring& r, int attempt) {
     }
     if (say_fixed(day::ring_line(r.kind, r.label, t, name, attempt, weather_line))) return;
     for (int i = 0; i < 3 && p_.speaker; ++i) p_.speaker->play(tone(), 24000);   // no voice at all: tones
+}
+
+// ----- what shows over the character, and the screen at night (Standard's device.py)
+
+namespace {
+
+constexpr double kScreenIdle = 90.0;    // seconds of nothing before the screen sleeps in its hours
+constexpr double kDimBacklight = 0.12;  // how bright a dimmed screen's backlight is
+
+}  // namespace
+
+bool Device::quiet() { return state() == "idle" && ringing().empty() && !busy(); }
+
+void Device::caption(const std::string& text) {
+    if (!overlays_ || text.empty()) return;
+    const json::Value s = settings.get();
+    if (!s["captions"]["on"].boolean(false)) return;
+    const std::string size = s["captions"]["size"].is_string() ? s["captions"]["size"].string() : "normal";
+    const double speed = s["tts"]["speed"].number(1.0);
+    overlays_->caption(text, size, speed > 0 ? speed : 1.0);
+}
+
+std::string Device::clock_step(double t) {
+    if (!overlays_) return "";
+    const json::Value s = settings.get();
+    const json::Value& opts = s["clock"];
+    const std::string show = opts["show"].is_string() ? opts["show"].string() : "off";
+    const auto talking = current();
+    bool wanted = show == "always" || (show == "idle" && quiet() && !(talking && talking->listener->listening()));
+    std::lock_guard lock(screen_mutex_);
+    if (overlays_->shown(overlays::kHeard) || screen_mode_ == "off" || active_id().empty()) wanted = false;
+    if (!wanted) {
+        if (!clock_key_.empty()) overlays_->hide(overlays::kClock);
+        clock_key_.clear();
+        return "";
+    }
+    const std::time_t when = static_cast<std::time_t>(t);
+    std::tm local{};
+    localtime_r(&when, &local);
+    const std::string hours = opts["hours"].is_string() ? opts["hours"].string() : "auto";
+    const bool twelve = hours == "12" || (hours == "auto" && weather::guess_12_hour(timezone(), p_.zones));
+    char shown_time[16], weekday[8], month[8];
+    if (twelve) std::snprintf(shown_time, sizeof shown_time, "%d:%02d", (local.tm_hour + 11) % 12 + 1, local.tm_min);
+    else std::snprintf(shown_time, sizeof shown_time, "%02d:%02d", local.tm_hour, local.tm_min);
+    const std::string suffix = twelve ? (local.tm_hour < 12 ? "am" : "pm") : "";
+    std::strftime(weekday, sizeof weekday, "%a", &local);
+    std::strftime(month, sizeof month, "%b", &local);
+    const std::string date = std::string(weekday) + " " + std::to_string(local.tm_mday) + " " + month;
+    std::optional<overlays::Glance> glance;
+    if (day::truthy(opts.find("weather"), true) && weather_->on(s)) {
+        const json::Value got = weather_->now(s, timezone(), t);
+        if (got.is_object() && got["now"]["icon"].is_string()) glance = overlays::Glance{got["now"]["icon"].string(), got["now"]["temp"].number()};
+    }
+    const auto [w, h] = p_.stage->screen();
+    std::string key = std::string(shown_time) + "|" + suffix + "|" + date + "|" + std::to_string(w) + "x" + std::to_string(h);
+    if (glance) key += "|" + glance->picture + "|" + json_number(glance->degrees, 2);
+    if (key != clock_key_) {
+        overlays_->clock(shown_time, suffix, date, glance);
+        clock_key_ = key;
+    }
+    return key;
+}
+
+std::string Device::screen_step(double t) {
+    const json::Value s = settings.get();
+    const json::Value& opts = s["screen"];
+    std::string want = "on";
+    if (day::truthy(opts.find("sleep"), false) &&
+        day::within_hours(t, static_cast<int>(opts["sleep_from"].number(23)), static_cast<int>(opts["sleep_to"].number(7)))) {
+        const auto talking = current();
+        const bool busy_now = state() != "idle" || (talking && talking->listener->listening()) || busy();
+        double last;
+        {
+            std::lock_guard lock(screen_mutex_);
+            if (last_activity_ == 0) last_activity_ = t;
+            last = last_activity_;
+        }
+        if (!busy_now && t - last >= kScreenIdle) want = opts["how"].is_string() ? opts["how"].string() : "off";
+    }
+    if (want != screen_mode()) set_screen(want);
+    return want;
+}
+
+std::string Device::screen_mode() {
+    std::lock_guard lock(screen_mutex_);
+    return screen_mode_;
+}
+
+void Device::set_screen(const std::string& mode) {
+    {
+        std::lock_guard lock(screen_mutex_);
+        screen_mode_ = mode;
+    }
+    // The stage draws a veil; the backlight follows where it can be set.
+    if (p_.stage) p_.stage->send("{\"screen\":" + json::quote(mode) + "}");
+    const double brightness = settings.get()["screen"]["brightness"].number(100) / 100.0;
+    if (backlight) backlight(mode == "on" ? brightness : mode == "dim" ? kDimBacklight : 0.0);
+    emit("screen", "{\"screen\":" + json::quote(mode) + "}");
+    clock_step(now());
+}
+
+void Device::activity() {
+    bool asleep;
+    {
+        std::lock_guard lock(screen_mutex_);
+        last_activity_ = now();
+        asleep = screen_mode_ != "on";
+    }
+    if (asleep) set_screen("on");
+}
+
+void Device::stage_event(std::string_view line) {
+    if (p_.stage) p_.stage->event(line);
+    json::Value e;
+    if (!json::parse(line, e) || !e.is_object() || !e["event"].is_string() || e["event"].string() != "ready") return;
+    // A stage that started again has nothing over the character and a lit screen.
+    if (overlays_) {
+        overlays_->forget();
+        if (settings.get()["microphone"]["muted"].boolean(false)) overlays_->microphone(true);
+    }
+    std::string mode;
+    {
+        std::lock_guard lock(screen_mutex_);
+        clock_key_.clear();
+        mode = screen_mode_;
+    }
+    if (mode != "on" && p_.stage) p_.stage->send("{\"screen\":" + json::quote(mode) + "}");
+    clock_step(now());
+}
+
+void Device::settings_changed() {
+    const json::Value s = settings.get();
+    json::Value old;
+    {
+        std::lock_guard lock(screen_mutex_);
+        old = applied_;
+        applied_ = s;
+    }
+    auto differs = [&](const char* key) { return json::dump(old[key]) != json::dump(s[key]); };
+    if (overlays_) {
+        if (differs("microphone")) overlays_->microphone(s["microphone"]["muted"].boolean(false));
+        if (!s["captions"]["on"].boolean(false)) {
+            overlays_->hide(overlays::kCaption);
+            overlays_->hide(overlays::kHeard);
+        } else if (!s["captions"]["heard"].boolean(false)) {
+            overlays_->hide(overlays::kHeard);
+        }
+    }
+    if (differs("screen")) {
+        if (backlight && screen_mode() == "on") backlight(s["screen"]["brightness"].number(100) / 100.0);
+        screen_step(now());
+    }
+    if (differs("clock") || differs("weather")) {
+        if (differs("clock")) {
+            std::lock_guard lock(screen_mutex_);
+            clock_key_.clear();
+        }
+        clock_step(now());
+    }
 }
 
 // ----- speaking first (Standard's greet)
@@ -907,6 +1104,7 @@ void Device::greet(double t) {
         std::lock_guard lock(day_mutex_);
         last_greeting_ = t;
     }
+    activity();
     emit("speaking first", event_of({{"apart", json::Value::make_number(std::nearbyint(g.apart))},
                                      {"morning", json::Value::make_bool(g.morning)}}));
     if (g.morning) {

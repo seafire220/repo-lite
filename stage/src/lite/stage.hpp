@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "lite/backdrop.hpp"
+#include "lite/overlay.hpp"
 #include "lite/director/behaviour.hpp"
 #include "lite/director/commands.hpp"
 #include "lite/director/director.hpp"
@@ -43,6 +44,9 @@ public:
     // How the platform reads a picture for {"background": ...}: the file at `path` (on the board, the microSD card),
     // or false with why. Without it, pictures cannot be shown, and the stage says so.
     std::function<bool(const std::string& path, Image& out, std::string& why)> load_picture;
+    // Where the core leaves the pictures it shows over the character ({"overlay": ...}, overlay.hpp). Without it,
+    // none can be shown, and the stage says so.
+    OverlayShelf* shelf = nullptr;
 
     // Use the owner's movement settings for this character (false, with why, if they do not fit it).
     bool set_mapping(const json::Value& spec, std::string& error);
@@ -52,6 +56,10 @@ public:
     bool quit() const { return quit_; }
     // The picture behind the character: drawn into each strip before the character (backdrop.hpp).
     const Backdrop& backdrop() const { return backdrop_; }
+    // The pictures over the character and the screen's veil at night: drawn into each strip after it (overlay.hpp).
+    const Overlays& overlays() const { return overlays_; }
+    // The screen is dark: the character is neither moved nor drawn (as on Standard), only the pictures over the dark.
+    bool dark() const { return overlays_.dark(); }
 
     // Where the camera looks, in the puppet's units (x0, y0, x1, y1), for the platform to frame each frame with
     // (Camera::fit): the whole figure, or the platform's own view (set_view), until the core asks for a shot
@@ -86,6 +94,7 @@ private:
     Controls controls_;
     Values animated_, values_;
     Backdrop backdrop_;
+    Overlays overlays_;
     int screen_width_ = 1024, screen_height_ = 600;   // the board's screen, until ready() says otherwise
     enum class Shot : uint8_t { Full, Upper, Bust };
     std::optional<Shot> shot_;

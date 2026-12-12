@@ -338,16 +338,28 @@ int serve(int argc, char** argv) {
     core::Net& net = stand;
 #endif
     core::Speaker speaker(nullptr, core::kOutputLatency, true);   // in real time, heard by nobody
-    core::StageLink stage([](const std::string&) { return true; });   // nothing drawn
+    // Nothing drawn: the stage stands in only by taking the pictures the core shows over the character off the shelf.
+    lite::OverlayShelf shelf;
+    core::StageLink stage([&shelf](const std::string& line) {
+        lite::json::Value v;
+        if (lite::json::parse(line, v) && v["overlay"]["image"].is_string()) shelf.take(v["overlay"]["image"].string());
+        return true;
+    });
     core::FileSecrets secrets(data + "/secrets.json");
     // Standard's towns and the zone tables, as the firmware carries them built in.
     std::string places, zone1970, zones;
     lite::host::read_text(LITE_ROOT "/shared/core/companion/data/places.tsv.gz", places);
     lite::host::read_text(LITE_ROOT "/third_party/tzdata/zone1970.tab", zone1970);
     lite::host::read_text(LITE_ROOT "/third_party/tzdata/zone.tab", zones);
-    core::Device device(core::Device::Parts{data, &secrets, &net, &speaker, &stage, nullptr,
-                                            {reinterpret_cast<const uint8_t*>(places.data()), places.size()},
-                                            {zone1970, zones}, "lite"});
+    std::vector<uint8_t> font, font_bold;   // the words over the character, as the firmware carries them
+    lite::host::read_file(LITE_ROOT "/third_party/dejavu/DejaVuSans.ttf", font);
+    lite::host::read_file(LITE_ROOT "/third_party/dejavu/DejaVuSans-Bold.ttf", font_bold);
+    core::Device::Parts parts{data, &secrets, &net, &speaker, &stage, nullptr,
+                              {reinterpret_cast<const uint8_t*>(places.data()), places.size()}, {zone1970, zones}, "lite"};
+    parts.font = font;
+    parts.font_bold = font_bold;
+    parts.shelf = &shelf;
+    core::Device device(std::move(parts));
     core::Web web(device, data, [&](const std::string& name, std::string& body) {
         if (name == "licences.txt") return lite::host::read_text(licences, body);
         if (name != "index.html" && name != "app.js" && name != "style.css") return false;

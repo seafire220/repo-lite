@@ -68,11 +68,20 @@ void StageLink::event(std::string_view line) {
         if (e.find("gestures")) gestures_ = strings(e["gestures"]);
         strokes_ = numbers(e["strokes"]);   // when each gesture lands, so the planner starts it in time
         actions_ = strings(e["actions"]);
+        if (e["width"].number(0) >= 64 && e["height"].number(0) >= 64) {
+            width_ = static_cast<int>(e["width"].number());
+            height_ = static_cast<int>(e["height"].number());
+        }
     } else if (kind == "library") {
         gestures_ = strings(e["gestures"]);
         actions_ = strings(e["actions"]);
         strokes_ = numbers(e["strokes"]);
     }
+}
+
+std::pair<int, int> StageLink::screen() const {
+    std::lock_guard lock(mutex_);
+    return {width_, height_};
 }
 
 bool StageLink::send_locked(const std::string& line) { return send_ ? send_(line) : false; }

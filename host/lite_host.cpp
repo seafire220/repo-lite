@@ -330,11 +330,16 @@ int play(int argc, char** argv) {
         bool due = capturing ? next_capture < o.capture_at.size() && t >= o.capture_at[next_capture] : f % o.every == 0;
         if (!due) continue;
         // Framed by the stage's view: the whole figure, or the shot the core asked for, easing there.
-        renderer.prepare(stage.pose(), Camera::fit(stage.view(), o.width, o.height), o.width, o.height);
         Surface s{picture.pixels.data(), o.width, o.height, o.width};
-        clear(s, o.background);
-        stage.backdrop().draw(s, 0, o.width, o.height);
-        renderer.draw(s, 0);
+        if (stage.dark()) {   // the screen dark at night: only what shows over the dark
+            clear(s, rgba(0, 0, 0));
+        } else {
+            renderer.prepare(stage.pose(), Camera::fit(stage.view(), o.width, o.height), o.width, o.height);
+            clear(s, o.background);
+            stage.backdrop().draw(s, 0, o.width, o.height);
+            renderer.draw(s, 0);
+        }
+        stage.overlays().draw(s, 0, o.width, o.height);
         char name[32];
         if (capturing) {
             while (next_capture < o.capture_at.size() && t >= o.capture_at[next_capture]) {

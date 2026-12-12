@@ -3,9 +3,10 @@
 // {"gesture": "nod"}, {"set": {"ParamCheek": 1}, "ease": 0.3}, {"perform": {...}}, {"syllable": 2},
 // {"clock": 21.5}, {"poke": true}, {"heard": 0.4}... A script line also carries "at": seconds.
 //
-// Lite takes the commands about the character's movement, the picture behind it ({"background": {...}}) and the
-// camera's shot ({"shot": "bust"}); those about Standard's other screen features and its 3D avatars (overlays,
-// touch, live tracking) are refused here for now (docs/07-road-to-standard.md).
+// Lite takes the commands about the character's movement, the picture behind it ({"background": {...}}), the
+// camera's shot ({"shot": "bust"}), the pictures over it ({"overlay": {...}}) and the screen at night
+// ({"screen": "dim"}); those about Standard's touch edition and its 3D avatars (touch, live tracking) are refused
+// here for now (docs/07-road-to-standard.md).
 #pragma once
 
 #include <optional>
@@ -17,13 +18,14 @@
 #include "lite/director/behaviour.hpp"
 #include "lite/director/speech.hpp"
 #include "lite/json.hpp"
+#include "lite/overlay.hpp"
 
 namespace lite {
 
 struct Command {
     enum class Kind : uint8_t {
         Mouth, State, Look, Blink, Set, Unset, ClearAll, Emotion, Gesture, RandomGestures, Perform, Syllable,
-        Clock, Poke, Heard, Temperament, GesturesOff, Define, Undefine, Describe, Background, Shot, Quit
+        Clock, Poke, Heard, Temperament, GesturesOff, Define, Undefine, Describe, Background, Shot, Overlay, Screen, Quit
     };
     Kind kind = Kind::Blink;
     float a = 0, b = 0, ease = 0.25f;   // numbers: mouth, look x and y, a set value, clock, heard, intensity...
@@ -35,6 +37,12 @@ struct Command {
     Performance perf;
     json::Value entry;
     std::optional<BackdropSpec> background;   // a picture behind the character, or none
+    // A picture over the character: its slot (`name`), the picture's name (none: the slot fades out), where it sits
+    // and how it comes and goes; or the screen's mode.
+    std::optional<std::string> image;
+    overlay::Anchor anchor = overlay::Anchor::Bottom;
+    overlay::Look look;
+    overlay::Screen screen = overlay::Screen::On;
 };
 
 // One line: its "at" time, if any, and the commands it holds (in the order Standard takes them: by name).

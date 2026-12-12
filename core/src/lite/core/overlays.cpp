@@ -1,10 +1,13 @@
 #include "lite/core/overlays.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <numbers>
 
 #include "lite/core/speech_text.hpp"
+#include "lite/core/threads.hpp"
+#include "lite/json.hpp"
 
 namespace lite::core::overlays {
 
@@ -251,6 +254,265 @@ Image clock(const Fonts& fonts, std::string_view shown_time, std::string_view su
         small.draw(image, x + icon + py_round(times(small_size, 0.2)), middle, degrees, small_size, soft, paint::Font::Anchor::lm);
     }
     return image;
+}
+
+// ----- the manager (Standard's Overlays class)
+
+Manager::Manager(const Fonts& fonts, OverlayShelf& shelf, Send send, Size size)
+    : fonts_(fonts), shelf_(shelf), send_(std::move(send)), size_(std::move(size)) {
+    worker_ = start_thread("overlays", kReplyStack, [this] { run(); });
+}
+
+Manager::~Manager() {
+    {
+        std::lock_guard lock(mutex_);
+        stopping_ = true;
+    }
+    cv_.notify_all();
+    if (worker_.joinable()) worker_.join();
+}
+
+double Manager::now() const {
+    if (time_) return time_();
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+void Manager::set_time(std::function<double()> time) {
+    std::lock_guard lock(mutex_);
+    time_ = std::move(time);
+}
+
+void Manager::set_on_caption_change(std::function<void(bool)> f) {
+    std::lock_guard lock(mutex_);
+    on_caption_change_ = std::move(f);
+}
+
+void Manager::caption_changed(bool on) {
+    std::function<void(bool)> f;
+    {
+        std::lock_guard lock(mutex_);
+        f = on_caption_change_;
+    }
+    if (f) f(on);
+}
+
+void Manager::run() {
+    std::unique_lock lock(mutex_);
+    while (!stopping_) {
+        // Timed changes whose time has come join the tasks, soonest first.
+        std::stable_sort(timed_.begin(), timed_.end(), [](const Timed& a, const Timed& b) { return a.at < b.at; });
+        const double t = now();
+        while (!timed_.empty() && timed_.front().at <= t) {
+            tasks_.push_back(std::move(timed_.front().fn));
+            timed_.erase(timed_.begin());
+        }
+        if (!tasks_.empty()) {
+            auto task = std::move(tasks_.front());
+            tasks_.pop_front();
+            busy_ = true;
+            lock.unlock();
+            task();
+            lock.lock();
+            busy_ = false;
+            cv_.notify_all();
+            continue;
+        }
+        cv_.notify_all();   // anyone waiting for a quiet moment
+        if (timed_.empty()) cv_.wait(lock);
+        else cv_.wait_for(lock, std::chrono::duration<double>(std::clamp(timed_.front().at - t, 0.001, 0.25)));
+    }
+}
+
+void Manager::poke() { cv_.notify_all(); }
+
+void Manager::wait() {
+    std::unique_lock lock(mutex_);
+    cv_.wait(lock, [&] {
+        if (stopping_) return true;
+        if (!tasks_.empty() || busy_) return false;
+        const double t = now();
+        return std::none_of(timed_.begin(), timed_.end(), [t](const Timed& x) { return x.at <= t; });
+    });
+}
+
+void Manager::enqueue(std::function<void()> task) {
+    tasks_.push_back(std::move(task));
+    cv_.notify_all();
+}
+
+uint64_t Manager::later(double seconds, std::function<void()> fn) {
+    const uint64_t id = next_id_++;
+    timed_.push_back(Timed{now() + seconds, id, std::move(fn)});
+    cv_.notify_all();
+    return id;
+}
+
+void Manager::cancel(uint64_t id) {
+    timed_.erase(std::remove_if(timed_.begin(), timed_.end(), [id](const Timed& x) { return x.id == id; }), timed_.end());
+}
+
+void Manager::stop_pages() {
+    for (uint64_t id : pages_) cancel(id);
+    pages_.clear();
+}
+
+void Manager::send_picture(const std::string& slot, const std::string& name, const paint::Image& image) {
+    auto picture = std::make_shared<OverlayPicture>();
+    picture->width = image.width;
+    picture->height = image.height;
+    picture->pixels = image.premultiplied();
+    shelf_.put(name, std::move(picture));
+    // As Standard's core names it: {"overlay": {"slot", "image", "anchor", "layer" when there is one}}.
+    std::string command = "{\"overlay\":{\"slot\":" + json::quote(slot) + ",\"image\":" + json::quote(name) +
+                          ",\"anchor\":" + json::quote(anchor_of(slot));
+    if (const int layer = layer_of(slot)) command += ",\"layer\":" + std::to_string(layer);
+    if (send_) send_(command + "}}");
+}
+
+void Manager::show_now(const std::string& slot, std::function<paint::Image()> draw, bool keep_hide) {
+    if (!keep_hide) {
+        if (auto it = hide_.find(slot); it != hide_.end()) {
+            cancel(it->second);
+            hide_.erase(it);
+        }
+    }
+    const bool captioned = shown_.count(kCaption) > 0;
+    const std::string name = slot + "-" + std::to_string(++names_) + ".png";
+    shown_[slot] = name;
+    enqueue([this, slot, name, draw = std::move(draw)] { send_picture(slot, name, draw()); });
+    if (slot == kCaption && !captioned)
+        enqueue([this] { caption_changed(true); });
+}
+
+void Manager::hide_now(const std::string& slot) {
+    if (auto it = hide_.find(slot); it != hide_.end()) {
+        cancel(it->second);
+        hide_.erase(it);
+    }
+    if (slot == kCaption) stop_pages();
+    if (!shown_.erase(slot)) return;
+    enqueue([this, slot] {
+        if (send_) send_("{\"overlay\":{\"slot\":" + json::quote(slot) + ",\"image\":null}}");
+    });
+    if (slot == kCaption)
+        enqueue([this] { caption_changed(false); });
+}
+
+void Manager::hide(const std::string& slot, double after) {
+    std::lock_guard lock(mutex_);
+    if (auto it = hide_.find(slot); it != hide_.end()) {
+        cancel(it->second);
+        hide_.erase(it);
+    }
+    if (after > 0) {
+        hide_[slot] = later(after, [this, slot] {
+            std::lock_guard inner(mutex_);
+            hide_.erase(slot);
+            hide_now(slot);
+        });
+        return;
+    }
+    hide_now(slot);
+}
+
+void Manager::clear() {
+    std::lock_guard lock(mutex_);
+    std::vector<std::string> slots;
+    for (const auto& [slot, name] : shown_) slots.push_back(slot);
+    for (const auto& slot : slots) hide_now(slot);
+}
+
+void Manager::forget() {
+    std::lock_guard lock(mutex_);
+    for (const auto& [slot, id] : hide_) cancel(id);
+    hide_.clear();
+    stop_pages();
+    shown_.clear();
+}
+
+bool Manager::shown(std::string_view slot) const {
+    std::lock_guard lock(mutex_);
+    return shown_.count(std::string(slot)) > 0;
+}
+
+void Manager::caption(const std::string& text, const std::string& size, double speed) {
+    std::lock_guard lock(mutex_);
+    stop_pages();
+    if (auto it = hide_.find(kCaption); it != hide_.end()) {
+        cancel(it->second);
+        hide_.erase(it);
+    }
+    const bool captioned = shown_.count(kCaption) > 0;
+    const std::string first = std::string(kCaption) + "-" + std::to_string(++names_) + ".png";
+    shown_[kCaption] = first;
+    const double start = now();
+    // Drawn on the manager's thread; the later pages timed from when the sentence started (Standard's call_later).
+    enqueue([this, text, size, speed, start, first] {
+        Pages pages = caption_pages(fonts_, text, size_(), size);
+        {
+            std::lock_guard inner(mutex_);
+            auto it = shown_.find(kCaption);
+            if (it == shown_.end() || it->second != first) return;   // hidden, or a newer caption, meanwhile
+            if (pages.pictures.size() > 1) {
+                const double seconds = static_cast<double>(to_u32(text).size()) / kCharsPerSecond / std::max(0.5, speed > 0 ? speed : 1.0);
+                double at = 0;
+                for (size_t i = 1; i < pages.pictures.size(); ++i) {
+                    at += pages.shares[i - 1] * seconds;
+                    auto page = std::make_shared<paint::Image>(std::move(pages.pictures[i]));
+                    const uint64_t id = next_id_++;
+                    timed_.push_back(Timed{start + at, id, [this, page, first] {
+                                               std::string name;
+                                               {
+                                                   std::lock_guard again(mutex_);
+                                                   if (!shown_.count(kCaption)) return;
+                                                   name = std::string(kCaption) + "-" + std::to_string(++names_) + ".png";
+                                                   shown_[kCaption] = name;
+                                               }
+                                               send_picture(kCaption, name, *page);
+                                           }});
+                    pages_.push_back(id);
+                }
+                pages_end_ = start + at;
+                cv_.notify_all();
+            }
+        }
+        send_picture(kCaption, first, pages.pictures[0]);
+    });
+    if (!captioned)
+        enqueue([this] { caption_changed(true); });
+}
+
+void Manager::caption_done(double linger) {
+    std::unique_lock lock(mutex_);
+    const bool captioned = shown_.count(kCaption) > 0, heard_shown = shown_.count(kHeard) > 0;
+    const double later_by = pages_.empty() ? 0.0 : std::max(0.0, pages_end_ - now());
+    lock.unlock();
+    if (captioned) hide(kCaption, linger + later_by);
+    if (heard_shown) hide(kHeard, linger);
+}
+
+void Manager::heard(const std::string& text) {
+    std::lock_guard lock(mutex_);
+    show_now(kHeard, [this, text] { return overlays::heard(fonts_, text, size_()); }, false);
+}
+
+void Manager::hint(const std::string& text, double seconds) {
+    {
+        std::lock_guard lock(mutex_);
+        show_now(kHint, [this, text] { return overlays::hint(fonts_, text, size_()); }, false);
+    }
+    if (seconds > 0) hide(kHint, seconds);
+}
+
+void Manager::microphone(bool muted) {
+    std::lock_guard lock(mutex_);
+    if (muted) show_now(kMic, [this] { return mic_off(size_()); }, false);
+    else hide_now(kMic);
+}
+
+void Manager::clock(const std::string& shown_time, const std::string& suffix, const std::string& date, std::optional<Glance> glance) {
+    std::lock_guard lock(mutex_);
+    show_now(kClock, [this, shown_time, suffix, date, glance] { return overlays::clock(fonts_, shown_time, suffix, date, glance, size_()); }, false);
 }
 
 }  // namespace lite::core::overlays

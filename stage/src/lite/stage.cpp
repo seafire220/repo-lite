@@ -180,6 +180,23 @@ void Stage::handle(const Command& c) {
             shot_ = static_cast<Shot>(c.index);
             emit("{\"event\":\"shot\",\"shot\":" + json::quote(c.name) + "}");
             break;
+        case Command::Kind::Overlay: {
+            if (!c.image) {
+                overlays_.hide(c.name);
+                break;
+            }
+            auto picture = shelf ? shelf->take(*c.image) : nullptr;
+            if (!shelf) emit("{\"event\":\"error\",\"message\":\"pictures cannot be shown over this character\"}");
+            else if (!picture) emit("{\"event\":\"error\",\"message\":" + json::quote("no picture named " + *c.image + " was left for the stage") + "}");
+            else overlays_.show(c.name, c.anchor, c.look, std::move(picture));
+            break;
+        }
+        case Command::Kind::Screen:
+            if (overlays_.screen() != c.screen) {
+                overlays_.set_screen(c.screen);
+                emit(std::string("{\"event\":\"screen\",\"screen\":\"") + overlay::screen_name(c.screen) + "\"}");
+            }
+            break;
         case Command::Kind::Quit: quit_ = true; break;
     }
 }
@@ -211,6 +228,8 @@ void Stage::set_background(const std::optional<BackdropSpec>& spec) {
 }
 
 void Stage::tick(float dt) {
+    overlays_.update(dt);
+    if (overlays_.dark()) return;   // the screen is dark: nothing is moved (Standard's stage, its frame)
     Direction direction = director_.update(dt);
     react(direction.reactions);
     for (const auto& [name, strength] : direction.responses) {

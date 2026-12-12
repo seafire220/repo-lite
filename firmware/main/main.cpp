@@ -82,14 +82,18 @@ extern "C" void app_main(void) {
         float dt = std::min(static_cast<float>(now - last) / 1e6f, 0.1f);
         last = now;
         stage.tick(dt);
-        renderer.prepare(stage.pose(), lite::Camera::fit(stage.view(), WIDTH, HEIGHT), WIDTH, HEIGHT);   // the shot asked for
+        const bool dark = stage.dark();   // the screen dark at night: only what shows over the dark
+        if (!dark) renderer.prepare(stage.pose(), lite::Camera::fit(stage.view(), WIDTH, HEIGHT), WIDTH, HEIGHT);   // the shot asked for
         int64_t placed = esp_timer_get_time();
         for (int y0 = 0; y0 < HEIGHT; y0 += ROWS) {
             int rows = std::min(ROWS, HEIGHT - y0);
             lite::Surface s{strip, WIDTH, rows, WIDTH};
-            lite::clear(s, background);
-            stage.backdrop().draw(s, y0, WIDTH, HEIGHT);   // the picture behind, once the board reads pictures (none yet)
-            renderer.draw(s, y0);
+            lite::clear(s, dark ? lite::rgba(0, 0, 0) : background);
+            if (!dark) {
+                stage.backdrop().draw(s, y0, WIDTH, HEIGHT);   // the picture behind, once the board reads pictures (none yet)
+                renderer.draw(s, y0);
+            }
+            stage.overlays().draw(s, y0, WIDTH, HEIGHT);   // the pictures over it, and the veil at night
             to_rgb565(strip, out, static_cast<size_t>(WIDTH) * rows);
             esp_lcd_panel_draw_bitmap(panel, 0, y0, WIDTH, y0 + rows, out);
         }

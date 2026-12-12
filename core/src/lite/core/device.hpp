@@ -28,6 +28,7 @@
 #include "lite/core/listening.hpp"
 #include "lite/core/llm.hpp"
 #include "lite/core/memory.hpp"
+#include "lite/core/overlays.hpp"
 #include "lite/core/net.hpp"
 #include "lite/core/onboard.hpp"
 #include "lite/core/settings.hpp"
@@ -53,6 +54,10 @@ public:
         std::span<const uint8_t> places;    // Standard's list of towns, gzipped (built into the firmware; none: no search)
         std::vector<std::string_view> zones;   // the time zone tables' text (zone1970.tab, zone.tab)
         std::string version = "lite";
+        // DejaVu Sans and Sans Bold (built into the firmware), and where the pictures over the character are left for
+        // the stage: without both, nothing is shown over the character.
+        std::span<const uint8_t> font, font_bold;
+        OverlayShelf* shelf = nullptr;
     };
     explicit Device(Parts parts);
     ~Device();
@@ -114,6 +119,20 @@ public:
     std::vector<Timer> timers();          // set by voice, soonest first
     std::vector<std::string> ringing();   // ringing now, or waiting to
     day::Ringing ring_timing;             // how often and how long (Standard's; shorter in tests)
+    // What shows over the character, and the screen at night (Standard's device.py): the clock over the character
+    // while nobody is talking (or always), with the date and the weather; the screen dimmed or dark in the night's
+    // hours once nothing has happened for a while. The day's own thread steps both every few seconds; tests call them
+    // with the time. clock_step returns what the clock shows ("" for nothing); screen_step the screen's mode.
+    std::string clock_step(double now);
+    std::string screen_step(double now);
+    // Someone is there (the button, speech, an alarm): a sleeping screen wakes.
+    void activity();
+    std::string screen_mode();
+    // The stage's events (its "ready" when it starts again: nothing over the character, the screen lit).
+    void stage_event(std::string_view line);
+    // How bright the board's backlight is, 0 to 1 (none on a computer).
+    std::function<void(double)> backlight;
+    overlays::Manager* overlays() { return overlays_.get(); }
     // Someone seems to be in the room (the listener heard speech-like sound while nobody was talking with it): the
     // character may speak first (settings "speak_first", Standard's greet), on the ringing thread, when nothing
     // rings. Returns at once.
@@ -174,6 +193,17 @@ private:
 
     std::unique_ptr<weather::Places> places_;
     std::unique_ptr<weather::Weather> weather_;
+    overlays::Fonts fonts_;
+    std::unique_ptr<overlays::Manager> overlays_;
+    std::mutex screen_mutex_;   // guards what follows
+    std::string screen_mode_ = "on";
+    double last_activity_ = 0;
+    std::string clock_key_;     // what the clock shows now ("" for nothing)
+    json::Value applied_;       // the settings last put in effect, to see what a change changed
+    bool quiet();
+    void caption(const std::string& text);
+    void set_screen(const std::string& mode);
+    void settings_changed();
     bool weather_wanted_ = false;   // a fetch asked for in the background (guarded by work_mutex_)
     void want_weather();
 

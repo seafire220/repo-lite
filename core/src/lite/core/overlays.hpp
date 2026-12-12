@@ -5,12 +5,20 @@
 // fixtures/overlays/). The stage lays them over the character by their slot (stage/src/lite/overlay.hpp).
 #pragma once
 
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <map>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
+#include "lite/overlay.hpp"
 #include "lite/paint.hpp"
 
 namespace lite::core::overlays {
@@ -60,5 +68,78 @@ struct Glance {
 };
 paint::Image clock(const Fonts& fonts, std::string_view shown_time, std::string_view suffix, std::string_view date,
                    const std::optional<Glance>& glance, Screen screen);
+
+// What shows over the character, through the stage (Standard's Overlays class): each picture drawn here, left on
+// the stage's shelf and named in a command; a caption turning its pages as the voice goes and staying a moment after
+// the character stops; a hint, or what it heard, going after a while. The pictures are drawn and the timed changes
+// made on the manager's own thread, in the order asked, so a caption never holds up the voice; what shows is known
+// at once (`shown`), as on Standard. Safe to use from any thread.
+class Manager {
+public:
+    using Send = std::function<bool(const std::string& line)>;
+    using Size = std::function<Screen()>;   // the screen's size, as the stage last said
+    Manager(const Fonts& fonts, OverlayShelf& shelf, Send send, Size size);
+    ~Manager();
+    Manager(const Manager&) = delete;
+    Manager& operator=(const Manager&) = delete;
+
+    // A sentence as the character starts saying it; a long one turns its pages as it goes (`speed`: the voice's).
+    void caption(const std::string& text, const std::string& size = "normal", double speed = 1.0);
+    // The character stopped talking: the caption, and what it heard, go after a moment.
+    void caption_done(double linger = kCaptionLinger);
+    void heard(const std::string& text);
+    void hint(const std::string& text, double seconds = 0);
+    void microphone(bool muted);
+    void clock(const std::string& shown_time, const std::string& suffix, const std::string& date, std::optional<Glance> glance);
+    // Fade a slot out, now or after a while (a later show cancels it).
+    void hide(const std::string& slot, double after = 0);
+    void clear();
+    // The stage started again with nothing over the character: forget what was shown, without telling it.
+    void forget();
+    bool shown(std::string_view slot) const;
+
+    // The time in seconds, for the timed changes (a steady clock; fixed in tests, then poke() after moving it on).
+    void set_time(std::function<double()> time);
+    void poke();
+    // Until all asked for so far is drawn and sent, and nothing timed is due (tests).
+    void wait();
+    void set_on_caption_change(std::function<void(bool)> f);   // a caption shows, or goes
+
+private:
+    struct Timed {
+        double at;
+        uint64_t id;
+        std::function<void()> fn;
+    };
+    const Fonts& fonts_;
+    OverlayShelf& shelf_;
+    Send send_;
+    Size size_;
+
+    mutable std::mutex mutex_;
+    std::condition_variable cv_;
+    std::deque<std::function<void()>> tasks_;
+    std::vector<Timed> timed_;
+    std::map<std::string, std::string> shown_;   // slot: the picture's name ("" until drawn)
+    std::map<std::string, uint64_t> hide_;       // slot: its pending hide
+    std::vector<uint64_t> pages_;                // the caption's later pages, waiting their turn
+    double pages_end_ = 0;
+    uint64_t next_id_ = 1, names_ = 0;
+    bool busy_ = false, stopping_ = false;
+    std::function<double()> time_;
+    std::function<void(bool)> on_caption_change_;
+    std::thread worker_;
+
+    double now() const;            // with mutex_ held
+    void caption_changed(bool on);   // on the worker
+    void run();
+    void enqueue(std::function<void()> task);   // with mutex_ held
+    uint64_t later(double seconds, std::function<void()> fn);   // with mutex_ held
+    void cancel(uint64_t id);                   // with mutex_ held
+    void stop_pages();                          // with mutex_ held
+    void show_now(const std::string& slot, std::function<paint::Image()> draw, bool keep_hide);   // with mutex_ held
+    void hide_now(const std::string& slot);     // with mutex_ held
+    void send_picture(const std::string& slot, const std::string& name, const paint::Image& picture);
+};
 
 }  // namespace lite::core::overlays

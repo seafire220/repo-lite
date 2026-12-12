@@ -53,6 +53,9 @@ public:
     std::vector<std::string> actions() const;
     std::vector<std::string> params() const;
     std::string expression() const;
+    // The screen's size in pixels, as the stage's "ready" event last said (the board's 1024 by 600 until then): the
+    // pictures over the character are drawn for it.
+    std::pair<int, int> screen() const;
 
     // Lines waiting for the drawing task.
     class Lines {
@@ -72,6 +75,7 @@ private:
     std::vector<std::string> gestures_ = kDefaultGestures, emotions_, actions_, params_;
     std::set<std::string> disabled_;
     std::map<std::string, float> strokes_;
+    int width_ = 1024, height_ = 600;
 
     bool send_locked(const std::string& line);
 };

@@ -166,6 +166,44 @@ bool parse_command_line(std::string_view line, std::optional<float>& at, std::ve
         } else if (key == "background") {
             if (!BackdropSpec::parse(val, c.background, error)) return false;
             c.kind = Command::Kind::Background;
+        } else if (key == "overlay") {
+            // As Standard's stage takes it (its control.rs), in its words.
+            const json::Value* slot = val.is_object() ? val.find("slot") : nullptr;
+            if (!slot || !slot->is_string() || !overlay::valid_slot(slot->string()))
+                return error = "\"overlay\" needs a \"slot\": lower-case letters, digits and dashes", false;
+            c.kind = Command::Kind::Overlay;
+            c.name = slot->string();
+            if (const json::Value* image = val.find("image"); image && !image->is_null()) {
+                if (!image->is_string() || !overlay::valid_name(image->string()))
+                    return error = "an overlay's \"image\" is the name of a .png file in the overlay folder", false;
+                c.image = image->string();
+            }
+            if (const json::Value* anchor = val.find("anchor")) {
+                const auto a = anchor->is_string() ? overlay::parse_anchor(anchor->string()) : std::nullopt;
+                if (!a) return error = "\"anchor\" is top, bottom, center, top_left, top_right, bottom_left or bottom_right", false;
+                c.anchor = *a;
+            }
+            if (const json::Value* layer = val.find("layer")) {
+                const bool ok = layer->is_number() && std::floor(layer->number()) == layer->number() && layer->number() >= -100 &&
+                                layer->number() <= 100;
+                if (!ok) return error = "an overlay's \"layer\" is a whole number from -100 to 100", false;
+                c.look.layer = static_cast<int>(layer->number());
+            }
+            if (const json::Value* slide = val.find("slide")) {
+                const auto sl = slide->is_string() ? overlay::parse_slide(slide->string()) : std::nullopt;
+                if (!sl) return error = "an overlay's \"slide\" is none, up or down", false;
+                c.look.slide = *sl;
+            }
+            if (const json::Value* scrim = val.find("scrim")) {
+                if (!scrim->is_number() || scrim->number() < 0 || scrim->number() > overlay::kMaxScrim + 1e-9)
+                    return error = "an overlay's \"scrim\" is from 0 to 0.85", false;
+                c.look.scrim = static_cast<float>(scrim->number());
+            }
+        } else if (key == "screen") {
+            const auto mode = val.is_string() ? overlay::parse_screen(val.string()) : std::nullopt;
+            if (!mode) return error = "\"screen\" is on, dim or off", false;
+            c.kind = Command::Kind::Screen;
+            c.screen = *mode;
         } else {
             return error = "unknown field '" + key + "'", false;
         }
