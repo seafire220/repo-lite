@@ -304,3 +304,39 @@ TEST(wifi_a_computer_has_none) {
     const HttpResponse r = rig.call("POST", "/api/wifi", "{\"ssid\":\"Home\",\"password\":\"correct horse\"}");
     CHECK(r.status == 404 && r.body == "this device has no Wi-Fi control");
 }
+
+// The button held, as Standard's (the board's touch screen stands in for it): a press, the microphone off and on
+// again, nothing, and a setup reset (the Wi-Fi and the settings-page password forgotten, and the device restarting).
+TEST(wifi_the_button_held_as_standards) {
+    WifiRig rig("lite-wifi-button");
+    rig.device->button_timing = {0.15, 0.35, 0.55, 0.1};
+    std::atomic<int> restarts{0};
+    rig.device->restart = [&] { ++restarts; };
+    rig.wifi.saved = {"Home"};
+    auto muted = [&] { return rig.device->settings.get()["microphone"]["muted"].boolean(false); };
+    auto hint_shown = [&] { return rig.device->overlays() && rig.device->overlays()->shown("hint"); };
+    // A press: nothing changes but what a press does.
+    rig.device->button_down();
+    rig.device->button_up(0.05);
+    CHECK(!muted());
+    // Held past the first mark: a hint says what letting go will do; let go, the microphone is off, then on again.
+    rig.device->button_down();
+    CHECK(rig.wait_for(hint_shown, 2));
+    rig.device->button_up(0.2);
+    CHECK(muted());
+    rig.device->button_down();
+    rig.device->button_up(0.2);
+    CHECK(!muted());
+    // Between the warning and the reset: nothing changes.
+    rig.device->button_down();
+    rig.device->button_up(0.45);
+    CHECK(!muted() && restarts == 0 && rig.wifi.saved_networks().size() == 1);
+    // Held to the end: the password and the Wi-Fi forgotten, the reset's card, then a restart; characters and keys kept.
+    REQUIRE(std::filesystem::exists(rig.folder + "/data/console-password"));
+    rig.device->button_down();
+    rig.device->button_up(0.6);
+    CHECK(!std::filesystem::exists(rig.folder + "/data/console-password"));
+    CHECK(rig.wifi.saved_networks().empty());
+    CHECK(!rig.card().empty());
+    CHECK(rig.wait_for([&] { return restarts == 1; }, 3));
+}

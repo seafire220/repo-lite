@@ -286,6 +286,29 @@ those still hold here unless one of these says otherwise.
 - Left for the board: the first start (the secret burnt, the store made), keys kept across restarts, the services
   reached over the home network.
 
+## L-017 — The device on the board: its start, its sound, its touch screen as the button
+
+- Date: 2026-12-13
+- Decision: the firmware is now the whole device (`firmware/main/main.cpp`), started as `lite-host serve` starts it on
+  a computer, with the board's parts in place of the computer's: the chip's encrypted flash for the keys (L-016); the
+  microSD card for everything else (`board_card.*`: FAT32 with long names, the device's own files in `lite/`, the
+  listening model read into memory with its SHA-256 checked first; with no card the screen says so); Wi-Fi through
+  the C6 (L-015); the stage drawing the active character a strip at a time, loaded again when it changes, with the
+  pictures behind it decoded by the chip's own JPEG decoder (`board_picture.*`); the settings page and the live
+  camera's HTTPS (L-013). Each firmware slot is now 7.5 MB (the firmware is 6 MB, its fonts, towns and page built in).
+- Sound (`board_sound.*`): the ES8311's speaker and microphone share one clock, so both run at the voices' 24 kHz and
+  the microphone is brought down to the listener's 16 kHz (`Downsampler`, core: speech tones kept, what would fold
+  back from above 8 kHz taken away). Echo cancellation is not there yet: while the character speaks, only the button
+  interrupts it (as with Standard's "voice_interrupt" off, its default).
+- The board has no button: its touch screen stands in for Standard's (`board_touch.*`), touching anywhere being the
+  button going down and letting go being it let go, with Standard's rules for a hold, now in the core
+  (`Device::button_down`, `button_up`: a press; from 2 s the microphone off or on; from 7 s nothing; from 12 s a setup
+  reset, the Wi-Fi and the page's password forgotten and the device starting again), the hints on the screen saying
+  what letting go will do. Where on the character a touch lands (Standard's touch edition) comes later.
+- An upload is read into memory (PSRAM) and refused with a message, not a crash, when it would not fit with the work
+  done on it.
+- Left for the board: all of it run there (item 5: frames, memory, sound, touch, start-up time).
+
 ## L-014 — The free voice on the board: SVOX Pico, British English
 
 - Date: 2026-12-12

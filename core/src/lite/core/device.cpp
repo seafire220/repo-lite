@@ -133,6 +133,7 @@ Device::Device(Parts parts)
 
 Device::~Device() {
     stopping_ = true;
+    stop_hold();
     {
         std::lock_guard lock(network_mutex_);
         network_stop_ = true;
@@ -1158,6 +1159,12 @@ void Device::stage_event(std::string_view line) {
     if (overlays_) {
         overlays_->forget();
         if (settings.get()["microphone"]["muted"].boolean(false)) overlays_->microphone(true);
+        std::optional<cards::Card> card;
+        {
+            std::lock_guard lock(network_mutex_);
+            if (card_shown_) card = card_;
+        }
+        if (card) show_card(*card);   // the setup card, say, while a character was sent through the hotspot
     }
     std::string mode;
     {
@@ -1425,6 +1432,76 @@ std::string Device::timezone() {
 #endif
 }
 
+// ----- the button held (Standard's button_down, _hold_hints, button_up and setup_reset)
+
+bool Device::hold_wait(double seconds) {
+    std::unique_lock lock(hold_mutex_);
+    return !hold_cv_.wait_for(lock, std::chrono::duration<double>(seconds), [this] { return hold_cancel_; });
+}
+
+void Device::stop_hold() {
+    {
+        std::lock_guard lock(hold_mutex_);
+        hold_cancel_ = true;
+    }
+    hold_cv_.notify_all();
+    if (hold_thread_.joinable()) hold_thread_.join();
+    std::lock_guard lock(hold_mutex_);
+    hold_cancel_ = false;
+}
+
+void Device::button_down() {
+    activity();
+    stop_hold();
+    const bool muted = settings.get()["microphone"]["muted"].boolean(false);
+    const ButtonTiming t = button_timing;
+    hold_thread_ = start_thread("button", kSmallStack, [this, muted, t] {
+        if (!hold_wait(t.mute)) return;
+        if (overlays_) overlays_->hint(std::string("Let go to turn the microphone ") + (muted ? "on" : "off"));
+        if (!hold_wait(t.warn - t.mute)) return;
+        if (overlays_) overlays_->hint("Keep holding to forget the Wi-Fi and the settings-page password");
+        if (!hold_wait(t.reset - t.warn)) return;
+        if (overlays_) overlays_->hint("Let go now to forget the Wi-Fi and the settings-page password");
+    });
+}
+
+void Device::button_up(double held) {
+    stop_hold();
+    const ButtonTiming t = button_timing;
+    if (held < t.mute) {
+        if (overlays_) overlays_->hide(overlays::kHint);
+        button();
+    } else if (held < t.warn) {
+        if (overlays_) overlays_->hide(overlays::kHint);
+        const bool muted = !settings.get()["microphone"]["muted"].boolean(false);
+        json::Value change = json::Value::make_object(), group = json::Value::make_object(), merged;
+        group.set("muted", json::Value::make_bool(muted));
+        change.set("microphone", group);
+        std::string why;
+        if (settings.update(change, merged, why)) changed();
+        if (overlays_) overlays_->hint(muted ? "Microphone off" : "Microphone on", 2.0);
+    } else if (held < t.reset) {
+        if (overlays_) overlays_->hint("Nothing was changed", 2.0);
+    } else {
+        if (overlays_) overlays_->hide(overlays::kHint);
+        setup_reset();
+    }
+}
+
+void Device::setup_reset() {
+    // The settings-page password and the Wi-Fi forgotten; characters, keys and memories kept. Then it starts again.
+    interrupt();
+    files::remove(files::join(p_.data, "console-password"));
+    if (p_.wifi) p_.wifi->forget();
+    emit("device", "{\"did\": \"setup reset\"}");
+    show_card(cards::message_card("Setup reset", "The settings-page password and Wi-Fi were forgotten. Starting again\u2026"));
+    stop_hold();
+    const double wait = button_timing.restart_after;
+    hold_thread_ = start_thread("reset", kSmallStack, [this, wait] {
+        if (hold_wait(wait) && restart) restart();
+    });
+}
+
 // ----- Wi-Fi (Standard's network_watch, _connected and join_wifi)
 
 void Device::used() { last_use_ = now(); }
@@ -1433,6 +1510,7 @@ void Device::show_card(const cards::Card& card) {
     {
         std::lock_guard lock(network_mutex_);
         card_shown_ = true;
+        card_ = card;
     }
     if (overlays_) overlays_->picture(overlays::kCard, [this, card](overlays::Screen s) { return cards::picture(fonts_.regular, card, s); });
 }

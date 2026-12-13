@@ -70,7 +70,9 @@ The buyer's keys go only into a request's headers; nothing meant for logs ever h
   Wi-Fi: the hotspot opening and its card, joining from the page (a password too short, a wrong one, the right one),
   a saved network tried again unless someone is on the page, and a computer with none (`tests/test_wifi.cpp`).
 - Each time zone's POSIX rule for the board's clock, giving the same local times over a year as tzdata's own tables
-  (`tests/test_day.cpp`). `lite-host listen
+  (`tests/test_day.cpp`).
+- The button held, as Standard's: a press, the microphone off and on, nothing, a setup reset (`tests/test_wifi.cpp`);
+  the board's microphone brought from 24 kHz to 16 kHz with its tones kept (`tests/test_pico_voice.cpp`). `lite-host listen
   MODEL RECORDING.wav` hears any recording.
 - The conversation against stand-in services (`tests/fakes.hpp`): a network answering from canned replies in the
   services' own formats, a stage keeping the lines it is sent, a memory keeping its turns, and a speaker playing at

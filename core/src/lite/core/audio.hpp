@@ -27,6 +27,18 @@ constexpr double kOutputLatency = 0.06;   // from writing sound to hearing it (m
 // 16-bit sound -> mouth openness 0..1 (about -50 dBFS silent, -15 dBFS wide open).
 float loudness(std::span<const int16_t> frame);
 
+// 24 kHz to 16 kHz, a piece at a time: two samples out for each three in, through a windowed-sinc filter (Blackman,
+// 24 taps) that keeps what is under 7 kHz and takes away what would fold back from above 8 kHz. The board's speaker
+// and microphone share one clock, the voices' 24 kHz; the listener hears at 16 kHz.
+class Downsampler {
+public:
+    std::vector<int16_t> feed(std::span<const int16_t> in);
+
+private:
+    std::vector<float> in_;   // from input sample `base_` on
+    long base_ = 0, next_ = 0;
+};
+
 class SoundOut {
 public:
     virtual ~SoundOut() = default;

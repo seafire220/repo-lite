@@ -1,6 +1,7 @@
 #include "lite/core/audio.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -203,6 +204,69 @@ std::optional<std::vector<int16_t>> Detector::feed(std::span<const int16_t> fram
         return pcm;
     }
     return std::nullopt;
+}
+
+// ----- 24 kHz to 16 kHz
+
+namespace {
+
+constexpr int kDownHalf = 12;   // taps each side of the point
+
+// The two phases' taps (the point on an input sample, and halfway to the next), each summing to 1: a low-pass at
+// 7.5 kHz of the 24 kHz input (a third of its rate, less a little), windowed.
+const std::array<std::array<float, 2 * kDownHalf>, 2>& down_taps() {
+    static const auto t = [] {
+        std::array<std::array<float, 2 * kDownHalf>, 2> out{};
+        const double cutoff = 7500.0 / 24000.0;   // cycles a sample
+        for (int r = 0; r < 2; ++r) {
+            const double f = r * 0.5;
+            std::array<double, 2 * kDownHalf> h{};
+            double sum = 0;
+            for (int k = -kDownHalf + 1; k <= kDownHalf; ++k) {
+                const double d = k - f;
+                const double x = 2 * cutoff * d;
+                const double s = x == 0 ? 1.0 : std::sin(std::numbers::pi * x) / (std::numbers::pi * x);
+                const double w = std::abs(d) >= kDownHalf ? 0.0
+                               : 0.42 + 0.5 * std::cos(std::numbers::pi * d / kDownHalf) + 0.08 * std::cos(2 * std::numbers::pi * d / kDownHalf);
+                h[static_cast<size_t>(k + kDownHalf - 1)] = s * w;
+                sum += s * w;
+            }
+            for (size_t k = 0; k < h.size(); ++k) out[static_cast<size_t>(r)][k] = static_cast<float>(h[k] / sum);
+        }
+        return out;
+    }();
+    return t;
+}
+
+}  // namespace
+
+std::vector<int16_t> Downsampler::feed(std::span<const int16_t> in) {
+    for (int16_t s : in) in_.push_back(static_cast<float>(s));
+    std::vector<int16_t> out;
+    const long total = base_ + static_cast<long>(in_.size());
+    const auto& t = down_taps();
+    for (;;) {
+        // Output sample n sits at input position 3n/2: sample i, and half a sample on when n is odd.
+        const long three = 3 * next_, i = three / 2;
+        const int r = static_cast<int>(three % 2);
+        if (i + kDownHalf >= total) break;   // the look-ahead not here yet
+        float acc = 0;
+        const auto& h = t[static_cast<size_t>(r)];
+        for (int k = -kDownHalf + 1; k <= kDownHalf; ++k) {
+            const long j = i + k;
+            if (j < base_) continue;   // before the start: silence
+            acc += in_[static_cast<size_t>(j - base_)] * h[static_cast<size_t>(k + kDownHalf - 1)];
+        }
+        out.push_back(static_cast<int16_t>(std::clamp(std::lround(acc), -32768L, 32767L)));
+        ++next_;
+    }
+    const long keep_from = (3 * next_) / 2 - kDownHalf + 1;
+    if (keep_from > base_) {
+        const long drop = std::min<long>(keep_from - base_, static_cast<long>(in_.size()));
+        in_.erase(in_.begin(), in_.begin() + drop);
+        base_ += drop;
+    }
+    return out;
 }
 
 }  // namespace lite::core

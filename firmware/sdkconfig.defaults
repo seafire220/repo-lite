@@ -35,3 +35,7 @@ CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC=y
 CONFIG_NVS_SEC_HMAC_EFUSE_KEY_ID=5
 # TLS's buffers in PSRAM (the AI services' HTTPS and the live camera's): the chip's own memory is kept for the screen.
 CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+# The microSD card (FAT32: ESP-IDF reads no exFAT): long file names, in UTF-8 (characters', pictures' and memories' names).
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FATFS_MAX_LFN=255
+CONFIG_FATFS_API_ENCODING_UTF_8=y

@@ -1,7 +1,8 @@
-# Two slots for the firmware, so a signed update can be tried and the old one kept (as Standard's updates).
+# Two slots for the firmware, so a signed update can be tried and the old one kept (as Standard's updates). Each is
+# 7.5 MB: the firmware is about 6 MB, its fonts, towns and settings page built in. Everything else is on the card.
 # Name,   Type, SubType, Offset,   Size
 nvs,      data, nvs,     0x9000,   0x6000
 otadata,  data, ota,     0xf000,   0x2000
 phy_init, data, phy,     0x11000,  0x1000
-ota_0,    app,  ota_0,   0x20000,  6M
-ota_1,    app,  ota_1,   ,         6M
+ota_0,    app,  ota_0,   0x20000,  0x780000
+ota_1,    app,  ota_1,   ,         0x780000

@@ -7,6 +7,7 @@
 #include <memory>
 #include <string_view>
 
+#include "esp_heap_caps.h"
 #include "esp_http_server.h"
 #include "esp_https_server.h"
 #include "esp_log.h"
@@ -190,6 +191,17 @@ esp_err_t answer(httpd_req_t* req) {
         httpd_resp_set_status(req, status_line(413));
         httpd_resp_set_type(req, "text/plain; charset=utf-8");
         httpd_resp_sendstr(req, "the character file is too large");
+        return ESP_OK;
+    }
+    // Read into memory (PSRAM). Refused, rather than the board stopping (it has no exceptions to catch), when there is
+    // no room for it and the work the core does with it: a character file is unpacked beside itself.
+    const size_t room = heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
+    if (req->content_len * 2 + (1u << 20) > room) {
+        httpd_resp_set_status(req, status_line(503));
+        httpd_resp_set_type(req, "text/plain; charset=utf-8");
+        const std::string why = "the device has no room for a file this large just now (" + std::to_string(room >> 20) +
+                                " MB free; a file of up to half that can be sent)";
+        httpd_resp_sendstr(req, why.c_str());
         return ESP_OK;
     }
     r.body.resize(req->content_len);

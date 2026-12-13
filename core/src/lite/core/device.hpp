@@ -104,6 +104,18 @@ public:
     bool say(std::string_view text, std::string& why);
     void interrupt();
     void button();
+    // The button held (Standard's button_down and button_up; the board has no button: its touch screen stands in for
+    // it). While it is held the screen says what letting go will do: before 2 s a press; from 2 s the microphone off
+    // (or on); from 7 s nothing; from 12 s a setup reset (the Wi-Fi and the settings-page password forgotten,
+    // characters and keys kept, and the device starting again).
+    struct ButtonTiming {
+        double mute = 2, warn = 7, reset = 12;   // Standard's MUTE_HOLD, RESET_WARN, RESET_HOLD
+        double restart_after = 2;               // the reset's card shown this long before the restart
+    } button_timing;
+    void button_down();
+    void button_up(double held);
+    void setup_reset();
+    std::function<void()> restart;   // the board starts again (none on a computer)
     // The microphone's 20 ms frames.
     void frame(std::span<const int16_t> samples);
     // The settings or the character changed: the conversation is made again when next needed.
@@ -291,10 +303,18 @@ private:
         std::string label, kind;
         int times = 0;   // 0: as the settings say
     };
+    std::mutex hold_mutex_;   // the button's hold: its hints, or a setup reset's wait, on a thread of their own
+    std::condition_variable hold_cv_;
+    bool hold_cancel_ = false;
+    std::thread hold_thread_;
+    void stop_hold();
+    bool hold_wait(double seconds);   // false once cancelled
+
     std::mutex network_mutex_;   // guards what follows
     std::condition_variable network_cv_;
     std::optional<std::pair<std::string, std::string>> hotspot_;   // the setup hotspot's name and password, while open
     bool network_stop_ = false, card_shown_ = false;
+    cards::Card card_;   // the card on the screen, shown again on a stage that starts again
     std::thread network_thread_;
     std::atomic<double> last_use_{0};
     void network_watch();

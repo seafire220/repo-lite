@@ -14,6 +14,7 @@
 #include "check.hpp"
 #include "fakes.hpp"
 #include "image.hpp"
+#include "lite/core/audio.hpp"
 #include "lite/core/device.hpp"
 #include "lite/core/onboard.hpp"
 #include "lite/core/pico_voice.hpp"
@@ -357,4 +358,41 @@ TEST(pico_voice_speaks_a_whole_reply_with_the_mouth_in_step) {
     }
     CHECK(lines.has("{\"state\":\"speaking\"}"));
     CHECK(open >= 10);
+}
+
+// The board's microphone, at the speaker's 24 kHz, brought down to the listener's 16 kHz: a voice's tones kept, what
+// would fold back from above 8 kHz taken away, and the same in any pieces.
+TEST(audio_downsampler_keeps_speech_and_drops_what_would_fold_back) {
+    auto tone = [](double hz, size_t n) {
+        std::vector<int16_t> s(n);
+        for (size_t i = 0; i < n; ++i) s[i] = static_cast<int16_t>(std::lround(10000 * std::sin(2 * std::numbers::pi * hz * static_cast<double>(i) / 24000)));
+        return s;
+    };
+    for (const double hz : {300.0, 1000.0, 3000.0, 6000.0}) {
+        Downsampler d;
+        const auto out = d.feed(tone(hz, 4800));
+        CHECK(out.size() > 3150 && out.size() <= 3200);   // two thirds, less the filter's look-ahead
+        double worst = 0;
+        for (size_t n = 40; n + 40 < out.size(); ++n) {
+            const double want = 10000 * std::sin(2 * std::numbers::pi * hz * static_cast<double>(n) / 16000);
+            worst = std::max(worst, std::abs(out[n] - want));
+        }
+        std::printf("  %.0f Hz: at most %.0f off in 10000\n", hz, worst);
+        CHECK(worst < (hz < 5000 ? 150 : 600));
+    }
+    // 10 kHz would fold back to 6 kHz: it is all but gone.
+    Downsampler fold;
+    const auto gone = fold.feed(tone(10000, 4800));
+    std::printf("  10 kHz: %.0f left of 7071\n", rms(std::span<const int16_t>(gone).subspan(40, gone.size() - 80)));
+    CHECK(rms(std::span<const int16_t>(gone).subspan(40, gone.size() - 80)) < 300);
+    // Pieces of any size give the same.
+    const auto in = tone(1000, 4800);
+    Downsampler whole, bits;
+    const auto all = whole.feed(in);
+    std::vector<int16_t> pieced;
+    for (size_t at = 0, step = 1; at < in.size(); at += step, step = step * 3 % 487 + 1) {
+        const auto out = bits.feed(std::span<const int16_t>(in).subspan(at, std::min(step, in.size() - at)));
+        pieced.insert(pieced.end(), out.begin(), out.end());
+    }
+    CHECK(pieced == all);
 }
