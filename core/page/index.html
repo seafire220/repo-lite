@@ -104,6 +104,7 @@
         <textarea id="edit-persona" rows="14"></textarea></label>
       <label>Voice service for this character <select id="edit-voice-provider">
         <option value="">(same as AI services)</option>
+        <option value="local">On this device (free)</option>
         <option value="elevenlabs">ElevenLabs</option>
         <option value="cartesia">Cartesia</option>
         <option value="fishaudio">Fish Audio</option>
@@ -273,7 +274,7 @@
     <fieldset data-group="tts">
       <legend>2. Voice</legend>
       <label>Service <select id="tts-provider">
-        <option value="">choose…</option>
+        <option value="">choose…</option><option value="local">On this device (free)</option>
         <option value="elevenlabs">ElevenLabs</option>
         <option value="cartesia">Cartesia</option>
         <option value="fishaudio">Fish Audio</option>
@@ -283,11 +284,11 @@
         <option value="google">Google Cloud</option>
         <option value="openai">OpenAI</option>
         <option value="custom">Other (OpenAI-compatible)</option></select></label>
-      <p class="muted">This device has no free voice of its own yet: choose a voice service.</p>
       <div class="keybox" data-key-for="tts"></div>
       <label class="for-custom">Address <input id="tts-base_url"></label>
       <label class="for-cloud">Model <input id="tts-model"></label>
-      <label>Voice <input id="tts-voice" list="tts-voices"> <button type="button" id="btn-voices" class="for-voicelist">List voices</button></label>
+      <label class="not-local">Voice <input id="tts-voice" list="tts-voices"> <button type="button" id="btn-voices" class="for-voicelist">List voices</button></label>
+      <p class="muted for-local">One voice, British English, made on the device itself (no internet needed). A voice service sounds more natural.</p>
       <datalist id="tts-voices"></datalist>
       <button type="button" data-test="tts">Save and test</button> <span id="test-tts"></span>
     </fieldset>

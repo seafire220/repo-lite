@@ -1233,6 +1233,65 @@
      }
     }
    }
+  ],
+  [
+   {
+    "tts": {
+     "speed": 1.2
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "tts": {
+      "provider": "local",
+      "model": "",
+      "voice": "",
+      "base_url": "",
+      "speed": 1.2
+     }
+    }
+   }
+  ],
+  [
+   {
+    "tts": {
+     "provider": "elevenlabs",
+     "voice": "Rachel"
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "tts": {
+      "provider": "elevenlabs",
+      "model": "",
+      "voice": "Rachel",
+      "base_url": "",
+      "speed": 1.2
+     }
+    }
+   }
+  ],
+  [
+   {
+    "tts": {
+     "provider": "local",
+     "voice": ""
+    }
+   },
+   {
+    "ok": true,
+    "groups": {
+     "tts": {
+      "provider": "local",
+      "model": "",
+      "voice": "",
+      "base_url": "",
+      "speed": 1.2
+     }
+    }
+   }
   ]
  ],
  "keys": [

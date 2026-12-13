@@ -19,6 +19,7 @@ add_library(lite_core STATIC
   src/lite/core/onboard.cpp
   src/lite/core/overlays.cpp
   src/lite/core/phone_apps.cpp
+  src/lite/core/pico_voice.cpp
   src/lite/core/persona.cpp
   src/lite/core/planner.cpp
   src/lite/core/net.cpp
@@ -38,6 +39,6 @@ add_library(lite_core STATIC
 )
 target_include_directories(lite_core PUBLIC src)
 find_package(Threads REQUIRED)
-target_link_libraries(lite_core PUBLIC lite_stage Threads::Threads PRIVATE babytalk_stt miniz qrcodegen)
+target_link_libraries(lite_core PUBLIC lite_stage Threads::Threads PRIVATE babytalk_stt miniz qrcodegen svox_pico)
 target_include_directories(lite_core PRIVATE ${PROJECT_SOURCE_DIR}/third_party/babytalk)
 target_compile_options(lite_core PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)

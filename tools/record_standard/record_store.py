@@ -7,8 +7,8 @@ MAIN is a checkout of the main project (seafire220/repo), normally at the commit
 core/companion/store.py is given changes one after another (good ones and ones it refuses), in a fresh folder:
 each change's verdict (its words when refused), and the groups it changed as they then are; then keys set, refused,
 shown only as set or not, and taken out of text. Lite has fewer settings than Standard (no 3D avatars:
-"character_format" is Standard's alone), and a different voice to start with, so only what both have is recorded. The result goes to fixtures/store.json. With --check, nothing is written: it fails if the
-recording is not what MAIN's store gives now.
+"character_format" is Standard's alone), so only what both have is recorded. The result goes to fixtures/store.json.
+With --check, nothing is written: it fails if the recording is not what MAIN's store gives now.
 """
 import json
 import os
@@ -97,6 +97,9 @@ CHANGES = [
     {"live": {"app_address": 5}},
     {"live": {"app_address": "x" * 65}},
     {"live": {"app_address": "ü" * 64}},
+    {"tts": {"speed": 1.2}},
+    {"tts": {"provider": "elevenlabs", "voice": "Rachel"}},
+    {"tts": {"provider": "local", "voice": ""}},
 ]
 
 KEYS = [("openai", "sk-test-not-real-0123456789"), ("groq", "  gsk_test_not_real_abcdef  "), ("nope", "x"),

@@ -9,6 +9,7 @@ C++20 with nothing board-specific: the same code runs in the tests on a computer
 | `src/lite/core/pyrandom.hpp` | Python's random numbers (the Mersenne Twister, as CPython seeds and draws it), so the planner chooses as Standard's does | Python's `random` |
 | `src/lite/core/llm.*` | The language model's client: requests for OpenAI-compatible services (OpenAI, Groq, OpenRouter, Gemini, a server on the owner's computer) and for Claude (Anthropic's Messages API), and their replies streamed in as server-sent events; reasoning models' thinking left unsaid; errors in the owner's words. No network inside: the board's HTTP client carries the requests | `providers.py`, `anthropic_llm.py` |
 | `src/lite/core/voice.*` | The character's voice: every voice service Standard has (ElevenLabs, Cartesia, Fish Audio, Inworld AI, MiniMax, Deepgram, Google Cloud, and OpenAI's speech API with any service or computer that speaks it), each asked for 16-bit sound at 24 kHz and streamed as it comes (raw, base64 lines, hex events or a WAV, as each sends it), and each service's list of voices to choose from | `providers.py` (the `*TTS` classes) |
+| `src/lite/core/pico_voice.*` | The board's own voice, free and with no network: SVOX Pico's British English (`third_party/svox_pico/`, its files on the card's `voice/`), the device's voice until the owner chooses a service, as Standard's own is; a sentence at a time at the settings' speed, Pico's commands kept out of what it is given, its 16 kHz sound resampled to 24 kHz as it comes (three samples for two, through a windowed-sinc filter), stopped at once when interrupted | `providers.py` (`LocalTTS`: Standard's is Piper, too large for the chip and GPL through espeak-ng; L-014) |
 | `src/lite/core/listen.*` | Listening through a service: a recording sent as a WAV file to any OpenAI-compatible transcription service (Groq's, free with the buyer's own free key; OpenAI's; a Whisper server on the buyer's computer), its words read back | `providers.py` (`OpenAICompatibleSTT`) |
 | `src/lite/core/onboard.*` | Listening on the board itself, free and private: BabyTalk's speech-to-text (`third_party/babytalk/`), its model mapped wherever it lies (on the board, loaded from the microSD card), the same steps on the board and in the tests | Standard's on-device recogniser (Moonshine) is too large for the chip; L-010 |
 | `src/lite/core/speech_text.*` | A reply streamed in pieces, cut into sentences with their feelings ([happy]), gestures, timers, alarms and searches; what is said aloud (no markdown or emoji); the speaking rules the model is given; family-safe softening; a persona's greeting | `speech_text.py`, `family.py`, `characters.py` |
@@ -55,7 +56,12 @@ The buyer's keys go only into a request's headers; nothing meant for logs ever h
   inside a 200 reply), each service's request as Standard sends it, and the key kept out of anything meant for
   logs (`tests/test_voice.cpp`).
 - Listening on the board, on four test recordings (`fixtures/speech/`), with the model it uses: what it hears,
-  word by word (`tests/test_onboard.cpp`; the model comes from `tools/fetch_speech_model.sh`). `lite-host listen
+  word by word (`tests/test_onboard.cpp`; the model comes from `tools/fetch_speech_model.sh`).
+- The board's own voice: the four test sentences said by it and heard by the board's listening model (no more words
+  wrong than Standard's voice), its sound at 24 kHz through the conversation's path with no request made, the
+  resampling (tones kept, the same in any pieces), stopping and speaking again, its speed, Pico's commands kept
+  out, the device's default and a missing voice's message, and a whole reply spoken with the mouth moving
+  (`tests/test_pico_voice.cpp`). `lite-host listen
   MODEL RECORDING.wav` hears any recording.
 - The conversation against stand-in services (`tests/fakes.hpp`): a network answering from canned replies in the
   services' own formats, a stage keeping the lines it is sent, a memory keeping its turns, and a speaker playing at

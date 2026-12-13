@@ -8,6 +8,7 @@
 // buyer's key goes only into a request's headers (or, for the one service that asks for it there, nowhere else).
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -41,6 +42,14 @@ public:
     virtual Outcome finish(const Sink& on_sound) = 0;
     // Who speaks, in the owner's messages ("ElevenLabs could not be reached ...").
     virtual std::string service() const { return "The voice service"; }
+
+    // A voice made on the device itself (the board's own, pico_voice.hpp) sends no request: it speaks here,
+    // its sound going to on_sound as it is made, until it is done or `stop` is set.
+    virtual bool on_device() const { return false; }
+    virtual Outcome speak_here(std::string_view text, const Sink& on_sound, const std::atomic<bool>& stop) {
+        (void)text, (void)on_sound, (void)stop;
+        return {false, service() + " speaks through a service", false};
+    }
 
     // Choosing a voice: the requests that list the account's voices (none for a service whose voices are named
     // by hand), then the voices read from their replies (in the same order; an empty reply for one that failed).

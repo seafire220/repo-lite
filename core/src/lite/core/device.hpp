@@ -33,6 +33,7 @@
 #include "lite/core/overlays.hpp"
 #include "lite/core/net.hpp"
 #include "lite/core/onboard.hpp"
+#include "lite/core/pico_voice.hpp"
 #include "lite/core/settings.hpp"
 #include "lite/core/stage_link.hpp"
 #include "lite/core/voice.hpp"
@@ -61,7 +62,8 @@ public:
         // the stage: without both, nothing is shown over the character.
         std::span<const uint8_t> font, font_bold;
         OverlayShelf* shelf = nullptr;
-        // The microSD card's own files (card/ in the repository): the built-in background pictures among them.
+        // The microSD card's own files (card/ in the repository): the built-in background pictures and the board's
+        // own voice (voice/) among them.
         std::string card;
     };
     explicit Device(Parts parts);
@@ -211,6 +213,7 @@ private:
     };
 
     Parts p_;
+    PicoEngine pico_;   // the board's own voice, loaded from the card when first chosen (it outlives every voice made)
     std::mutex mutex_;   // guards talk_, why_not_, memories_, memory_retry_
     std::shared_ptr<Talk> talk_;
     std::string why_not_;   // why talking could not be made with these settings (not tried again until they change)

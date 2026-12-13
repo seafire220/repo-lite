@@ -692,6 +692,8 @@ function shapeGroup(group) {
   for (const el of box.querySelectorAll(".for-anthropic")) el.hidden = provider !== "anthropic";
   for (const el of box.querySelectorAll(".for-cloud")) el.hidden = group === "tts" ? NO_MODEL.has(provider) : provider === "local";
   for (const el of box.querySelectorAll(".for-voicelist")) el.hidden = !VOICE_LIST_PROVIDERS.has(provider);
+  for (const el of box.querySelectorAll(".for-local")) el.hidden = provider !== "local";
+  for (const el of box.querySelectorAll(".not-local")) el.hidden = provider === "local";
   const model = $(group + "-model");
   if (model && info[group] !== undefined) model.placeholder = info[group];
   const keybox = box.querySelector(".keybox");

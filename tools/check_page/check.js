@@ -89,6 +89,13 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await page.fill("#llm-model", "stand-in-model");
   await page.click('button[data-test="llm"]');
   await expectText("#test-llm", "Working: replied:");
+  // The voice starts as the device's own, as Standard's does: no key, no voice to name, said on the device itself.
+  if (await page.inputValue("#tts-provider") !== "local") problems.push("the voice is not the device's own to start with");
+  if (!await page.isVisible('fieldset[data-group="tts"] .for-local')) problems.push("the device voice's note is not shown");
+  if (await page.isVisible("#tts-voice")) problems.push("a voice to name is asked for with the device's own");
+  await page.click('button[data-test="tts"]');
+  await expectText("#test-tts", "Working: spoke");
+  await page.locator('fieldset[data-group="tts"]').screenshot({ path: shots + "/3-voice-on-the-device.png" });
   await page.selectOption("#tts-provider", "openai");
   await page.fill("#tts-voice", "alloy");
   await page.click('button[data-test="tts"]');

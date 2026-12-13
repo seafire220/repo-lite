@@ -39,6 +39,7 @@ Outcome stream_reply(Net& net, LanguageModel& model, std::string_view system, co
 
 Outcome stream_voice(Net& net, Voice& voice, std::string_view text, const Voice::Sink& on_sound,
                      const std::atomic<bool>& stop) {
+    if (voice.on_device()) return voice.speak_here(text, on_sound, stop);
     Request request;
     Outcome why;
     if (!voice.request(text, request, why)) return why;

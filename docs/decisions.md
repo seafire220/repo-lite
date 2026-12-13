@@ -136,7 +136,7 @@ those still hold here unless one of these says otherwise.
   with the settings page, as on Standard. A free voice on the board itself is still open: Standard's (Piper, with
   espeak-ng) is too heavy for the chip and GPL; BabyTalk's sanoTTS voices would fit but parts of them are GPL-3.0
   until their author says otherwise; CMU Flite (BSD-style) fits and is free but sounds robotic. To decide with the
-  owner once the board is here.
+  owner once the board is here. (Decided in L-014: SVOX Pico, British English.)
 - Decision, listening: two ways, the buyer's choice. On the board, free and private, with no key: BabyTalk's
   speech-to-text (github.com/tlack/babytalk, MIT, pinned in `third_party/babytalk/`; its model is NVIDIA's
   Citrinet-256, CC-BY-4.0, which needs only credit), English only and of basic accuracy. Lite runs it through its
@@ -246,10 +246,11 @@ those still hold here unless one of these says otherwise.
   MediaPipe itself (`tools/check_page/record_check.js --camera ... --https`). On the board, built (the firmware's CI);
   it runs once the board serves the page (phase 2), and needs the clock set from the internet first.
 
-## L-014 — The free voice on the board (proposed: SVOX Pico, British English; the owner chooses by ear)
+## L-014 — The free voice on the board: SVOX Pico, British English
 
 - Date: 2026-12-12
-- Status: proposed. L-010 left the free voice open, to decide with the owner. The permissive candidates small enough
+- Status: decided by the owner ("Pico British", 2026-12-12), after listening to the samples. L-010 had left the free
+  voice open, to decide with the owner. The permissive candidates small enough
   for the chip are now measured side by side (`tools/free_voice_check.py`; samples on a listening page for the
   owner): CMU Flite 2.2's voices (BSD-style; kal, slt, rms, awb) and SVOX Pico (Apache-2.0; British and American
   English), next to Standard's Kokoro voice, which cannot come (its English reader is espeak-ng, GPL, and the model
@@ -264,6 +265,14 @@ those still hold here unless one of these says otherwise.
   from, which is why Debian files Pico as non-free; the licence allows shipping them). Flite's slt, the clearest to
   the machine, if the owner prefers its sound. A machine's ear measures clarity only: the choice is made by
   listening.
-- Then: the chosen engine goes into the firmware as the free choice, said through the same path as the voice
-  services (16-bit sound, the mouth moving with it), with its licence in `docs/05-licences.md`.
+- Done: Pico's engine is in the firmware (`third_party/svox_pico/`, Android's source, unchanged) and its British
+  English files on the microSD card (`card/voice/`, 1.0 MB). It is the device's voice until the owner chooses a
+  service, as Standard's own is (the settings' voice service "local", Standard's default; "On this device (free)"
+  on the page, for the device or one character). It speaks through the same path as the voice services
+  (`core/src/lite/core/pico_voice.*`): its 16 kHz sound resampled to 24 kHz as it comes, the mouth and syllables
+  timed on it as on any voice, stopped at once when interrupted. Checked (`tests/test_pico_voice.cpp`): 4 of the
+  36 words heard wrong by the board's listening model, as measured when it was chosen; the voice's speed setting is
+  Pico's own; its stack goes no deeper than 7.6 KB (the voice's thread has 16 KB); 2.5 MB of working memory, in
+  the board's PSRAM. Its notice is in `docs/05-licences.md`. Left for the board: how much of a core it takes there
+  (estimated above).
 

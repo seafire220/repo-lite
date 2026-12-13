@@ -38,7 +38,8 @@ public:
 Outcome stream_reply(Net& net, LanguageModel& model, std::string_view system, const std::vector<Message>& messages,
                      const std::function<void(std::string_view)>& on_text, const std::atomic<bool>& stop);
 
-// A sentence in the character's voice: its sound goes to on_sound as it arrives.
+// A sentence in the character's voice: its sound goes to on_sound as it arrives (from the voice service, or as the
+// board's own voice makes it).
 Outcome stream_voice(Net& net, Voice& voice, std::string_view text, const Voice::Sink& on_sound,
                      const std::atomic<bool>& stop);
 

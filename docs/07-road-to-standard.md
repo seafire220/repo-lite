@@ -68,7 +68,7 @@ end. "Not on Lite" says why.
 | **Backup** | Download and restore | Download and restore on the Device tab, as Standard's (its checks, its words); Lite's own kind of backup, made a piece at a time | Done |
 | **Licences** | A tab listing everything shipped | `docs/05-licences.md`, served by the page at `/licences` from the firmware | Done |
 | **USB to a laptop** | A network over USB | – | 3 |
-| **Free voice on the device** | Piper | – | Proposed (L-014): SVOX Pico, British English (Apache-2.0, 1.3 MB, about 0.1 s of one core per second of speech), or CMU Flite's slt; measured against Standard's Kokoro (`tools/free_voice_check.py`), for the owner to choose by ear; then built in |
+| **Free voice on the device** | Piper, the default | SVOX Pico, British English (L-014, the owner's choice by ear; Apache-2.0; 1.0 MB on the card, the engine in the firmware), the default as Standard's is: "On this device (free)" on the page, for the device or one character, at the settings' speed; heard as clearly by the board's listening model as Standard's Kokoro | 2: how much of a core it takes on the chip (estimated at about 0.1 s of one core per second of speech) |
 
 ## The order
 

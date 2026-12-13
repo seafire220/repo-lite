@@ -261,7 +261,14 @@ std::unique_ptr<Voice> Device::build_voice(std::string& why, const std::string& 
         if (model.empty() && active == "openai" && !same) model = "gpt-4o-mini-tts";
         return make_voice(active, secrets().get(k->secret), chosen, model, base);
     }
-    why = active == "local" ? "Lite has no voice of its own yet: choose a voice service" : "no voice service is chosen yet";
+    if (active == "local") {
+        // The board's own voice, at the settings' speed (Standard's LocalTTS: 1 when none is set).
+        std::string problem;
+        if (!pico_.open(p_.card + "/voice", problem)) return why = "the board's own voice could not be loaded: " + problem, nullptr;
+        const double speed = tts["speed"].is_number() && tts["speed"].number() != 0 ? tts["speed"].number() : 1.0;
+        return make_pico_voice(pico_, speed);
+    }
+    why = "no voice service is chosen yet";
     return nullptr;
 }
 

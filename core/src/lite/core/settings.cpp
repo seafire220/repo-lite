@@ -20,12 +20,12 @@ const std::vector<std::string> kSecretNames = {"openai",   "anthropic", "openai_
 
 namespace {
 
-// Standard's defaults, for what Lite has. The voice: none chosen yet (Lite has no free voice of its own so far);
-// listening: on the board itself.
+// Standard's defaults, for what Lite has. The voice and listening: on the board itself (the board's own voice,
+// pico_voice.hpp, and its own listening model).
 const char* const kDefaults = R"({
  "llm": {"provider": "", "model": "", "base_url": "", "temperature": 0.8, "max_tokens": 400, "server": "ollama", "context": 0},
  "stt": {"provider": "local", "model": "", "base_url": "", "language": "en"},
- "tts": {"provider": "", "model": "", "voice": "", "base_url": "", "speed": 1.0},
+ "tts": {"provider": "local", "model": "", "voice": "", "base_url": "", "speed": 1.0},
  "listening": {"mode": "auto", "end_silence": 0.8, "max_turn": 30.0, "voice_interrupt": false},
  "conversation": {"history_turns": 12, "memory": true, "web_search": true, "gestures": true, "random_gestures": true},
  "active_character": "",

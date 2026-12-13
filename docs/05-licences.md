@@ -16,6 +16,7 @@ licence texts) ship with the device, as Standard's do (its docs/34-licences.md);
 | BabyTalk's speech-to-text engine (`third_party/babytalk/`: its inference runtime, front end and decoding) | MIT (Thomas Lackner); parts of its runtime adapted from Espressif's ESP-DL (MIT) | Keep the notice |
 | miniz (`third_party/miniz/`: the zip reader and inflate that open character files, and the compressor for backups) | MIT (Rich Geldreich, RAD Game Tools, Valve Software) | Keep the notice |
 | QR Code generator (`third_party/qrcodegen/`: the QR code the settings page shows for a phone to record a gesture with) | MIT (Project Nayuki) | Keep the notice (under *Notices* below) |
+| SVOX Pico (`third_party/svox_pico/`: the board's own voice, L-014; from Android's source, unchanged) | Apache-2.0 (SVOX AG) | Keep its notice (`lib/NOTICE`, under *Notices* below) and give the licence's text (below); state changes to its files (we make none) |
 | The time zone tables (`third_party/tzdata/`: `zone1970.tab` and `zone.tab` from IANA's time zone database) | Public domain | Nothing |
 | stb_truetype (`third_party/stb_truetype/`: the font rasteriser for the words over the character) | MIT (Sean Barrett), or the public domain | Keep the notice |
 | The DejaVu fonts, Sans and Sans Bold (`third_party/dejavu/`: the words over the character, as on Standard) | Bitstream Vera's licence, with DejaVu's changes in the public domain and the Arev fonts' notice | Keep the notices with every copy (under *Notices* below); not sold by themselves; a changed font not called Bitstream or Vera |
@@ -32,6 +33,7 @@ owner's own work, but for the towns (GeoNames', above).
 |---|---|---|
 | The built-in background pictures (`card/backgrounds/`, drawn by the main project's code and recorded from it) | The owner's own | |
 | What a phone needs to read movement in its browser (`mocap/`, put on the card by `tools/fetch_mocap_assets.py`): MediaPipe for the web (`@mediapipe/tasks-vision` 1.2.3) and its face landmarker and pose landmarker (lite) models, by Google | Apache-2.0 (the package says so; the models' cards say the same) | The licence's text to whoever receives them (under *Notices* below): the device gives them, unchanged, to the owner's phone when it records a gesture, and the recorder page links to these notices (`/licences`); the `LICENSE` beside the files says so too |
+| The board's own voice, British English (`voice/en-GB_ta.bin` and `voice/en-GB_kh0_sg.bin`: SVOX Pico's language files, from Android's source, unchanged; `card/voice/`) | Apache-2.0 (SVOX AG) | As Pico's engine, above (its notice under *Notices* below) |
 | The speech model for listening on the board (`citrinet256_noisy_int8.mmrt`): BabyTalk's conversion and fine-tuning of NVIDIA's `stt_en_citrinet_256_ls` | CC-BY-4.0 | Credit: "derived from stt_en_citrinet_256_ls by NVIDIA, licensed CC-BY-4.0; converted and fine-tuned by BabyTalk", shown with the device's notices |
 
 ## Only on a computer (never in the firmware)
@@ -40,7 +42,7 @@ owner's own work, but for the towns (GeoNames', above).
 |---|---|---|
 | stb_image, stb_image_write | MIT (or public domain) | `host/` (the Linux runner and tests) |
 | OpenSSL (libssl, libcrypto) | Apache-2.0 | `host/` (`lite-host serve`'s HTTPS for the live camera, and the certificate it makes; the board does the same with ESP-IDF's mbedTLS) |
-| CMU Flite and SVOX Pico (the `flite` and `pico2wave` commands) | BSD-style; Apache-2.0 | `tools/free_voice_check.py`, on a computer: the candidates for the board's free voice, measured (L-014); neither is in the firmware until one is chosen |
+| CMU Flite, and SVOX Pico's own command (the `flite` and `pico2wave` commands) | BSD-style; Apache-2.0 | `tools/free_voice_check.py`, on a computer: the candidates for the board's free voice, measured (L-014); Flite is never in the firmware (Pico's engine is, above) |
 | libcurl | curl's licence (MIT-style) | `host/` (`lite-host serve`'s way to the AI services on a computer; the board's own HTTP client does it there) |
 | Playwright and its Chromium | Apache-2.0, BSD-3-Clause | `tools/check_page/` (the settings page's check in a browser, on a computer and in CI) |
 | The test recordings (`fixtures/speech/`), spoken by the Kokoro voice | Apache-2.0 (the voice) | `tests/` only |
@@ -266,8 +268,23 @@ subject to the following conditions:
   Software.
 ```
 
+SVOX Pico's notice, for its engine (`third_party/svox_pico/lib/NOTICE`) and its British English files on the card:
+
+```
+   Copyright (C) 2008-2009 SVOX AG, Baslerstr. 30, 8048 Zuerich, Switzerland
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+```
+
 The Apache License, Version 2.0, under which MediaPipe for the web and its models (on the card, given to a phone
-recording a gesture), ESP-IDF and the board's drivers above are licensed (from apache.org, unchanged):
+recording a gesture), SVOX Pico, ESP-IDF and the board's drivers above are licensed (from apache.org, unchanged):
 
 ```
                                  Apache License
