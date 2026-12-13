@@ -29,6 +29,9 @@ inline constexpr const char* kHeard = "heard";
 inline constexpr const char* kMic = "mic-off";
 inline constexpr const char* kHint = "hint";
 inline constexpr const char* kClock = "clock";
+// A message in place of the character (cards.hpp): the whole screen, over the clock, captions and the microphone sign,
+// under a hint.
+inline constexpr const char* kCard = "card";
 const char* anchor_of(std::string_view slot);
 int layer_of(std::string_view slot);
 
@@ -91,6 +94,8 @@ public:
     void hint(const std::string& text, double seconds = 0);
     void microphone(bool muted);
     void clock(const std::string& shown_time, const std::string& suffix, const std::string& date, std::optional<Glance> glance);
+    // A whole-screen picture in a slot (a card), drawn for the screen's size as it is when its turn comes.
+    void picture(const std::string& slot, std::function<paint::Image(Screen)> draw);
     // Fade a slot out, now or after a while (a later show cancels it).
     void hide(const std::string& slot, double after = 0);
     void clear();

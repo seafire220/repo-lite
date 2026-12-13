@@ -16,6 +16,8 @@ licence texts) ship with the device, as Standard's do (its docs/34-licences.md);
 | BabyTalk's speech-to-text engine (`third_party/babytalk/`: its inference runtime, front end and decoding) | MIT (Thomas Lackner); parts of its runtime adapted from Espressif's ESP-DL (MIT) | Keep the notice |
 | miniz (`third_party/miniz/`: the zip reader and inflate that open character files, and the compressor for backups) | MIT (Rich Geldreich, RAD Game Tools, Valve Software) | Keep the notice |
 | QR Code generator (`third_party/qrcodegen/`: the QR code the settings page shows for a phone to record a gesture with) | MIT (Project Nayuki) | Keep the notice (under *Notices* below) |
+| Wi-Fi through the board's ESP32-C6 (`espressif/esp_wifi_remote`, `espressif/esp_hosted`, and `espressif/wifi_remote_over_eppp` and `espressif/eppp_link` that the first brings) | Apache-2.0 | Keep the notices |
+| The time zones' rules (`core/src/lite/core/posix_zones.inc`, made by `tools/make_posix_zones.py` from the IANA time zone database's files) | Public domain | Nothing |
 | SVOX Pico (`third_party/svox_pico/`: the board's own voice, L-014; from Android's source, unchanged) | Apache-2.0 (SVOX AG) | Keep its notice (`lib/NOTICE`, under *Notices* below) and give the licence's text (below); state changes to its files (we make none) |
 | The time zone tables (`third_party/tzdata/`: `zone1970.tab` and `zone.tab` from IANA's time zone database) | Public domain | Nothing |
 | stb_truetype (`third_party/stb_truetype/`: the font rasteriser for the words over the character) | MIT (Sean Barrett), or the public domain | Keep the notice |
@@ -43,6 +45,7 @@ owner's own work, but for the towns (GeoNames', above).
 | stb_image, stb_image_write | MIT (or public domain) | `host/` (the Linux runner and tests) |
 | OpenSSL (libssl, libcrypto) | Apache-2.0 | `host/` (`lite-host serve`'s HTTPS for the live camera, and the certificate it makes; the board does the same with ESP-IDF's mbedTLS) |
 | CMU Flite, and SVOX Pico's own command (the `flite` and `pico2wave` commands) | BSD-style; Apache-2.0 | `tools/free_voice_check.py`, on a computer: the candidates for the board's free voice, measured (L-014); Flite is never in the firmware (Pico's engine is, above) |
+| The Python qrcode package (Standard's cards' QR codes, recorded by `tools/record_standard/record_cards.py`) | BSD-3-Clause | On a computer and in CI only |
 | libcurl | curl's licence (MIT-style) | `host/` (`lite-host serve`'s way to the AI services on a computer; the board's own HTTP client does it there) |
 | Playwright and its Chromium | Apache-2.0, BSD-3-Clause | `tools/check_page/` (the settings page's check in a browser, on a computer and in CI) |
 | The test recordings (`fixtures/speech/`), spoken by the Kokoro voice | Apache-2.0 (the voice) | `tests/` only |

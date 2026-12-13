@@ -15,12 +15,14 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <vector>
 
 #include "lite/core/audio.hpp"
+#include "lite/core/cards.hpp"
 #include "lite/core/characters.hpp"
 #include "lite/core/conversation.hpp"
 #include "lite/core/day.hpp"
@@ -39,6 +41,7 @@
 #include "lite/core/voice.hpp"
 #include "lite/core/wakeword.hpp"
 #include "lite/core/weather.hpp"
+#include "lite/core/wifi.hpp"
 
 namespace lite::core {
 
@@ -65,6 +68,9 @@ public:
         // The microSD card's own files (card/ in the repository): the built-in background pictures and the board's
         // own voice (voice/) among them.
         std::string card;
+        // The board's Wi-Fi (none on a computer), and its serial number (the setup hotspot is named after its end).
+        Wifi* wifi = nullptr;
+        std::string serial;
     };
     explicit Device(Parts parts);
     ~Device();
@@ -146,6 +152,10 @@ public:
     bool background_step(double t);
     // How bright the board's backlight is, 0 to 1 (none on a computer).
     std::function<void(double)> backlight;
+    // The board's clock's time zone, as the POSIX rule its C library reads (posix_zone): given at start
+    // (apply_timezone) and whenever the owner's time zone changes. None on a computer, whose own zone answers.
+    std::function<void(std::string_view rule)> set_clock_zone;
+    void apply_timezone();
     overlays::Manager* overlays() { return overlays_.get(); }
     // Someone seems to be in the room (the listener heard speech-like sound while nobody was talking with it): the
     // character may speak first (settings "speak_first", Standard's greet), on the ringing thread, when nothing
@@ -160,6 +170,25 @@ public:
     // The device's address on the home network, for the links a phone opens (the board's Wi-Fi address; none known
     // on a computer unless told).
     std::function<std::string()> lan_address;
+    // ----- Wi-Fi (Standard's network_watch and join_wifi): kept on a network, the setup hotspot opened while there is
+    // none, and the screen saying what to do meanwhile (cards.hpp). The board starts the watch once its Wi-Fi is up.
+    struct NetworkTiming {
+        double wait = 40;    // with no network this long after starting, the hotspot opens
+        double retry = 180;  // with a network joined before, the hotspot closes this often to try it again...
+        double busy = 120;   // ...unless the settings page was used this recently, through the hotspot
+        double poll = 2;
+    } network_timing;
+    void start_network();
+    bool has_wifi() const { return p_.wifi != nullptr; }
+    // The settings page's Wi-Fi section: whether connected, the address, whether the hotspot is open, the networks.
+    json::Value wifi_status();
+    // Join the owner's network (Standard's words when it cannot); the hotspot again, and its card, if it fails.
+    bool join_wifi(const std::string& ssid, const std::string& password, std::string& why);
+    void used();   // the settings page was used just now
+    // A message on the screen in place of the character (cards.hpp), or none.
+    void show_card(const cards::Card& card);
+    void hide_card();
+
     // The UDP ports for a face-tracking app (Copy me): -1 for the app's own (tests choose others).
     int app_port = -1, phone_port = -1;
     void use_custom_motions();
@@ -262,6 +291,17 @@ private:
         std::string label, kind;
         int times = 0;   // 0: as the settings say
     };
+    std::mutex network_mutex_;   // guards what follows
+    std::condition_variable network_cv_;
+    std::optional<std::pair<std::string, std::string>> hotspot_;   // the setup hotspot's name and password, while open
+    bool network_stop_ = false, card_shown_ = false;
+    std::thread network_thread_;
+    std::atomic<double> last_use_{0};
+    void network_watch();
+    void network_connected();
+    bool open_hotspot(std::string& why);
+    bool network_wait(double seconds);   // false once the device is closing
+
     std::mutex day_mutex_;   // guards what follows
     std::condition_variable day_cv_, ring_cv_;
     std::map<std::string, Timer> timers_;

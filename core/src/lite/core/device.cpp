@@ -134,6 +134,12 @@ Device::Device(Parts parts)
 Device::~Device() {
     stopping_ = true;
     {
+        std::lock_guard lock(network_mutex_);
+        network_stop_ = true;
+    }
+    network_cv_.notify_all();
+    if (network_thread_.joinable()) network_thread_.join();
+    {
         std::lock_guard lock(work_mutex_);
         closing_ = true;
     }
@@ -1190,6 +1196,15 @@ void Device::settings_changed() {
     if (differs("conversation") && p_.stage &&
         old["conversation"]["random_gestures"].boolean(true) != s["conversation"]["random_gestures"].boolean(true))
         p_.stage->random_gestures(s["conversation"]["random_gestures"].boolean(true));
+    if (differs("timezone")) apply_timezone();
+    if (differs("active_character") && !active_id().empty()) {
+        bool setting_up;
+        {
+            std::lock_guard lock(network_mutex_);
+            setting_up = hotspot_.has_value();
+        }
+        if (!setting_up) hide_card();   // the character, now there is one
+    }
     if (differs("clock") || differs("weather")) {
         if (differs("clock")) {
             std::lock_guard lock(screen_mutex_);
@@ -1408,6 +1423,171 @@ std::string Device::timezone() {
     }
     return "";
 #endif
+}
+
+// ----- Wi-Fi (Standard's network_watch, _connected and join_wifi)
+
+void Device::used() { last_use_ = now(); }
+
+void Device::show_card(const cards::Card& card) {
+    {
+        std::lock_guard lock(network_mutex_);
+        card_shown_ = true;
+    }
+    if (overlays_) overlays_->picture(overlays::kCard, [this, card](overlays::Screen s) { return cards::picture(fonts_.regular, card, s); });
+}
+
+void Device::hide_card() {
+    {
+        std::lock_guard lock(network_mutex_);
+        if (!card_shown_) return;
+        card_shown_ = false;
+    }
+    if (overlays_) overlays_->hide(overlays::kCard);
+}
+
+bool Device::network_wait(double seconds) {
+    std::unique_lock lock(network_mutex_);
+    return !network_cv_.wait_for(lock, std::chrono::duration<double>(seconds), [this] { return network_stop_; });
+}
+
+void Device::start_network() {
+    if (!p_.wifi || network_thread_.joinable()) return;
+    if (active_id().empty()) show_card(cards::setup_card());   // "I'm starting up", until there is an address
+    network_thread_ = start_thread("network", kNetStack, [this] { network_watch(); });
+}
+
+bool Device::open_hotspot(std::string& why) {
+    const std::string ssid = hotspot_name(p_.serial), password = hotspot_password();
+    if (!p_.wifi->open_hotspot(ssid, password, why)) return false;
+    {
+        std::lock_guard lock(network_mutex_);
+        hotspot_ = std::make_pair(ssid, password);
+    }
+    json::Value e = json::Value::make_object();
+    e.set("hotspot", json::Value::make_string(ssid));
+    emit("network", json::dump(e));
+    show_card(cards::hotspot_card(ssid, password));
+    return true;
+}
+
+void Device::network_connected() {
+    const std::string address = p_.wifi->address();
+    json::Value e = json::Value::make_object();
+    e.set("connected", json::Value::make_bool(true));
+    e.set("address", json::Value::make_string(address));
+    emit("network", json::dump(e));
+    if (active_id().empty()) show_card(cards::setup_card(address));
+    else hide_card();
+}
+
+void Device::network_watch() {
+    // With no network a while after starting, the setup hotspot opens. With a network joined before (the usual case
+    // after a power cut, when the router starts more slowly than the device), the hotspot closes every few minutes to
+    // try that network again, unless someone is using the settings page through the hotspot right now.
+    const NetworkTiming t = network_timing;
+    for (;;) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::duration<double>(t.wait);
+        while (std::chrono::steady_clock::now() < deadline) {
+            if (p_.wifi->connected()) return network_connected();
+            if (!network_wait(t.poll)) return;
+        }
+        const std::vector<std::string> saved = p_.wifi->saved_networks();
+        bool open;
+        {
+            std::lock_guard lock(network_mutex_);
+            open = hotspot_.has_value();
+        }
+        if (!open) {
+            std::string why;
+            if (!open_hotspot(why)) {
+                json::Value e = json::Value::make_object();
+                e.set("message", json::Value::make_string("could not open the setup hotspot: " + why));
+                emit("error", json::dump(e));
+                return;
+            }
+        }
+        if (saved.empty()) return;   // a new device: it waits in the hotspot for the owner
+        for (;;) {
+            if (!network_wait(t.retry)) return;
+            {
+                std::lock_guard lock(network_mutex_);
+                if (!hotspot_) return;   // the owner joined a network meanwhile
+            }
+            if (now() - last_use_.load() > t.busy) break;
+        }
+        {
+            std::lock_guard lock(network_mutex_);
+            hotspot_.reset();
+        }
+        p_.wifi->close_hotspot();   // the board tries the saved networks again
+        json::Value e = json::Value::make_object(), names = json::Value::make_array();
+        for (const auto& n : saved) names.push(json::Value::make_string(n));
+        e.set("retrying", names);
+        emit("network", json::dump(e));
+    }
+}
+
+json::Value Device::wifi_status() {
+    json::Value out = json::Value::make_object();
+    out.set("available", json::Value::make_bool(p_.wifi != nullptr));
+    if (!p_.wifi) return out;
+    const bool connected = p_.wifi->connected();
+    std::vector<WifiNetwork> found;
+    std::string why;
+    if (!p_.wifi->scan(found, why)) {
+        out.set("error", json::Value::make_string(why));
+        out.set("networks", json::Value::make_array());
+        return out;
+    }
+    out.set("connected", json::Value::make_bool(connected));
+    out.set("address", json::Value::make_string(connected ? p_.wifi->address() : ""));
+    {
+        std::lock_guard lock(network_mutex_);
+        out.set("hotspot", json::Value::make_bool(hotspot_.has_value()));
+    }
+    json::Value list = json::Value::make_array();
+    for (const WifiNetwork& n : best_networks(found)) {
+        json::Value v = json::Value::make_object();
+        v.set("ssid", json::Value::make_string(n.ssid));
+        v.set("signal", json::Value::make_number(n.signal));
+        v.set("secure", json::Value::make_bool(n.secure));
+        list.push(std::move(v));
+    }
+    out.set("networks", list);
+    return out;
+}
+
+bool Device::join_wifi(const std::string& ssid, const std::string& password, std::string& why) {
+    if (!p_.wifi) return why = "this device has no Wi-Fi control", false;
+    show_card(cards::message_card("Joining Wi-Fi", "Connecting to " + ssid + "\u2026"));
+    if (!wifi_join_allowed(ssid, password, why) || !p_.wifi->connect(ssid, password, why)) {
+        // The setup hotspot again, and its card (Standard opens a new one with a new password; Lite keeps one that
+        // is open, so a phone on it stays on it).
+        std::optional<std::pair<std::string, std::string>> open;
+        {
+            std::lock_guard lock(network_mutex_);
+            open = hotspot_;
+        }
+        std::string problem;
+        if (open) show_card(cards::hotspot_card(open->first, open->second));
+        else open_hotspot(problem);
+        return false;
+    }
+    bool close = false;
+    {
+        std::lock_guard lock(network_mutex_);
+        close = hotspot_.has_value();
+        hotspot_.reset();
+    }
+    if (close) p_.wifi->close_hotspot();
+    network_cv_.notify_all();
+    network_connected();
+    return true;
+}
+
+void Device::apply_timezone() {
+    if (set_clock_zone) set_clock_zone(posix_zone(timezone()));
 }
 
 bool Device::set_timezone(const std::string& wanted, std::string& why) {

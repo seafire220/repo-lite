@@ -1,0 +1,210 @@
+{
+ "note": "Made by tools/record_standard/record_wifi.py from the main project; do not edit.",
+ "scans": [
+  {
+   "scan": [
+    {
+     "ssid": "Home",
+     "signal": 70,
+     "secure": true
+    },
+    {
+     "ssid": "Cafe",
+     "signal": 40,
+     "secure": false
+    },
+    {
+     "ssid": "Home",
+     "signal": 85,
+     "secure": true
+    },
+    {
+     "ssid": "",
+     "signal": 90,
+     "secure": true
+    },
+    {
+     "ssid": "Neighbour",
+     "signal": 85,
+     "secure": true
+    }
+   ],
+   "networks": [
+    {
+     "ssid": "Home",
+     "signal": 85,
+     "secure": true
+    },
+    {
+     "ssid": "Neighbour",
+     "signal": 85,
+     "secure": true
+    },
+    {
+     "ssid": "Cafe",
+     "signal": 40,
+     "secure": false
+    }
+   ]
+  },
+  {
+   "scan": [
+    {
+     "ssid": "B",
+     "signal": 50,
+     "secure": false
+    },
+    {
+     "ssid": "A",
+     "signal": 50,
+     "secure": true
+    },
+    {
+     "ssid": "C",
+     "signal": 50,
+     "secure": false
+    },
+    {
+     "ssid": "A",
+     "signal": 49,
+     "secure": false
+    }
+   ],
+   "networks": [
+    {
+     "ssid": "B",
+     "signal": 50,
+     "secure": false
+    },
+    {
+     "ssid": "A",
+     "signal": 50,
+     "secure": true
+    },
+    {
+     "ssid": "C",
+     "signal": 50,
+     "secure": false
+    }
+   ]
+  },
+  {
+   "scan": [
+    {
+     "ssid": "Café ☕",
+     "signal": 12,
+     "secure": true
+    },
+    {
+     "ssid": "x:y\\z",
+     "signal": 99,
+     "secure": false
+    }
+   ],
+   "networks": [
+    {
+     "ssid": "x:y\\z",
+     "signal": 99,
+     "secure": false
+    },
+    {
+     "ssid": "Café ☕",
+     "signal": 12,
+     "secure": true
+    }
+   ]
+  },
+  {
+   "scan": [],
+   "networks": []
+  }
+ ],
+ "joins": [
+  {
+   "ssid": "Home",
+   "password": "correct horse",
+   "ok": true
+  },
+  {
+   "ssid": "",
+   "password": "password1",
+   "ok": false,
+   "why": "a Wi-Fi name is 1 to 32 characters"
+  },
+  {
+   "ssid": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "password": "",
+   "ok": true
+  },
+  {
+   "ssid": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "password": "password1",
+   "ok": false,
+   "why": "a Wi-Fi name is 1 to 32 characters"
+  },
+  {
+   "ssid": "Home",
+   "password": "short",
+   "ok": false,
+   "why": "a Wi-Fi password is 8 to 63 characters"
+  },
+  {
+   "ssid": "Home",
+   "password": "1234567",
+   "ok": false,
+   "why": "a Wi-Fi password is 8 to 63 characters"
+  },
+  {
+   "ssid": "Home",
+   "password": "12345678",
+   "ok": true
+  },
+  {
+   "ssid": "Home",
+   "password": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+   "ok": true
+  },
+  {
+   "ssid": "Home",
+   "password": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+   "ok": false,
+   "why": "a Wi-Fi password is 8 to 63 characters"
+  },
+  {
+   "ssid": "éééééééééééééééééééééééééééééééé",
+   "password": "üüüüüüüü",
+   "ok": true
+  },
+  {
+   "ssid": "ééééééééééééééééééééééééééééééééé",
+   "password": "",
+   "ok": false,
+   "why": "a Wi-Fi name is 1 to 32 characters"
+  },
+  {
+   "ssid": "Home",
+   "password": "",
+   "ok": true
+  }
+ ],
+ "hotspots": [
+  {
+   "suffix": "2345",
+   "ssid": "Companion-2345",
+   "password_digits": 8,
+   "password_from": "23456789"
+  },
+  {
+   "suffix": "0000",
+   "ssid": "Companion-0000",
+   "password_digits": 8,
+   "password_from": "23456789"
+  },
+  {
+   "suffix": "ab12",
+   "ssid": "Companion-ab12",
+   "password_digits": 8,
+   "password_from": "23456789"
+  }
+ ]
+}

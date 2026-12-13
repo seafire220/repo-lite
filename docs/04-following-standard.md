@@ -20,6 +20,11 @@ it (decision L-008, the main project's D-089). It follows Standard in three ways
      goodbyes, quiet gaps, new days, a long conversation summed up as it goes, memories, plans to ask about, the
      diary, what each reply is given, the model's work with canned answers), the files after each step:
      `fixtures/memory.json`;
+   - `tools/record_standard/record_cards.py MAIN`: the messages on Standard's screen (the welcome card, the Wi-Fi
+     setup card, a message), word for word, drawn at Standard's size and on Lite's screen upright, and their QR
+     codes module for module: `fixtures/cards/`;
+   - `tools/record_standard/record_wifi.py MAIN`: Standard's Wi-Fi rules (the networks it lists from a scan, what it
+     says before joining, its hotspot's name): `fixtures/wifi.json`;
    - `tools/record_standard/record_store.py MAIN`: Standard's settings store on 80 changes, accepted or refused,
      and keys kept, refused, shown and taken out of text: `fixtures/store.json`;
    - and the same for the guided persona form, the owner's day, the weather, the pictures over the character, the

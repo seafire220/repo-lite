@@ -246,6 +246,46 @@ those still hold here unless one of these says otherwise.
   MediaPipe itself (`tools/check_page/record_check.js --camera ... --https`). On the board, built (the firmware's CI);
   it runs once the board serves the page (phase 2), and needs the clock set from the internet first.
 
+## L-015 — Setting the board up, as Standard's: its Wi-Fi, a setup hotspot, cards on the screen, the clock
+
+- Date: 2026-12-13
+- Decision: the board is put on Wi-Fi as Standard's device is (its network.py and device.py's network_watch and
+  join_wifi): with no network 40 seconds after starting, it opens its own setup hotspot ("Companion-" and the end of
+  its serial, an eight-digit password) at Standard's address, 10.42.0.1, and its screen says how to join it and shows
+  a QR code that joins it; the owner picks their home network on the settings page's Device tab (Standard's Wi-Fi
+  section and routes, `/api/wifi`); with a network joined before (after a power cut, when the router is slower than
+  the device) the hotspot closes every three minutes to try it again, unless someone is using the page through it.
+  Then the screen shows how to reach the settings page (its address, and a QR code) until there is a character.
+  Checked against Standard's recordings: the networks listed, what is said before joining, the hotspot's name
+  (`fixtures/wifi.json`), and the cards on the screen, word for word, drawn alike and with the QR codes module for
+  module (`fixtures/cards/`; Lite makes the Python qrcode package's choice of mask, `core/src/lite/core/qr.*`).
+- The board's side (`firmware/main/board_wifi.*`): ESP-IDF's Wi-Fi, which the ESP32-P4 does through the board's
+  ESP32-C6 (Espressif's esp_wifi_remote and ESP-Hosted, Apache-2.0, over SDIO with the pins of Waveshare's P4 Wi-Fi 6
+  boards, to be checked on the 7B); the network joined kept in the chip's flash, never in a backup; the clock set from
+  the internet (SNTP) once a network answers, and its time zone given to the C library as a POSIX rule from tzdata
+  (`core/src/lite/core/posix_zones.inc`, `tools/make_posix_zones.py`: each of the 418 zones gives the same local times
+  over 2027 as tzdata's own tables).
+- Where Lite differs, on purpose: when a join fails, Standard opens its hotspot again with a new password, which
+  drops the phone the owner is using; Lite keeps the hotspot that is open. Lite's hotspot card has no line about a USB
+  connection (it has no USB network yet, phase 3). On Lite's screen held on its side, where Standard's upright card
+  does not fit, the card's text stands on the left and its QR code on the right.
+- Left for the board: that the C6 answers on those pins, joining real networks, and the hotspot seen from a phone.
+
+## L-016 — The buyer's keys in the chip's encrypted flash; the board's own HTTP client
+
+- Date: 2026-12-13
+- Decision: on the board, the buyer's keys (and the Wi-Fi network joined) are kept in the chip's NVS, encrypted with
+  ESP-IDF's NVS encryption, HMAC scheme (`firmware/main/board_secrets.*`, `firmware/sdkconfig.defaults`): its keys
+  are derived by the chip's HMAC peripheral from a secret the chip makes at its first start and burns into eFuse key
+  block 5, where no program can read it, so the keys cannot be read off the flash chip. **Burning it is permanent**
+  (it is how the chip protects a secret; blocks 0 to 4 stay free for flash encryption and secure boot later). Kept as
+  one small JSON object, never in a backup (backups take what they list, as before) and never logged.
+- The AI services are reached with ESP-IDF's HTTP client (`firmware/main/board_net.*`), its HTTPS checked against the
+  certificate authorities in ESP-IDF's bundle (Mozilla's list), each reply's bytes handed on as they come and stopped
+  between pieces when the conversation stops; TLS's buffers in PSRAM.
+- Left for the board: the first start (the secret burnt, the store made), keys kept across restarts, the services
+  reached over the home network.
+
 ## L-014 — The free voice on the board: SVOX Pico, British English
 
 - Date: 2026-12-12

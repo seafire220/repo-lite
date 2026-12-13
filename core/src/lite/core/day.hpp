@@ -34,6 +34,19 @@ std::string ring_prompt(std::string_view kind, std::string_view time, std::strin
 // A time as people say it, short: "7 am", "3:30 pm" (local time).
 std::string clock_words(double t);
 
+}  // namespace lite::core::day
+
+namespace lite::core {
+
+// A time zone's rule as a POSIX TZ string ("AEST-10AEDT,M10.1.0,M4.1.0/3"), for a C library that knows no zone by
+// name (the board's): from tzdata, for every zone in Lite's tables (posix_zones.inc, tools/make_posix_zones.py).
+// "UTC0" for UTC, for no zone, and for one it does not know.
+std::string_view posix_zone(std::string_view zone);
+
+}  // namespace lite::core
+
+namespace lite::core::day {
+
 // Easter Sunday in the Gregorian calendar.
 Date easter(int year);
 

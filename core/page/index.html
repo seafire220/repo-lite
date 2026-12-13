@@ -467,6 +467,14 @@
     <p><span id="mic-status">On.</span> <button type="button" id="btn-mic">Turn the microphone off</button>
       <span id="mic-msg"></span></p>
     <p class="muted">While it is off, nothing is heard, recorded or sent.</p>
+    <h3>Wi-Fi</h3>
+    <p id="wifi-status">Checking…</p>
+    <form id="wifi-form">
+      <label>Network <select id="wifi-ssid"></select></label>
+      <label>Password <input type="password" id="wifi-password" autocomplete="off"></label>
+      <button type="submit">Join</button> <button type="button" id="btn-wifi-scan">Look again</button>
+      <span id="wifi-msg"></span>
+    </form>
     <details>
       <summary>About this device</summary>
       <p>This is the Lite edition: the character is drawn by the device's own small renderer, and speech is recognised

@@ -197,7 +197,7 @@ std::vector<std::string> words(std::string_view text) {
         i = j;
         while (!w.empty() && w.front() == U'\'') w.erase(w.begin());
         while (!w.empty() && w.back() == U'\'') w.pop_back();
-        if (w.size() >= 2 && w.substr(w.size() - 2) == U"'s") w.resize(w.size() - 2);
+        if (w.size() >= 2 && w.substr(w.size() - 2) == U"'s") w.erase(w.size() - 2);
         const std::string s = to_utf8(w);
         if (stopwords().count(s) || w.size() < 3) continue;
         out.push_back(stem(s));

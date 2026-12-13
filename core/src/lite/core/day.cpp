@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <cstdio>
 #include <ctime>
 
@@ -418,3 +419,26 @@ Greeting greeting(const json::Value& settings, double t, double last_turn, doubl
 }
 
 }  // namespace lite::core::day
+
+namespace lite::core {
+
+namespace {
+
+struct ZoneRule {
+    std::string_view zone, rule;
+};
+
+constexpr ZoneRule kZoneRules[] = {
+#include "lite/core/posix_zones.inc"
+};
+
+}  // namespace
+
+std::string_view posix_zone(std::string_view zone) {
+    const auto* end = std::end(kZoneRules);
+    const auto* at = std::lower_bound(std::begin(kZoneRules), end, zone,
+                                      [](const ZoneRule& r, std::string_view z) { return r.zone < z; });
+    return at != end && at->zone == zone ? at->rule : std::string_view("UTC0");
+}
+
+}  // namespace lite::core

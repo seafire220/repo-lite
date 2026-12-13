@@ -66,6 +66,7 @@ const char* anchor_of(std::string_view slot) {
 }
 
 int layer_of(std::string_view slot) {
+    if (slot == kCard) return 40;
     if (slot == kCaption || slot == kHeard) return 20;
     if (slot == kMic) return 25;
     if (slot == kHint) return 50;
@@ -502,6 +503,11 @@ void Manager::hint(const std::string& text, double seconds) {
         show_now(kHint, [this, text] { return overlays::hint(fonts_, text, size_()); }, false);
     }
     if (seconds > 0) hide(kHint, seconds);
+}
+
+void Manager::picture(const std::string& slot, std::function<paint::Image(Screen)> draw) {
+    std::lock_guard lock(mutex_);
+    show_now(slot, [this, draw = std::move(draw)] { return draw(size_()); }, false);
 }
 
 void Manager::microphone(bool muted) {

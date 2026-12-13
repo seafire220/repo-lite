@@ -15,3 +15,23 @@ CONFIG_HTTPD_MAX_URI_LEN=1024
 CONFIG_HTTPD_WS_SUPPORT=y
 # The live camera's HTTPS (Standard's tls.py): the phone's pages over a certificate the device makes itself.
 CONFIG_ESP_HTTPS_SERVER_ENABLE=y
+# Wi-Fi through the board's ESP32-C6, which runs ESP-Hosted's firmware: ESP-IDF's Wi-Fi calls carried over SDIO
+# (slot 1). The pins are those of Waveshare's ESP32-P4 Wi-Fi 6 boards and ESP-Hosted's own defaults for the P4; to be
+# checked against the 7B's schematic once the board is here.
+CONFIG_SLAVE_IDF_TARGET_ESP32C6=y
+CONFIG_ESP_HOSTED_SDIO_SLOT_1=y
+CONFIG_ESP_HOSTED_HOST_SDIO_PIN_CLK=18
+CONFIG_ESP_HOSTED_HOST_SDIO_PIN_CMD=19
+CONFIG_ESP_HOSTED_HOST_SDIO_PIN_D0=14
+CONFIG_ESP_HOSTED_HOST_SDIO_PIN_D1=15
+CONFIG_ESP_HOSTED_HOST_SDIO_PIN_D2=16
+CONFIG_ESP_HOSTED_HOST_SDIO_PIN_D3=17
+CONFIG_ESP_HOSTED_HOST_RESET_GPIO=54
+# The buyer's keys and the Wi-Fi network joined, in encrypted NVS: its keys derived by the chip's HMAC peripheral from a
+# secret made at the first start and burnt into eFuse key block 5 (permanent, and unreadable by any program; blocks 0
+# to 4 stay free for flash encryption and secure boot).
+CONFIG_NVS_ENCRYPTION=y
+CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC=y
+CONFIG_NVS_SEC_HMAC_EFUSE_KEY_ID=5
+# TLS's buffers in PSRAM (the AI services' HTTPS and the live camera's): the chip's own memory is kept for the screen.
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y

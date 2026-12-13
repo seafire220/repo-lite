@@ -3,3 +3,7 @@ dependencies:
   # The board's screen, touch and sound (Apache-2.0; its sound driver, esp_codec_dev, is under Espressif's
   # modified MIT licence, for use on Espressif chips: docs/decisions.md, L-007).
   waveshare/esp32_p4_wifi6_touch_lcd_7b: "^3.0.2"
+  # Wi-Fi through the board's ESP32-C6 (Apache-2.0): ESP-IDF's own Wi-Fi calls, carried to the C6 over SDIO by
+  # ESP-Hosted, whose firmware the C6 runs.
+  espressif/esp_wifi_remote: "^1.6.5"
+  espressif/esp_hosted: "^3.1.0"

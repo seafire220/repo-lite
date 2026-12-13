@@ -3,6 +3,7 @@ add_library(lite_core STATIC
   src/lite/core/audio.cpp
   src/lite/core/backgrounds.cpp
   src/lite/core/backup.cpp
+  src/lite/core/cards.cpp
   src/lite/core/characters.cpp
   src/lite/core/conversation.cpp
   src/lite/core/crypto.cpp
@@ -33,6 +34,7 @@ add_library(lite_core STATIC
   src/lite/core/threads.cpp
   src/lite/core/voice.cpp
   src/lite/core/weather.cpp
+  src/lite/core/wifi.cpp
   src/lite/core/wakeword.cpp
   src/lite/core/web.cpp
   src/lite/core/zip_write.cpp

@@ -266,6 +266,7 @@ HttpResponse Web::handle(const HttpRequest& r) {
     } else {
         bool blocked = false;
         const bool api = r.path.rfind("/api/", 0) == 0;
+        device_.used();   // (while the page is in use, the setup hotspot stays open)
         if (r.phone_only && r.path.rfind("/r", 0) != 0 && r.path.rfind("/static/", 0) != 0 && r.path.rfind("/licences", 0) != 0) {
             out = text(404, "not found");   // the device's own HTTPS serves the phone's recorder alone
             blocked = true;
@@ -1178,6 +1179,17 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
     if (m == "DELETE" && p.size() == 3 && p[0] == "api" && p[1] == "timers") {
         if (!device_.cancel_timer(p[2])) return text(404, "there is no such timer or alarm");
         return reply(device_.day_status());
+    }
+    // ----- Wi-Fi (Standard's routes and words)
+    if (m == "GET" && is({"api", "wifi"})) return reply(device_.wifi_status());
+    if (m == "POST" && is({"api", "wifi"})) {
+        if (!device_.has_wifi()) return text(404, "this device has no Wi-Fi control");
+        body_object(r, body);
+        const auto field = [&](const char* k) { return body[k].is_string() ? body[k].string() : std::string(); };
+        if (!device_.join_wifi(field("ssid"), field("password"), why)) return text(400, why);
+        Value v = Value::make_object();
+        v.set("ok", Value::make_bool(true));
+        return reply(v);
     }
     if (m == "POST" && is({"api", "timezone"})) {
         body_object(r, body);

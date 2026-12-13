@@ -3,6 +3,7 @@
 // half, with seven sets of settings and four arrival days; the time in words for every minute of a day; 420 lines
 // said when an alarm rings without the language model; the hints; hours within spans; and a week of daily wake-ups
 // looked at every minute (with two restarts), and the next one at 160 moments.
+#include <algorithm>
 #include <cstdlib>
 #include <ctime>
 #include <map>
@@ -171,3 +172,71 @@ TEST(day_speaking_first_as_standard) {
                 r["greetings"].size(), greeted, mornings);
 }
 
+
+// The board's clock knows its time zone only as a POSIX rule (posix_zones.inc, from tzdata): every zone in the tables
+// has one, and through this computer's C library each rule gives the same local times over a year as the zone's own
+// tables do (tzdata 2026e: all of them; a later release may hold changes a POSIX rule cannot, as Morocco's once did).
+TEST(day_each_time_zone_has_the_rule_the_board_reads) {
+    CHECK(posix_zone("Australia/Brisbane") == "AEST-10");
+    CHECK(posix_zone("Australia/Sydney") == "AEST-10AEDT,M10.1.0,M4.1.0/3");
+    CHECK(posix_zone("Europe/London") == "GMT0BST,M3.5.0/1,M10.5.0");
+    CHECK(posix_zone("UTC") == "UTC0" && posix_zone("") == "UTC0" && posix_zone("Mars/Olympus") == "UTC0");
+    std::string tables, text;
+    for (const char* name : {"zone1970.tab", "zone.tab"}) {
+        REQUIRE(host::read_text(std::string(LITE_FIXTURES) + "/../third_party/tzdata/" + name, text));
+        tables += text;
+    }
+    std::vector<std::string> zones;
+    for (size_t at = 0; at < tables.size();) {
+        size_t end = tables.find('\n', at);
+        if (end == std::string::npos) end = tables.size();
+        const std::string line = tables.substr(at, end - at);
+        at = end + 1;
+        if (line.empty() || line[0] == '#') continue;
+        const size_t a = line.find('\t'), b = line.find('\t', a + 1), c = line.find('\t', b + 1);
+        zones.push_back(line.substr(b + 1, c == std::string::npos ? std::string::npos : c - b - 1));
+    }
+    std::sort(zones.begin(), zones.end());
+    zones.erase(std::unique(zones.begin(), zones.end()), zones.end());
+    REQUIRE(zones.size() > 400);
+    for (const std::string& zone : zones) CHECK(posix_zone(zone) != "UTC0" || zone.rfind("Etc/", 0) == 0);
+    // Compared only where this computer's tzdata is the release the tables (and so the rules) are from.
+    std::string version, pinned;
+    host::read_text("/usr/share/zoneinfo/tzdata.zi", version);
+    REQUIRE(host::read_text(std::string(LITE_FIXTURES) + "/../third_party/tzdata/PINNED.md", pinned));
+    const size_t v = pinned.find("tzdata 20");
+    REQUIRE(v != std::string::npos);
+    const std::string release = pinned.substr(v + 7, 5);
+    if (version.rfind("# version " + release, 0) != 0) {
+        std::printf("  rules not compared: this computer's tzdata is not %s\n", release.c_str());
+        return;
+    }
+    const char* before = std::getenv("TZ");
+    const std::string kept = before ? before : "";
+    size_t compared = 0;
+    std::vector<std::string> differ;
+    for (const std::string& zone : zones) {
+        const std::string rule(posix_zone(zone));
+        bool same = true;
+        for (std::time_t t = 1798761600; t < 1798761600 + 366 * 86400; t += 86400 * 3 + 3600) {   // 2027, every 3 days
+            std::tm by_rule{}, by_table{};
+            setenv("TZ", rule.c_str(), 1);
+            tzset();
+            localtime_r(&t, &by_rule);
+            setenv("TZ", (":" + zone).c_str(), 1);
+            tzset();
+            localtime_r(&t, &by_table);
+            same = same && by_rule.tm_hour == by_table.tm_hour && by_rule.tm_min == by_table.tm_min &&
+                   by_rule.tm_mday == by_table.tm_mday;
+        }
+        ++compared;
+        if (!same) differ.push_back(zone);
+    }
+    if (before) setenv("TZ", kept.c_str(), 1);
+    else unsetenv("TZ");
+    tzset();
+    std::string list;
+    for (const auto& z : differ) list += z + " ";
+    std::printf("  %zu zones compared over 2027; differing: %s\n", compared, list.empty() ? "none" : list.c_str());
+    CHECK(differ.empty());
+}

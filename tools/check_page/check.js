@@ -162,6 +162,9 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
 
   step("the device");
   await page.click('#tabs button[data-tab="device"]');
+  // Wi-Fi: a computer has none of its own to manage, as Standard's page says on one.
+  await expectText("#wifi-status", "Wi-Fi is managed outside this page on this machine.");
+  if (await page.isVisible("#wifi-form")) problems.push("the Wi-Fi form shows on a computer");
   const settingsNow = () => page.evaluate(async () => (await fetch("/api/settings", { headers: { "X-Companion": "1" } })).json());
   if ((await settingsNow()).speak_first.morning !== false) problems.push("good morning, turned off on Your day, was not kept");
   const dayKept = await settingsNow(), clock = dayKept.clock;

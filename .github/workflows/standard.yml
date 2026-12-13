@@ -88,6 +88,19 @@ jobs:
       - name: The pictures over the character's recording (captions, hints, the clock, the weather's pictures)
         run: python tools/record_standard/record_overlays.py main-project --check
 
+      # qrcode, the package Standard draws its cards' QR codes with (Debian's python3-qrcode on the device).
+      - name: The screen's cards' recording (the welcome card, the Wi-Fi setup card, a message; their QR codes)
+        run: |
+          python -m pip install --quiet "qrcode==8.2"
+          python tools/record_standard/record_cards.py main-project --check
+
+      - name: The Wi-Fi's recording (the networks it lists, what it says before joining, its hotspot's name)
+        run: python tools/record_standard/record_wifi.py main-project --check
+
+      # Lite's own table, from tzdata: each time zone's rule, for the board's clock.
+      - name: The time zones' rules (core/src/lite/core/posix_zones.inc)
+        run: python tools/make_posix_zones.py --check
+
       - name: The built-in backgrounds (card/backgrounds/) and how Standard chooses them
         run: |
           python tools/record_standard/record_backgrounds.py main-project --check
