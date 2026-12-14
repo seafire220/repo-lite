@@ -344,7 +344,7 @@ private:
     bool network_stop_ = false, card_shown_ = false;
     cards::Card card_;   // the card on the screen, shown again on a stage that starts again
     std::thread network_thread_;
-    std::atomic<double> last_use_{0};
+    std::atomic<double> last_use_{-1e18};   // when the page was last used (a steady clock's seconds): never yet
     void network_watch();
     void network_connected();
     bool open_hotspot(std::string& why);
@@ -365,7 +365,7 @@ private:
     std::mutex update_mutex_;   // guards what follows
     std::condition_variable update_cv_;
     bool update_stop_ = false, install_wanted_ = false, update_poked_ = false;
-    double restart_due_ = 0;   // when the board is to start again (after installing, or going back)
+    double restart_due_ = 0;   // when the board is to start again (a steady clock's seconds), after installing or going back
     std::atomic<int> updating_{0};   // 0 nothing, 1 downloading, 2 installing
     std::thread update_thread_;
     void update_loop();

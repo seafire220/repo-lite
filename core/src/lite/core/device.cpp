@@ -186,6 +186,12 @@ Device::Talk::~Talk() {
 
 double Device::now() const { return clock ? clock() : static_cast<double>(std::time(nullptr)); }
 
+namespace {
+// Seconds on a clock that only goes forward, for how long something has waited: the time of day counts whole seconds,
+// and the board's jumps when it is first set from the internet.
+double steady_now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+}  // namespace
+
 void Device::emit(std::string_view kind, const std::string& data) {
     if (on_event) on_event(kind, data);
 }
@@ -776,7 +782,7 @@ std::string Device::updating() {
 void Device::restart_soon() {
     {
         std::lock_guard lock(update_mutex_);
-        restart_due_ = now() + button_timing.restart_after;
+        restart_due_ = steady_now() + button_timing.restart_after;
         update_poked_ = true;   // (the updates' thread works out again how long to wait)
     }
     update_cv_.notify_all();
@@ -888,7 +894,7 @@ void Device::update_loop() {
     // all ask at once.
     uint8_t r[2];
     crypto::random_bytes(r);
-    const double started = now();
+    const double started = steady_now();
     const double keep_at = started + update_timing.healthy;
     double look_at = started + update_timing.first + update_timing.spread * ((r[0] << 8 | r[1]) / 65535.0);
     bool kept = false;
@@ -898,12 +904,12 @@ void Device::update_loop() {
             std::unique_lock lock(update_mutex_);
             double due = kept ? look_at : std::min(keep_at, look_at);
             if (restart_due_ > 0) due = std::min(due, restart_due_);
-            update_cv_.wait_for(lock, std::chrono::duration<double>(std::clamp(due - now(), 0.0, 3600.0)),
+            update_cv_.wait_for(lock, std::chrono::duration<double>(std::clamp(due - steady_now(), 0.0, 3600.0)),
                                 [&] { return update_stop_ || install_wanted_ || update_poked_; });
             update_poked_ = false;
             if (update_stop_) return;
             install = std::exchange(install_wanted_, false);
-            if (restart_due_ > 0 && now() >= restart_due_) {
+            if (restart_due_ > 0 && steady_now() >= restart_due_) {
                 restart_due_ = 0;
                 restart_now = true;
             }
@@ -912,9 +918,9 @@ void Device::update_loop() {
             if (restart) restart();
             continue;
         }
-        const double t = now();
-        if (!kept && t >= keep_at) {
-            updates_->running(t);
+        const double s = steady_now();
+        if (!kept && s >= keep_at) {
+            updates_->running(now());
             kept = true;
         }
         if (install) {
@@ -922,9 +928,9 @@ void Device::update_loop() {
             install_update(why);
             continue;
         }
-        if (t >= look_at) {
-            update_step(t);
-            look_at = now() + update_timing.every;
+        if (s >= look_at) {
+            update_step(now());
+            look_at = steady_now() + update_timing.every;
         }
     }
 }
@@ -1681,7 +1687,7 @@ void Device::setup_reset() {
 
 // ----- Wi-Fi (Standard's network_watch, _connected and join_wifi)
 
-void Device::used() { last_use_ = now(); }
+void Device::used() { last_use_ = steady_now(); }
 
 void Device::show_card(const cards::Card& card) {
     {
@@ -1769,7 +1775,7 @@ void Device::network_watch() {
                 std::lock_guard lock(network_mutex_);
                 if (!hotspot_) return;   // the owner joined a network meanwhile
             }
-            if (now() - last_use_.load() > t.busy) break;
+            if (steady_now() - last_use_.load() > t.busy) break;
         }
         {
             std::lock_guard lock(network_mutex_);
