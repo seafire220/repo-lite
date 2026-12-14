@@ -24,6 +24,7 @@
 #include "lite/core/audio.hpp"
 #include "lite/core/cards.hpp"
 #include "lite/core/characters.hpp"
+#include "lite/core/cloning.hpp"
 #include "lite/core/conversation.hpp"
 #include "lite/core/day.hpp"
 #include "lite/core/listen.hpp"
@@ -106,6 +107,10 @@ public:
     Outcome test(std::string_view which, std::string& message);
     Outcome models(std::vector<std::string>& names);
     Outcome voices(const std::string& provider, std::vector<VoiceChoice>& found);
+    // Clone a voice from a recording, in the buyer's account on a cloning service (cloning.hpp, with the key kept for
+    // it): the new voice's id, or how it failed.
+    Outcome clone_voice(const cloning::Service& service, std::string_view name, std::string_view sample,
+                        std::string_view language, std::string& voice_id);
 
     // Words typed or heard: replied to (false, with why, when there is no conversation yet).
     bool say(std::string_view text, std::string& why);

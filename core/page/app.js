@@ -15,6 +15,34 @@ const KEY_NAMES = {
 const VOICE_LIST_PROVIDERS = new Set(["elevenlabs", "cartesia", "fishaudio", "inworld", "minimax", "deepgram", "google"]);
 // Services where the voice alone says everything (no model to choose).
 const NO_MODEL = new Set(["local", "deepgram", "google"]);
+// The services that clone a voice (Standard's), with what each takes; the device sends up to 8 MB.
+const CLONE_INFO = {
+  elevenlabs: {
+    label: "ElevenLabs", key: "elevenlabs", languages: false,
+    accept: ".wav,.mp3,.m4a,.ogg,.flac,.webm,audio/*",
+    hint: "Clear WAV, MP3, M4A, OGG, FLAC or WebM recording (30 s to a few minutes, up to 8 MB).",
+  },
+  cartesia: {
+    label: "Cartesia", key: "cartesia", languages: true,
+    accept: ".wav,.mp3,.ogg,.flac,.webm,audio/*",
+    hint: "Clear WAV, MP3, OGG, FLAC or WebM clip (10–60 seconds, up to 8 MB). Fast, low-latency cloning.",
+  },
+  fishaudio: {
+    label: "Fish Audio", key: "fishaudio", languages: false,
+    accept: ".wav,.mp3,.flac,audio/*",
+    hint: "Clear WAV, MP3 or FLAC clip (10–30 seconds is best, up to 8 MB).",
+  },
+  inworld: {
+    label: "Inworld AI", key: "inworld", languages: true,
+    accept: ".wav,.mp3,audio/*",
+    hint: "Clear WAV or MP3 clip (3 to 30 seconds; Inworld uses the first 30), up to 8 MB.",
+  },
+  minimax: {
+    label: "MiniMax", key: "minimax", languages: false,
+    accept: ".wav,.mp3,.m4a,audio/*",
+    hint: "Clear WAV, MP3 or M4A clip (10 seconds to 5 minutes, up to 8 MB). The new voice says one word at once: MiniMax deletes cloned voices that have never spoken within 7 days.",
+  },
+};
 let state = { active: "", characters: [], settings: null, editing: "" };
 let keyStatus = {};
 
@@ -472,6 +500,59 @@ $("bg-file").addEventListener("change", (e) => {
   e.target.value = "";
   if (file) addBackground(file);
 });
+function shapeClone() {
+  const provider = $("clone-provider").value || "elevenlabs";
+  const info = CLONE_INFO[provider] || CLONE_INFO.elevenlabs;
+  $("clone-lang-row").hidden = !info.languages;
+  $("voice-file").accept = info.accept;
+  const help = $("clone-help");
+  help.replaceChildren();
+  help.append(info.hint + " ");
+  if (keyStatus[info.key]) {
+    help.append(info.label + " key saved ✓.");
+  } else {
+    help.append("No " + info.label + " key saved yet — ");
+    const link = document.createElement("a");
+    link.href = "#services";
+    text(link, "add it under AI services");
+    link.addEventListener("click", (e) => {
+      e.preventDefault();
+      show("services");
+      const details = $("keys").closest("details");
+      if (details) details.open = true;
+      $("keys").scrollIntoView();
+    });
+    help.append(link, ".");
+  }
+}
+
+$("clone-provider").addEventListener("change", shapeClone);
+
+async function runClone(useSample) {
+  const provider = $("clone-provider").value || "elevenlabs";
+  const info = CLONE_INFO[provider] || CLONE_INFO.elevenlabs;
+  let file;
+  if (!useSample) {
+    file = $("voice-file").files[0];
+    if (!file) return text($("clone-msg"), "Choose an audio recording first.");
+  }
+  const q = new URLSearchParams({ provider });
+  if (info.languages) q.set("language", $("clone-language").value || "en");
+  if (useSample) q.set("use_package_sample", "1");
+  text($("clone-msg"), "Cloning with " + info.label + "…");
+  try {
+    const r = await api("POST", "/api/characters/" + state.editing + "/voice?" + q, undefined, useSample ? "" : file);
+    $("edit-voice").value = r.voice;
+    $("edit-voice-provider").value = r.provider || provider;
+    shapeCharVoice();
+    if (!useSample) $("voice-file").value = "";
+    text($("clone-msg"), "Done: this character now speaks with the cloned " + info.label + " voice.");
+  } catch (err) { text($("clone-msg"), err.message); }
+}
+
+$("btn-clone").addEventListener("click", () => runClone(false));
+$("btn-clone-sample").addEventListener("click", () => runClone(true));
+
 // How much of the character the screen shows: the camera eases there.
 $("char-shot").addEventListener("change", async () => {
   try {
@@ -544,6 +625,14 @@ async function editCharacter(c) {
   $("edit-voice-provider").value = (data.device && data.device.voice_provider) || "";
   $("char-shot").value = (data.device && ["upper", "bust", "full"].includes(data.device.shot)) ? data.device.shot : "full";
   text($("char-shot-msg"), "");
+  $("btn-clone-sample").hidden = !data.has_voice_sample;
+  text($("clone-msg"), "");
+  const charProvider = data.device && data.device.voice_provider;
+  const ttsProvider = state.settings && state.settings.tts && state.settings.tts.provider;
+  const keyed = (data.cloning_providers || []).find((p) => p.has_key);
+  $("clone-provider").value = CLONE_INFO[charProvider] ? charProvider :
+    CLONE_INFO[ttsProvider] ? ttsProvider : keyed ? keyed.id : "elevenlabs";
+  shapeClone();
   text($("char-voices-msg"), "");
   text($("edit-msg"), "");
   shapeCharVoice();

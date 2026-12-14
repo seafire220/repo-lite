@@ -392,6 +392,12 @@ Outcome Device::voices(const std::string& provider, std::vector<VoiceChoice>& fo
     return {};
 }
 
+Outcome Device::clone_voice(const cloning::Service& service, std::string_view name, std::string_view sample,
+                            std::string_view language, std::string& voice_id) {
+    const auto send = [this](const Request& request, std::string& body) { return fetch(*p_.net, request, body, stopping_); };
+    return cloning::clone_voice(service, secrets().get(service.secret), name, sample, language, send, voice_id);
+}
+
 std::shared_ptr<Device::Talk> Device::current() {
     std::lock_guard lock(mutex_);
     return talk_;

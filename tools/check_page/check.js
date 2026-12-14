@@ -125,6 +125,27 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await page.waitForFunction(() => document.getElementById("char-shot").value === "bust");
   if (await page.textContent("#char-shot-msg")) problems.push("the shot: " + await page.textContent("#char-shot-msg"));
 
+  step("a voice cloned from a recording");
+  // ElevenLabs' key, kept as the AI services tab keeps it; the stand-in answers its cloning as ElevenLabs does.
+  await page.evaluate(() => fetch("/api/keys/elevenlabs", { method: "PUT", headers: { "X-Companion": "1", "Content-Type": "application/json" },
+                                                           body: JSON.stringify({ value: "sk-stand-in-not-real-0123" }) }));
+  await page.selectOption("#clone-provider", "elevenlabs");
+  const wavBytes = Buffer.alloc(44 + 4800);
+  wavBytes.write("RIFF", 0); wavBytes.writeUInt32LE(36 + 4800, 4); wavBytes.write("WAVEfmt ", 8);
+  wavBytes.writeUInt32LE(16, 16); wavBytes.writeUInt16LE(1, 20); wavBytes.writeUInt16LE(1, 22); wavBytes.writeUInt32LE(24000, 24);
+  wavBytes.writeUInt32LE(48000, 28); wavBytes.writeUInt16LE(2, 32); wavBytes.writeUInt16LE(16, 34); wavBytes.write("data", 36);
+  wavBytes.writeUInt32LE(4800, 40);
+  await page.setInputFiles("#voice-file", { name: "my-voice.wav", mimeType: "audio/wav", buffer: wavBytes });
+  await page.click("#btn-clone");
+  await expectText("#clone-msg", "Done: this character now speaks with the cloned ElevenLabs voice.");
+  if ((await page.inputValue("#edit-voice")) !== "stand-in-cloned-voice" || (await page.inputValue("#edit-voice-provider")) !== "elevenlabs")
+    problems.push("the cloned voice is not shown as the character's");
+  // Back to the voice of the AI services (the stand-in speaks only as OpenAI does), for the steps after.
+  await page.selectOption("#edit-voice-provider", "");
+  await page.fill("#edit-voice", "");
+  await page.click("#btn-save-persona");
+  await expectText("#edit-msg", "Saved.");
+
   step("backgrounds and the photo frame");
   await page.waitForSelector('#bg-grid button[data-picture="night"]');
   await page.click('#bg-grid button[data-picture="night"]');

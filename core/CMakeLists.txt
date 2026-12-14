@@ -5,6 +5,7 @@ add_library(lite_core STATIC
   src/lite/core/backup.cpp
   src/lite/core/cards.cpp
   src/lite/core/characters.cpp
+  src/lite/core/cloning.cpp
   src/lite/core/conversation.cpp
   src/lite/core/crypto.cpp
   src/lite/core/day.cpp

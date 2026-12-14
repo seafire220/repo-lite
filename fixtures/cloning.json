@@ -1,0 +1,1464 @@
+{
+ "note": "Made by tools/record_standard/record_cloning.py from the main project; do not edit.",
+ "token": "0a1b2c3d",
+ "key": "sk-test-not-real-0123456789",
+ "samples": {
+  "wav": "UklGRnwCAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YVgCAAAAJUpvlLneAyhNcpe84QYrUHWav+QJLlN4ncLnDDFWe6DF6g80WX6jyO0SN1yBpsvwFTpfhKnO8xg9Yoes0fYbQGWKr9T5HkNojbLX/CFGa5C12v8kSW6TuN0CJ0xxlrvgBSpPdJm+4wgtUnecweYLMFV6n8TpDjNYfaLH7BE2W4Clyu8UOV6DqM3yFzxhhqvQ9Ro/ZImu0/gdQmeMsdb7IEVqj7TZ/iNIbZK33AEmS3CVut8EKU5zmL3iByxRdpvA5QovVHmew+gNMld8ocbrEDVaf6TJ7hM4XYKnzPEWO2CFqs/0GT5jiK3S9xxBZouw1fofRGmOs9j9IkdskbbbACVKb5S53gMoTXKXvOEGK1B1mr/kCS5TeJ3C5wwxVnugxeoPNFl+o8jtEjdcgabL8BU6X4SpzvMYPWKHrNH2G0Bliq/U+R5DaI2y1/whRmuQtdr/JEluk7jdAidMcZa74AUqT3SZvuMILVJ3nMHmCzBVep/E6Q4zWH2ix+wRNluApcrvFDleg6jN8hc8YYar0PUaP2SJrtP4HUJnjLHW+yBFao+02f4jSG2St9wBJktwlbrfBClOc5i94gcsUXabwOUKL1R5nsPoDTJXfKHG6xA1Wn+kye4TOF2Cp8zxFjtgharP9Bk+Y4it0vccQWaLsNX6H0RpjrPY/SJHbJG22wAlSm+Uud4DKE1yl7zhBitQdZq/5AkuU3idwucMMVZ7oMXqDzRZfqPI7RI3XIGmy/AVOl+Eqc7zGD1ih6zR9htAZYqv1PkeQ2iNstf8IUZrkLXa/yRJbpM=",
+  "mp3": "SUQzBAAAAAAAAAALFiEsN0JNWGNueYSPmqWwu8bR3Ofy/QgTHik0P0pVYGt2gYyXoq24w87Z5O/6BRAbJjE8R1JdaHN+iZSfqrXAy9bh7PcCDRgjLjlET1plcHuGkZynsr3I097p9P8KFSArNkFMV2JteIOOmaSvusXQ2+bx/AcSHSgzPklUX2p1gIuWoay3ws3Y4+75BA8aJTA7RlFcZ3J9iJOeqbS/ytXg6/YBDBciLThDTllkb3qFkJumsbzH0t3o8/4JFB8qNUBLVmFsd4KNmKOuucTP2uXw+wYRHCcyPUhTXml0f4qVoKu2wczX4u34Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxYhLDdCTVhjbnmEj5qlsLvG0dzn8v0IEx4pND9KVWBrdoGMl6KtuMPO2Q==",
+  "ogg": "T2dnUwACAAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tng5+71/AMKERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE9WXWRrcnmAh46VnKOqsbi/xs3U2+Lp8Pf+BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQ197l7PP6AQgPFh0kKzI5QEdOVVxjanE="
+ },
+ "services": [
+  {
+   "id": "elevenlabs",
+   "label": "ElevenLabs",
+   "secret": "elevenlabs",
+   "max_bytes": 20971520,
+   "formats": [
+    "wav",
+    "mp3",
+    "m4a",
+    "ogg",
+    "flac",
+    "webm"
+   ],
+   "languages": false
+  },
+  {
+   "id": "cartesia",
+   "label": "Cartesia",
+   "secret": "cartesia",
+   "max_bytes": 16777216,
+   "formats": [
+    "wav",
+    "mp3",
+    "ogg",
+    "flac",
+    "webm"
+   ],
+   "languages": true
+  },
+  {
+   "id": "fishaudio",
+   "label": "Fish Audio",
+   "secret": "fishaudio",
+   "max_bytes": 20971520,
+   "formats": [
+    "wav",
+    "mp3",
+    "flac"
+   ],
+   "languages": false
+  },
+  {
+   "id": "inworld",
+   "label": "Inworld AI",
+   "secret": "inworld",
+   "max_bytes": 12582912,
+   "formats": [
+    "wav",
+    "mp3"
+   ],
+   "languages": true
+  },
+  {
+   "id": "minimax",
+   "label": "MiniMax",
+   "secret": "minimax",
+   "max_bytes": 20971520,
+   "formats": [
+    "wav",
+    "mp3",
+    "m4a"
+   ],
+   "languages": false
+  }
+ ],
+ "cases": [
+  {
+   "service": "elevenlabs",
+   "name": "Pip the Fox",
+   "sample": "wav",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"voice_id\": \"el-voice-1\"}"
+    }
+   ],
+   "voice": "el-voice-1",
+   "error": null,
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/v1/voices/add",
+     "headers": {
+      "xi-api-key": "KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "name",
+       "value": "Pip the Fox"
+      },
+      {
+       "name": "files",
+       "filename": "sample.wav",
+       "content_type": "audio/wav",
+       "sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2",
+       "size": 644
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "elevenlabs",
+   "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+   "sample": "mp3",
+   "replies": [
+    {
+     "status": 201,
+     "body": "{\"voice_id\": \"el-voice-2\", \"x\": 1}"
+    }
+   ],
+   "voice": "el-voice-2",
+   "error": null,
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/v1/voices/add",
+     "headers": {
+      "xi-api-key": "KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "name",
+       "value": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"
+      },
+      {
+       "name": "files",
+       "filename": "sample.mp3",
+       "content_type": "audio/mpeg",
+       "sha256": "ed0942583c343641f0da9549b6e5fd8e892c59726a119d34992b55a6d077a17f",
+       "size": 310
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "elevenlabs",
+   "name": "",
+   "sample": "ogg",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"voice_id\": \"el-voice-3\"}"
+    }
+   ],
+   "voice": "el-voice-3",
+   "error": null,
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/v1/voices/add",
+     "headers": {
+      "xi-api-key": "KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "name",
+       "value": "Voice"
+      },
+      {
+       "name": "files",
+       "filename": "sample.ogg",
+       "content_type": "audio/ogg",
+       "sha256": "87090835bd5a8347adfac70c0709178fd6090eb59a7253bb424c1cf28f96e696",
+       "size": 206
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "elevenlabs",
+   "name": "Pip",
+   "sample": "wav",
+   "replies": [
+    {
+     "status": 401,
+     "body": "{\"detail\": {\"status\": \"invalid_api_key\", \"message\": \"Invalid API key\"}}"
+    }
+   ],
+   "voice": null,
+   "error": "ElevenLabs refused the key (401). Check the key in Settings.",
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/v1/voices/add",
+     "headers": {
+      "xi-api-key": "KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "name",
+       "value": "Pip"
+      },
+      {
+       "name": "files",
+       "filename": "sample.wav",
+       "content_type": "audio/wav",
+       "sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2",
+       "size": 644
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "elevenlabs",
+   "name": "Pip",
+   "sample": "wav",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"name\": \"no id here\"}"
+    }
+   ],
+   "voice": null,
+   "error": "ElevenLabs did not return a voice id",
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/v1/voices/add",
+     "headers": {
+      "xi-api-key": "KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "name",
+       "value": "Pip"
+      },
+      {
+       "name": "files",
+       "filename": "sample.wav",
+       "content_type": "audio/wav",
+       "sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2",
+       "size": 644
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "elevenlabs",
+   "name": "Pip",
+   "sample": "wav",
+   "replies": [
+    {
+     "status": 500,
+     "body": "upstream exploded"
+    }
+   ],
+   "voice": null,
+   "error": "ElevenLabs had a server error (500). upstream exploded",
+   "retry": true,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/v1/voices/add",
+     "headers": {
+      "xi-api-key": "KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "name",
+       "value": "Pip"
+      },
+      {
+       "name": "files",
+       "filename": "sample.wav",
+       "content_type": "audio/wav",
+       "sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2",
+       "size": 644
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "elevenlabs",
+   "name": "Pip",
+   "sample": "wav",
+   "replies": [
+    {
+     "status": 429,
+     "body": "{\"detail\": {\"message\": \"Too many concurrent requests\"}}"
+    }
+   ],
+   "voice": null,
+   "error": "ElevenLabs is rate-limiting or out of credit (429). Too many concurrent requests",
+   "retry": true,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/v1/voices/add",
+     "headers": {
+      "xi-api-key": "KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "name",
+       "value": "Pip"
+      },
+      {
+       "name": "files",
+       "filename": "sample.wav",
+       "content_type": "audio/wav",
+       "sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2",
+       "size": 644
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "cartesia",
+   "name": "Pip the Fox",
+   "sample": "wav",
+   "language": "pt_BR",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"id\": \"ca-voice-1\", \"name\": \"Pip the Fox\"}"
+    }
+   ],
+   "voice": "ca-voice-1",
+   "error": null,
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/voices/clone",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "cartesia-version": "2026-08-14",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "clip",
+       "filename": "sample.wav",
+       "content_type": "audio/wav",
+       "sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2",
+       "size": 644
+      },
+      {
+       "name": "name",
+       "value": "Pip the Fox"
+      },
+      {
+       "name": "language",
+       "value": "pt"
+      },
+      {
+       "name": "access",
+       "value": "private"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "cartesia",
+   "name": "Pip",
+   "sample": "ogg",
+   "language": "auto",
+   "key": "Bearer sk-already-bearer",
+   "replies": [
+    {
+     "status": 201,
+     "body": "{\"id\": \"ca-voice-2\"}"
+    }
+   ],
+   "voice": "ca-voice-2",
+   "error": null,
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/voices/clone",
+     "headers": {
+      "authorization": "KEY",
+      "cartesia-version": "2026-08-14",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "clip",
+       "filename": "sample.ogg",
+       "content_type": "audio/ogg",
+       "sha256": "87090835bd5a8347adfac70c0709178fd6090eb59a7253bb424c1cf28f96e696",
+       "size": 206
+      },
+      {
+       "name": "name",
+       "value": "Pip"
+      },
+      {
+       "name": "language",
+       "value": "en"
+      },
+      {
+       "name": "access",
+       "value": "private"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "cartesia",
+   "name": "Pip",
+   "sample": "wav",
+   "language": "French",
+   "replies": [
+    {
+     "status": 403,
+     "body": "{\"error\": {\"message\": \"forbidden\"}}"
+    }
+   ],
+   "voice": null,
+   "error": "Cartesia refused the key (403). Check the key in Settings.",
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/voices/clone",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "cartesia-version": "2026-08-14",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "clip",
+       "filename": "sample.wav",
+       "content_type": "audio/wav",
+       "sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2",
+       "size": 644
+      },
+      {
+       "name": "name",
+       "value": "Pip"
+      },
+      {
+       "name": "language",
+       "value": "en"
+      },
+      {
+       "name": "access",
+       "value": "private"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "cartesia",
+   "name": "Pip",
+   "sample": "wav",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"voice\": \"ca-voice-3\"}"
+    }
+   ],
+   "voice": null,
+   "error": "Cartesia did not return a voice id",
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/voices/clone",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "cartesia-version": "2026-08-14",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "clip",
+       "filename": "sample.wav",
+       "content_type": "audio/wav",
+       "sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2",
+       "size": 644
+      },
+      {
+       "name": "name",
+       "value": "Pip"
+      },
+      {
+       "name": "language",
+       "value": "en"
+      },
+      {
+       "name": "access",
+       "value": "private"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "fishaudio",
+   "name": "Pip the Fox",
+   "sample": "mp3",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"_id\": \"fa-model-1\", \"title\": \"x\"}"
+    }
+   ],
+   "voice": "fa-model-1",
+   "error": null,
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/model",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "type",
+       "value": "tts"
+      },
+      {
+       "name": "title",
+       "value": "Pip the Fox"
+      },
+      {
+       "name": "train_mode",
+       "value": "fast"
+      },
+      {
+       "name": "visibility",
+       "value": "private"
+      },
+      {
+       "name": "enhance_audio_quality",
+       "value": "true"
+      },
+      {
+       "name": "voices",
+       "filename": "sample.mp3",
+       "content_type": "audio/mpeg",
+       "sha256": "ed0942583c343641f0da9549b6e5fd8e892c59726a119d34992b55a6d077a17f",
+       "size": 310
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "fishaudio",
+   "name": "Pip",
+   "sample": "wav",
+   "replies": [
+    {
+     "status": 201,
+     "body": "{\"id\": \"fa-model-2\"}"
+    }
+   ],
+   "voice": "fa-model-2",
+   "error": null,
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/model",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "type",
+       "value": "tts"
+      },
+      {
+       "name": "title",
+       "value": "Pip"
+      },
+      {
+       "name": "train_mode",
+       "value": "fast"
+      },
+      {
+       "name": "visibility",
+       "value": "private"
+      },
+      {
+       "name": "enhance_audio_quality",
+       "value": "true"
+      },
+      {
+       "name": "voices",
+       "filename": "sample.wav",
+       "content_type": "audio/wav",
+       "sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2",
+       "size": 644
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "fishaudio",
+   "name": "Pip",
+   "sample": "ogg",
+   "replies": [],
+   "voice": null,
+   "error": "Fish Audio accepts WAV, MP3, FLAC recordings for voice cloning (got OGG)",
+   "retry": false,
+   "requests": []
+  },
+  {
+   "service": "fishaudio",
+   "name": "Pip",
+   "sample": "wav",
+   "replies": [
+    {
+     "status": 404,
+     "body": "{\"message\": \"no such model type\"}"
+    }
+   ],
+   "voice": null,
+   "error": "Fish Audio does not know that model or address (404). no such model type",
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/model",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "type",
+       "value": "tts"
+      },
+      {
+       "name": "title",
+       "value": "Pip"
+      },
+      {
+       "name": "train_mode",
+       "value": "fast"
+      },
+      {
+       "name": "visibility",
+       "value": "private"
+      },
+      {
+       "name": "enhance_audio_quality",
+       "value": "true"
+      },
+      {
+       "name": "voices",
+       "filename": "sample.wav",
+       "content_type": "audio/wav",
+       "sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2",
+       "size": 644
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "inworld",
+   "name": "Pip the Fox",
+   "sample": "wav",
+   "language": "en_gb",
+   "key": "aW53b3JsZDp0ZXN0",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"voice\": {\"voiceId\": \"iw-voice-1\", \"displayName\": \"Pip the Fox\"}}"
+    }
+   ],
+   "voice": "iw-voice-1",
+   "error": null,
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/voices/v1/voices:clone",
+     "headers": {
+      "authorization": "Basic KEY",
+      "content-type": "application/json"
+     },
+     "json": {
+      "displayName": "Pip the Fox",
+      "voiceSamples": [
+       {
+        "audio_sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2"
+       }
+      ],
+      "audioProcessingConfig": {
+       "removeBackgroundNoise": false
+      },
+      "languageCode": "en-GB"
+     }
+    }
+   ]
+  },
+  {
+   "service": "inworld",
+   "name": "Pip",
+   "sample": "mp3",
+   "language": "auto",
+   "key": "Basic aW53b3JsZDp0ZXN0",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"voiceId\": \"iw-voice-2\"}"
+    }
+   ],
+   "voice": "iw-voice-2",
+   "error": null,
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/voices/v1/voices:clone",
+     "headers": {
+      "authorization": "KEY",
+      "content-type": "application/json"
+     },
+     "json": {
+      "displayName": "Pip",
+      "voiceSamples": [
+       {
+        "audio_sha256": "ed0942583c343641f0da9549b6e5fd8e892c59726a119d34992b55a6d077a17f"
+       }
+      ],
+      "audioProcessingConfig": {
+       "removeBackgroundNoise": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "service": "inworld",
+   "name": "Pip",
+   "sample": "wav",
+   "language": "zh-hant-tw",
+   "key": "aW53b3JsZDp0ZXN0",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"voice\": {\"voiceId\": \"iw-voice-3\"}}"
+    }
+   ],
+   "voice": "iw-voice-3",
+   "error": null,
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/voices/v1/voices:clone",
+     "headers": {
+      "authorization": "Basic KEY",
+      "content-type": "application/json"
+     },
+     "json": {
+      "displayName": "Pip",
+      "voiceSamples": [
+       {
+        "audio_sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2"
+       }
+      ],
+      "audioProcessingConfig": {
+       "removeBackgroundNoise": false
+      },
+      "languageCode": "zh-hant-TW"
+     }
+    }
+   ]
+  },
+  {
+   "service": "inworld",
+   "name": "Pip",
+   "sample": "wav",
+   "language": "123",
+   "key": "aW53b3JsZDp0ZXN0",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"voice\": {}}"
+    }
+   ],
+   "voice": null,
+   "error": "Inworld AI did not return a voice id",
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/voices/v1/voices:clone",
+     "headers": {
+      "authorization": "Basic KEY",
+      "content-type": "application/json"
+     },
+     "json": {
+      "displayName": "Pip",
+      "voiceSamples": [
+       {
+        "audio_sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2"
+       }
+      ],
+      "audioProcessingConfig": {
+       "removeBackgroundNoise": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "service": "inworld",
+   "name": "Pip",
+   "sample": "wav",
+   "key": "aW53b3JsZDp0ZXN0",
+   "pad_to": 13631488,
+   "replies": [],
+   "voice": null,
+   "error": "Inworld AI accepts recordings up to 12 MB",
+   "retry": false,
+   "requests": []
+  },
+  {
+   "service": "minimax",
+   "name": "Pip the Fox",
+   "sample": "mp3",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"file\": {\"file_id\": 314159265}, \"base_resp\": {\"status_code\": 0, \"status_msg\": \"success\"}}"
+    },
+    {
+     "status": 200,
+     "body": "{\"base_resp\": {\"status_code\": 0, \"status_msg\": \"success\"}}"
+    },
+    {
+     "status": 200,
+     "body": "{\"data\": {\"audio\": \"00\"}, \"base_resp\": {\"status_code\": 0}}"
+    }
+   ],
+   "voice": "c_Pip_the_Fox_0a1b2c3d",
+   "error": null,
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/v1/files/upload",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "purpose",
+       "value": "voice_clone"
+      },
+      {
+       "name": "file",
+       "filename": "sample.mp3",
+       "content_type": "audio/mpeg",
+       "sha256": "ed0942583c343641f0da9549b6e5fd8e892c59726a119d34992b55a6d077a17f",
+       "size": 310
+      }
+     ]
+    },
+    {
+     "method": "POST",
+     "path": "/v1/voice_clone",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "content-type": "application/json"
+     },
+     "json": {
+      "file_id": 314159265,
+      "voice_id": "c_Pip_the_Fox_0a1b2c3d",
+      "need_noise_reduction": true,
+      "need_volume_normalization": true
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/v1/t2a_v2",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "content-type": "application/json"
+     },
+     "json": {
+      "model": "speech-2.8-turbo",
+      "text": "Hello.",
+      "stream": false,
+      "voice_setting": {
+       "voice_id": "c_Pip_the_Fox_0a1b2c3d"
+      },
+      "audio_setting": {
+       "sample_rate": 24000,
+       "format": "pcm",
+       "channel": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "service": "minimax",
+   "name": "Ñandú ★ 42",
+   "sample": "wav",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"file\": {\"file_id\": \"file-abc\"}}"
+    },
+    {
+     "status": 200,
+     "body": "{}"
+    },
+    {
+     "status": 500,
+     "body": "the first word failed"
+    }
+   ],
+   "voice": "c_and_42_0a1b2c3d",
+   "error": null,
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/v1/files/upload",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "purpose",
+       "value": "voice_clone"
+      },
+      {
+       "name": "file",
+       "filename": "sample.wav",
+       "content_type": "audio/wav",
+       "sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2",
+       "size": 644
+      }
+     ]
+    },
+    {
+     "method": "POST",
+     "path": "/v1/voice_clone",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "content-type": "application/json"
+     },
+     "json": {
+      "file_id": "file-abc",
+      "voice_id": "c_and_42_0a1b2c3d",
+      "need_noise_reduction": true,
+      "need_volume_normalization": true
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/v1/t2a_v2",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "content-type": "application/json"
+     },
+     "json": {
+      "model": "speech-2.8-turbo",
+      "text": "Hello.",
+      "stream": false,
+      "voice_setting": {
+       "voice_id": "c_and_42_0a1b2c3d"
+      },
+      "audio_setting": {
+       "sample_rate": 24000,
+       "format": "pcm",
+       "channel": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "service": "minimax",
+   "name": "123 go",
+   "sample": "wav",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"base_resp\": {\"status_code\": 1002, \"status_msg\": \"rate limited\"}}"
+    }
+   ],
+   "voice": null,
+   "error": "MiniMax is busy or rate-limiting (1002: rate limited)",
+   "retry": true,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/v1/files/upload",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "purpose",
+       "value": "voice_clone"
+      },
+      {
+       "name": "file",
+       "filename": "sample.wav",
+       "content_type": "audio/wav",
+       "sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2",
+       "size": 644
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "minimax",
+   "name": "Pip",
+   "sample": "wav",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"file\": {}}"
+    }
+   ],
+   "voice": null,
+   "error": "MiniMax did not return a file id for the uploaded sample",
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/v1/files/upload",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "purpose",
+       "value": "voice_clone"
+      },
+      {
+       "name": "file",
+       "filename": "sample.wav",
+       "content_type": "audio/wav",
+       "sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2",
+       "size": 644
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "service": "minimax",
+   "name": "Pip",
+   "sample": "wav",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"file\": {\"file_id\": 7}}"
+    },
+    {
+     "status": 200,
+     "body": "{\"base_resp\": {\"status_code\": 1004, \"status_msg\": \"bad key\"}}"
+    }
+   ],
+   "voice": null,
+   "error": "MiniMax refused the key (bad key). Check the key in Settings.",
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/v1/files/upload",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "purpose",
+       "value": "voice_clone"
+      },
+      {
+       "name": "file",
+       "filename": "sample.wav",
+       "content_type": "audio/wav",
+       "sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2",
+       "size": 644
+      }
+     ]
+    },
+    {
+     "method": "POST",
+     "path": "/v1/voice_clone",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "content-type": "application/json"
+     },
+     "json": {
+      "file_id": 7,
+      "voice_id": "c_Pip_0a1b2c3d",
+      "need_noise_reduction": true,
+      "need_volume_normalization": true
+     }
+    }
+   ]
+  },
+  {
+   "service": "minimax",
+   "name": "Pip",
+   "sample": "wav",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"file\": {\"file_id\": 7}}"
+    },
+    {
+     "status": 200,
+     "body": "{\"base_resp\": {\"status_code\": 2013, \"status_msg\": \"audio too short\"}}"
+    }
+   ],
+   "voice": null,
+   "error": "MiniMax refused the request (2013: audio too short)",
+   "retry": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/v1/files/upload",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "content-type": "multipart/form-data"
+     },
+     "form": [
+      {
+       "name": "purpose",
+       "value": "voice_clone"
+      },
+      {
+       "name": "file",
+       "filename": "sample.wav",
+       "content_type": "audio/wav",
+       "sha256": "25b5fcd9f72f2d8307f6d3c9528e850456f979ae61430d20d8047a120d5805a2",
+       "size": 644
+      }
+     ]
+    },
+    {
+     "method": "POST",
+     "path": "/v1/voice_clone",
+     "headers": {
+      "authorization": "Bearer KEY",
+      "content-type": "application/json"
+     },
+     "json": {
+      "file_id": 7,
+      "voice_id": "c_Pip_0a1b2c3d",
+      "need_noise_reduction": true,
+      "need_volume_normalization": true
+     }
+    }
+   ]
+  },
+  {
+   "service": "minimax",
+   "name": "Pip",
+   "sample": "ogg",
+   "replies": [],
+   "voice": null,
+   "error": "MiniMax accepts WAV, MP3, M4A recordings for voice cloning (got OGG)",
+   "retry": false,
+   "requests": []
+  },
+  {
+   "service": "cartesia",
+   "name": "Pip",
+   "sample": "wav",
+   "key": "",
+   "replies": [],
+   "voice": null,
+   "error": "set a Cartesia key first (under AI services)",
+   "retry": false,
+   "requests": []
+  }
+ ],
+ "sniff": [
+  {
+   "hex": "",
+   "error": "send a WAV, MP3, M4A, OGG, FLAC or WebM audio recording"
+  },
+  {
+   "hex": "52494646",
+   "ext": "wav",
+   "type": "audio/wav"
+  },
+  {
+   "hex": "524946460000000057415645",
+   "ext": "wav",
+   "type": "audio/wav"
+  },
+  {
+   "hex": "524946460000000041564920",
+   "error": "that RIFF file is not a WAV audio recording"
+  },
+  {
+   "hex": "524946460000000000000000",
+   "ext": "wav",
+   "type": "audio/wav"
+  },
+  {
+   "hex": "52494646000000005741",
+   "ext": "wav",
+   "type": "audio/wav"
+  },
+  {
+   "hex": "49443303",
+   "ext": "mp3",
+   "type": "audio/mpeg"
+  },
+  {
+   "hex": "fffb9000",
+   "ext": "mp3",
+   "type": "audio/mpeg"
+  },
+  {
+   "hex": "ffe30000",
+   "ext": "mp3",
+   "type": "audio/mpeg"
+  },
+  {
+   "hex": "ffd8ffe0",
+   "error": "send a WAV, MP3, M4A, OGG, FLAC or WebM audio recording"
+  },
+  {
+   "hex": "664c614300",
+   "ext": "flac",
+   "type": "audio/flac"
+  },
+  {
+   "hex": "4f67675300",
+   "ext": "ogg",
+   "type": "audio/ogg"
+  },
+  {
+   "hex": "1a45dfa301",
+   "ext": "webm",
+   "type": "audio/webm"
+  },
+  {
+   "hex": "00000020667479704d344120",
+   "ext": "m4a",
+   "type": "audio/mp4"
+  },
+  {
+   "hex": "0000002066747970",
+   "error": "send a WAV, MP3, M4A, OGG, FLAC or WebM audio recording"
+  },
+  {
+   "hex": "68656c6c6f20776f726c6421",
+   "error": "send a WAV, MP3, M4A, OGG, FLAC or WebM audio recording"
+  }
+ ],
+ "cartesia_language": [
+  [
+   "en",
+   "en"
+  ],
+  [
+   "",
+   "en"
+  ],
+  [
+   "  ",
+   "en"
+  ],
+  [
+   "EN-us",
+   "en"
+  ],
+  [
+   "pt_BR",
+   "pt"
+  ],
+  [
+   "auto",
+   "en"
+  ],
+  [
+   "AUTO",
+   "en"
+  ],
+  [
+   "fra",
+   "en"
+  ],
+  [
+   "e1",
+   "en"
+  ],
+  [
+   "zh-Hant",
+   "zh"
+  ],
+  [
+   " de ",
+   "de"
+  ],
+  [
+   "-",
+   "en"
+  ],
+  [
+   "x",
+   "en"
+  ]
+ ],
+ "inworld_language": [
+  [
+   "en",
+   "en"
+  ],
+  [
+   "",
+   "en"
+  ],
+  [
+   "  ",
+   null
+  ],
+  [
+   "en_gb",
+   "en-GB"
+  ],
+  [
+   "EN-us",
+   "en-US"
+  ],
+  [
+   "auto",
+   null
+  ],
+  [
+   "Auto",
+   null
+  ],
+  [
+   "zh-hant-tw",
+   "zh-hant-TW"
+  ],
+  [
+   "es-419",
+   "es-419"
+  ],
+  [
+   "123",
+   null
+  ],
+  [
+   "e",
+   null
+  ],
+  [
+   "fra-ca",
+   "fra-CA"
+  ],
+  [
+   "ja-JP",
+   "ja-JP"
+  ],
+  [
+   "en-",
+   "en-"
+  ],
+  [
+   " pt_br ",
+   "pt-BR"
+  ]
+ ],
+ "minimax_voice_id": [
+  [
+   "Pip the Fox",
+   "c_Pip_the_Fox_0a1b2c3d"
+  ],
+  [
+   "",
+   "c_voice_0a1b2c3d"
+  ],
+  [
+   "voice",
+   "c_voice_0a1b2c3d"
+  ],
+  [
+   "Ñandú ★ 42",
+   "c_and_42_0a1b2c3d"
+  ],
+  [
+   "123 go",
+   "c_v_123_go_0a1b2c3d"
+  ],
+  [
+   "---",
+   "c_voice_0a1b2c3d"
+  ],
+  [
+   "_x_",
+   "c_x_0a1b2c3d"
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "c_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_0a1b2c3d"
+  ],
+  [
+   "Pip--the__Fox!!",
+   "c_Pip--the__Fox_0a1b2c3d"
+  ],
+  [
+   "  ",
+   "c_voice_0a1b2c3d"
+  ],
+  [
+   "x-",
+   "c_x_0a1b2c3d"
+  ],
+  [
+   "日本",
+   "c_voice_0a1b2c3d"
+  ]
+ ]
+}

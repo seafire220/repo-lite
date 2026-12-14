@@ -5,7 +5,7 @@
 // The page is at http://127.0.0.1:8080 (with --home, on every address the computer has, so a phone on the same
 // network can open it). The device keeps its files (settings, keys, characters, memories) in DIR (lite-data by
 // default). The AI services are the real ones, reached with libcurl, with the keys typed on the page; with
-// --stand-in, a stand-in answers instead (a model that repeats what it heard, a voice of beeps), to try the page
+// --stand-in, a stand-in answers instead (a model that repeats what it heard, a voice of beeps, a cloned voice), to try the page
 // without accounts. Nothing is drawn and nothing is heard: the character's words appear on the page. The live camera's
 // HTTPS (for a phone's camera in the recorder page) is on port 8443 while the owner has it on (--tls-port, 0 for
 // none; the board's is 443), when OpenSSL was there to build with.
@@ -208,7 +208,13 @@ struct StandIn : core::Net {
                 if (!on_body(200, sound.substr(at, 4800))) break;
             return {200, ""};
         }
-        return whole(501, "{\"error\":{\"message\":\"the stand-in only answers as OpenAI and OpenWeather do: choose those on the page\"}}");
+        if (r.url.find("api.elevenlabs.io/v1/voices/add") != std::string::npos) {
+            // A voice cloned, as ElevenLabs answers, once a recording came in its form.
+            if (r.body.find("name=\"files\"; filename=\"sample.") == std::string::npos)
+                return whole(400, "{\"detail\":{\"message\":\"no recording came\"}}");
+            return whole(200, "{\"voice_id\":\"stand-in-cloned-voice\",\"requires_verification\":false}");
+        }
+        return whole(501, "{\"error\":{\"message\":\"the stand-in only answers as OpenAI and OpenWeather do (and ElevenLabs' cloning): choose those on the page\"}}");
     }
 };
 

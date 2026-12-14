@@ -15,6 +15,7 @@
 #include <thread>
 
 #include "lite/core/backup.hpp"
+#include "lite/core/cloning.hpp"
 #include "lite/core/crypto.hpp"
 #include "lite/core/files.hpp"
 #include "lite/core/motions.hpp"
@@ -1516,7 +1517,21 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
                 v.set("form", mine["persona_form"].is_object() ? mine["persona_form"] : Value::make_object());
                 v.set("questions", persona::names());
                 v.set("has_voice_sample", Value::make_bool(device_.characters.read(cid, "voice/sample.wav", sample)));
-                v.set("cloning_providers", Value::make_array());   // Lite clones no voices yet
+                // The services that clone a voice (Standard's list): whether a key is kept for each, what each takes.
+                Value cloning = Value::make_array();
+                for (const auto& service : cloning::services()) {
+                    Value c = Value::make_object();
+                    c.set("id", Value::make_string(service.id));
+                    c.set("label", Value::make_string(service.label));
+                    c.set("has_key", Value::make_bool(!device_.secrets().get(service.secret).empty()));
+                    Value formats = Value::make_array();
+                    for (const auto& f : service.formats) formats.push(Value::make_string(f));
+                    c.set("formats", std::move(formats));
+                    c.set("max_mb", Value::make_number(static_cast<double>(service.max_bytes >> 20)));
+                    c.set("languages", Value::make_bool(service.languages));
+                    cloning.push(std::move(c));
+                }
+                v.set("cloning_providers", std::move(cloning));
                 return reply(v);
             }
             if (m == "PUT") {
@@ -1640,6 +1655,56 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
             if (active) device_.show_again();   // the screen loads the character again, with them
             Value v = ok();
             v.set("saved", std::move(clean));
+            return reply(v);
+        }
+        if (m == "POST" && p.size() == 4 && p[3] == "voice") {
+            // Clone a voice for the character from a recording (or the character file's own sample), on the service
+            // asked for, and speak with it (Standard's clone_voice, in its words).
+            const Value tts = device_.settings.get()["tts"];
+            const std::string asked = query_value(r.query, "provider"), usual = tts["provider"].is_string() ? tts["provider"].string() : "";
+            const std::string provider = py_lower_ascii(py_strip(!asked.empty() ? asked : cloning::find(usual) ? usual : "elevenlabs"));
+            const cloning::Service* service = cloning::find(provider);
+            if (!service) return text(400, "unknown voice cloning service: " + provider);
+            if (device_.secrets().get(service->secret).empty())
+                return text(400, "set a " + service->label + " key first (under AI services)");
+            const std::string said = query_value(r.query, "language");
+            std::u32string language = to_u32(py_strip(said.empty() ? std::string("en") : said));
+            if (language.size() > 20) language.resize(20);
+            std::string own;
+            std::string_view sample = r.body;
+            if (query_value(r.query, "use_package_sample") == "1") {
+                if (!device_.characters.read(cid, "voice/sample.wav", own)) return text(400, "this character has no voice sample of its own");
+                sample = own;
+            }
+            std::string ext, type;
+            if (!cloning::sniff_audio(sample, ext, type, why)) return text(400, why);
+            const auto upper = [](std::string s) {
+                for (char& c : s) c = static_cast<char>(c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c);
+                return s;
+            };
+            if (std::find(service->formats.begin(), service->formats.end(), ext) == service->formats.end()) {
+                std::string kinds;
+                for (const auto& f : service->formats) kinds += (kinds.empty() ? "" : ", ") + upper(f);
+                return text(400, service->label + " accepts " + kinds + " recordings for voice cloning (got " + upper(ext) + ")");
+            }
+            if (sample.size() > service->max_bytes)
+                return text(400, service->label + " accepts recordings up to " + std::to_string(service->max_bytes >> 20) + " MB");
+            if (sample.size() > cloning::kMaxSample)
+                return text(400, "the device sends recordings of up to " + std::to_string(cloning::kMaxSample >> 20) +
+                                     " MB for cloning: a shorter one, or an MP3, is enough");
+            Value manifest;
+            std::string name = cid;
+            if (device_.characters.manifest(cid, manifest) && manifest.find("name") && manifest["name"].is_string()) name = manifest["name"].string();
+            std::string voice;
+            if (const Outcome o = device_.clone_voice(*service, name, sample, to_utf8(language), voice); !o.ok) return text(502, o.message);
+            Value change = Value::make_object();
+            change.set("voice", Value::make_string(voice));
+            change.set("voice_provider", Value::make_string(provider));
+            device_.characters.set_device_settings(cid, change);
+            device_.changed();
+            Value v = Value::make_object();
+            v.set("voice", Value::make_string(voice));
+            v.set("provider", Value::make_string(provider));
             return reply(v);
         }
         if (m == "PUT" && p.size() == 4 && p[3] == "shot") {

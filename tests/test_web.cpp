@@ -10,6 +10,7 @@
 #include "check.hpp"
 #include "fakes.hpp"
 #include "image.hpp"
+#include "lite/core/cloning.hpp"
 #include "lite/core/crypto.hpp"
 #include "lite/core/device.hpp"
 #include "lite/core/files.hpp"
@@ -547,6 +548,56 @@ TEST(web_how_much_of_the_character_shows_is_chosen_for_it) {
     odd.set("shot", Value::make_string("wide"));
     b.device->characters.set_device_settings(id, odd);
     CHECK(b.device->shot(id) == "full");
+}
+
+TEST(web_clones_a_voice_for_a_character_as_standard_does) {
+    Bench b("lite-web-clone");
+    REQUIRE(b.call("POST", "/api/setup", "{\"password\":\"long enough\"}").status == 200);
+    REQUIRE(b.call("POST", "/api/characters?replace=1", character_file("good.char")).status == 200);
+    const std::string base = "/api/characters/test-character";
+    const std::string wav = std::string("RIFF\0\0\0\0WAVEfmt ", 16) + std::string(2000, '\x11');
+    std::vector<std::string> urls;
+    b.net.set([&urls](const Request& r) -> FakeNet::Canned {
+        urls.push_back(r.url);
+        if (r.url.find("cartesia") != std::string::npos) return {200, {"{\"id\":\"ca-new-voice\"}"}};
+        return {401, {"{\"detail\":{\"message\":\"Invalid API key\"}}"}};
+    });
+    // The services, and whether a key is kept for each, for the page.
+    Value persona = b.json_of(b.call("GET", base + "/persona"));
+    REQUIRE(persona["cloning_providers"].size() == 5);
+    CHECK(persona["cloning_providers"][0]["id"].string() == "elevenlabs" && !persona["cloning_providers"][0]["has_key"].boolean(true));
+    CHECK(persona["cloning_providers"][3]["max_mb"].number() == 12 && persona["cloning_providers"][1]["languages"].boolean(false));
+    // Refused before anything is sent, in Standard's words.
+    CHECK(b.call("POST", base + "/voice?provider=bark", wav).body == "unknown voice cloning service: bark");
+    CHECK(b.call("POST", base + "/voice?provider=cartesia", wav).body == "set a Cartesia key first (under AI services)");
+    REQUIRE(b.call("PUT", "/api/keys/cartesia", "{\"value\":\"sk-cartesia-not-real-0123\"}").status == 200);
+    REQUIRE(b.call("PUT", "/api/keys/elevenlabs", "{\"value\":\"sk-eleven-not-real-0123\"}").status == 200);
+    CHECK(b.json_of(b.call("GET", base + "/persona"))["cloning_providers"][1]["has_key"].boolean(false));
+    CHECK(b.call("POST", base + "/voice?provider=cartesia", "not audio").body == "send a WAV, MP3, M4A, OGG, FLAC or WebM audio recording");
+    CHECK(b.call("POST", base + "/voice?provider=cartesia", std::string("\0\0\0\x20" "ftypM4A ", 12) + "xx").body ==
+          "Cartesia accepts WAV, MP3, OGG, FLAC, WEBM recordings for voice cloning (got M4A)");
+    CHECK(b.call("POST", base + "/voice?provider=cartesia&use_package_sample=1").body == "this character has no voice sample of its own");
+    // More than the device sends (a long recording, though the service would take it).
+    std::string long_one = wav;
+    long_one.resize(cloning::kMaxSample + 1, '\x11');
+    CHECK(b.call("POST", base + "/voice?provider=cartesia", long_one).body ==
+          "the device sends recordings of up to 8 MB for cloning: a shorter one, or an MP3, is enough");
+    CHECK(urls.empty());
+    // The service's own refusal: a bad gateway, in Standard's words, the key nowhere in them.
+    const auto refused = b.call("POST", base + "/voice?provider=elevenlabs", wav);
+    CHECK(refused.status == 502 && refused.body == "ElevenLabs refused the key (401). Check the key in Settings.");
+    // Made: the character speaks with it from now on.
+    const auto made = b.call("POST", base + "/voice?provider=cartesia&language=pt_BR", wav);
+    REQUIRE(made.status == 200);
+    const Value v = b.json_of(made);
+    CHECK(v["voice"].string() == "ca-new-voice" && v["provider"].string() == "cartesia");
+    const Value device = b.json_of(b.call("GET", base + "/persona"))["device"];
+    CHECK(device["voice"].string() == "ca-new-voice" && device["voice_provider"].string() == "cartesia");
+    CHECK(urls.size() == 2 && urls.back() == "https://api.cartesia.ai/voices/clone");
+    // With no service named: the voice service in use if it clones, else ElevenLabs.
+    urls.clear();
+    CHECK(b.call("POST", base + "/voice", wav).status == 502 && urls.size() == 1 &&
+          urls[0] == "https://api.elevenlabs.io/v1/voices/add");
 }
 
 TEST(web_backs_up_what_the_owner_made_and_puts_it_on_another_device) {

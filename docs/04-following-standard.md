@@ -27,6 +27,10 @@ it (decision L-008, the main project's D-089). It follows Standard in three ways
      says before joining, its hotspot's name): `fixtures/wifi.json`;
    - `tools/record_standard/record_temperament.py MAIN`: a character's temperament as Standard's makes it (suggested
      from a personality's words, kept from the page, told to the stage): `fixtures/temperament.json`;
+   - `tools/record_standard/record_cloning.py MAIN`: Standard cloning a voice on each of its five services, run
+     against a stand-in for the services: the requests it sends (where, the key's headers, the form or the JSON, the
+     recording by its checksum), what it reads from the replies and its words when something fails; and its rules for
+     recordings, languages and MiniMax's voice ids: `fixtures/cloning.json`;
    - `tools/record_standard/record_store.py MAIN`: Standard's settings store on 80 changes, accepted or refused,
      and keys kept, refused, shown and taken out of text: `fixtures/store.json`;
    - and the same for the guided persona form, the owner's day, the weather, the pictures over the character, the

@@ -100,6 +100,9 @@ jobs:
       - name: The temperament's recording (suggested from a personality, kept, told to the stage)
         run: python tools/record_standard/record_temperament.py main-project --check
 
+      - name: Voice cloning's recording (the requests each service is sent, what is read back, the words when it fails)
+        run: python tools/record_standard/record_cloning.py main-project --check
+
       # Lite's own table, from tzdata: each time zone's rule, for the board's clock.
       - name: The time zones' rules (core/src/lite/core/posix_zones.inc)
         run: python tools/make_posix_zones.py --check

@@ -407,3 +407,17 @@ those still hold here unless one of these says otherwise.
   `--shot`); a change on the page is sent at once, and the camera eases there, as Standard's.
 - Left open: the board's screen held upright (a portrait screen frames the same shots differently), which needs the
   board.
+
+## L-021 — Voice cloning as Standard's, from a recording of up to 8 MB
+
+- Date: 2026-12-14
+- Decision: the settings page clones a voice for a character as Standard's does: the same five services
+  (ElevenLabs, Cartesia, Fish Audio, Inworld AI, MiniMax), the same route (`POST /api/characters/{id}/voice`), requests,
+  checks and words, from a recording sent from the page or the character file's own sample (`voice/sample.wav`); the
+  new voice is kept as the character's, in the buyer's own account on the service. Lite's requests are checked against
+  Standard's own, sent to a stand-in for the services (`tools/record_standard/record_cloning.py`).
+- The device sends a recording of up to **8 MB**, whatever the service takes (12 to 20 MB): the recording is held in the
+  board's memory with the request made from it (Inworld's as base64, a third larger again). The services ask for 10
+  seconds to a few minutes of clear speech: a minute is under 6 MB as a WAV file, far less as MP3. A larger one is
+  refused in plain words before anything is sent.
+- Left open: tried against the real services with the owner's keys (cloning costs credit on some of them).
