@@ -121,6 +121,24 @@
       <datalist id="edit-voice-list"></datalist>
       <p><button id="btn-save-persona">Save</button></p>
       <p id="edit-msg"></p>
+      <h4>Temperament</h4>
+      <p class="muted">How this character moves: calm or lively, reserved or expressive. A lively character moves
+        more and sooner; an expressive one gestures more and bigger; a calm, reserved one keeps still and looks
+        away. It starts from the personality.</p>
+      <div class="sliders">
+        <label>Calm <input type="range" id="tp-liveliness" min="0" max="1" step="0.05"> Lively</label>
+        <label>Reserved <input type="range" id="tp-expressiveness" min="0" max="1" step="0.05"> Expressive</label>
+      </div>
+      <p><button id="btn-save-temper">Save temperament</button> <button id="btn-suggest-temper" class="secondary">Suggest
+        from the personality</button> <span id="temper-msg"></span></p>
+      <details id="move-switches"><summary>Gestures and idle actions it makes by itself</summary>
+        <p class="muted">Untick any this character should never make by itself. Asked for by the conversation, they
+          still play.</p>
+        <p id="switch-none" class="muted">Show this character on the device first (<em>Use</em>, in the list above):
+          what it can do is listed then.</p>
+        <div id="switch-list" class="switches"></div>
+        <p><button id="btn-save-switches" class="secondary">Save these</button> <span id="switch-msg"></span></p>
+      </details>
     </div>
   </section>
 

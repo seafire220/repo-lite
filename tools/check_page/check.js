@@ -59,6 +59,20 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   const persona = await page.inputValue("#edit-persona");
   if (!persona.includes("You like: tea and stars") || !persona.includes("## Greeting\n\nOh, hello!")) problems.push("persona not written: " + persona);
 
+  step("temperament, and the gestures it makes by itself");
+  await page.fill("#tp-liveliness", "0.8");
+  await page.click("#btn-save-temper");
+  await expectText("#temper-msg", "Saved. It moves this way from now on.");
+  await page.click("#move-switches summary");
+  await page.click("#char-list li button:has-text('Edit')");
+  await page.waitForFunction(() => document.getElementById("tp-liveliness").value === "0.8");
+  const boxes = await page.$$("#switch-list input");
+  if (boxes.length) {
+    await boxes[0].uncheck();
+    await page.click("#btn-save-switches");
+    await expectText("#switch-msg", "Saved: it never makes these by itself.");
+  } else if (!(await page.isVisible("#switch-none"))) problems.push("neither the gestures nor a word about them shows");
+
   step("backgrounds and the photo frame");
   await page.waitForSelector('#bg-grid button[data-picture="night"]');
   await page.click('#bg-grid button[data-picture="night"]');

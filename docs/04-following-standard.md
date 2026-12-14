@@ -25,6 +25,8 @@ it (decision L-008, the main project's D-089). It follows Standard in three ways
      codes module for module: `fixtures/cards/`;
    - `tools/record_standard/record_wifi.py MAIN`: Standard's Wi-Fi rules (the networks it lists from a scan, what it
      says before joining, its hotspot's name): `fixtures/wifi.json`;
+   - `tools/record_standard/record_temperament.py MAIN`: a character's temperament as Standard's makes it (suggested
+     from a personality's words, kept from the page, told to the stage): `fixtures/temperament.json`;
    - `tools/record_standard/record_store.py MAIN`: Standard's settings store on 80 changes, accepted or refused,
      and keys kept, refused, shown and taken out of text: `fixtures/store.json`;
    - and the same for the guided persona form, the owner's day, the weather, the pictures over the character, the

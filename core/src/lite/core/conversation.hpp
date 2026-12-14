@@ -93,6 +93,8 @@ public:
     // Settings, set between replies.
     int history_turns = 12;
     bool family_safe = false;                         // its rules in the instructions, swearing taken out of what is said
+    // How many gestures go with the words (the character's temperament, 0.6 to 1.4: a reserved character makes fewer).
+    std::atomic<float> expressiveness{1.0f};
     std::optional<std::vector<std::string>> gestures;   // told to the model; by default what the stage reports
     double mood_linger = kMoodLinger;
     // What happens, for the settings page and the device: "heard", "speaking first", "saying", "searching", "error",

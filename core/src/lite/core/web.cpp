@@ -19,6 +19,7 @@
 #include "lite/core/motions.hpp"
 #include "lite/core/qr.hpp"
 #include "lite/core/speech_text.hpp"
+#include "lite/core/temperament.hpp"
 #include "lite/json.hpp"
 
 namespace lite::core {
@@ -1482,6 +1483,14 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
                     if (!device_.characters.set_persona(cid, body["persona"].is_string() ? body["persona"].string() : "", why))
                         return text(400, why);
                 }
+                if ((body.find("form") || body.find("persona")) &&
+                    !device_.characters.device_settings(cid)["temperament"].size()) {
+                    // A first temperament from the personality (a shy character moves less); the sliders change it.
+                    Value first = Value::make_object();
+                    first.set("temperament", temperament::to_json(temperament::suggest(device_.characters.persona(cid))));
+                    device_.characters.set_device_settings(cid, first);
+                    if (cid == device_.active_id()) device_.use_character_motion(cid);
+                }
                 Value change = Value::make_object();
                 if (body.find("voice")) {
                     std::u32string voice = to_u32(body["voice"].is_string() ? body["voice"].string() : "");
@@ -1502,6 +1511,63 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
                 if (!written.empty()) v.set("persona", Value::make_string(written));
                 return reply(v);
             }
+        }
+        // ----- how the character moves (Standard's movement settings, temperament and gestures switched off)
+        const auto temper = [&](Value v) {
+            const Value mine = device_.characters.device_settings(cid);
+            const Value& saved = mine["temperament"];
+            v.set("temperament", saved.size() ? temperament::to_json(temperament::clean(saved)) : Value());
+            v.set("suggested", temperament::to_json(temperament::suggest(device_.characters.persona(cid))));
+            Value off = Value::make_array();
+            for (const auto& g : mine["gestures_off"].items()) off.push(g);
+            v.set("gestures_off", off);
+            return v;
+        };
+        if (m == "GET" && p.size() == 4 && p[3] == "movement") {
+            const bool active = cid == device_.active_id();
+            StageLink* link = device_.stage();
+            const bool ready = active && link && !link->params().empty();
+            Value v = Value::make_object();
+            v.set("active", Value::make_bool(active));
+            v.set("ready", Value::make_bool(ready));
+            Value gestures = Value::make_array(), actions = Value::make_array();
+            if (ready) {
+                for (const auto& g : link->gestures()) gestures.push(Value::make_string(g));
+                for (const auto& a : link->actions()) actions.push(Value::make_string(a));
+            }
+            v.set("gestures", gestures);
+            v.set("actions", actions);
+            v.set("own_motions", Value());   // (a Live2D-format model's own idle motions: none on Lite)
+            return reply(temper(v));
+        }
+        if (m == "PUT" && p.size() == 4 && p[3] == "temperament") {
+            if (!body_object(r, body)) return text(400, "send liveliness, expressiveness and gestures_off");
+            Value change = Value::make_object();
+            if (body.find("liveliness") || body.find("expressiveness"))
+                change.set("temperament", temperament::to_json(temperament::clean(body)));
+            if (const Value* off = body.find("gestures_off")) {
+                std::set<std::string> names;
+                bool fine = off->is_array();
+                for (const auto& g : fine ? off->items() : std::vector<Value>{}) {
+                    const bool named = g.is_string() && !g.string().empty() && g.string().size() <= 40 &&
+                                       std::all_of(g.string().begin(), g.string().end(), [](char c) { return (c >= 'a' && c <= 'z') || c == '_'; });
+                    if (!named) {
+                        fine = false;
+                        break;
+                    }
+                    names.insert(g.string());
+                }
+                if (!fine) return text(400, "gestures_off is a list of gesture names");
+                Value list = Value::make_array();
+                for (const auto& n : names) {
+                    if (list.size() >= 100) break;
+                    list.push(Value::make_string(n));
+                }
+                change.set("gestures_off", list);
+            }
+            device_.characters.set_device_settings(cid, change);
+            if (cid == device_.active_id()) device_.use_character_motion(cid);
+            return reply(temper(ok()));
         }
         return text(404, "not found");
     }

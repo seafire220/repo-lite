@@ -539,9 +539,61 @@ async function editCharacter(c) {
   shapeCharVoice();
   for (const q of PERSONA_QUESTIONS) $("pf-" + q).value = (data.form && data.form[q]) || "";
   if (!$("pf-name").value) $("pf-name").value = c.name;
+  loadMovement(c.id).catch((e) => text($("temper-msg"), e.message));
   $("char-edit").hidden = false;
   $("char-edit").scrollIntoView();
 }
+
+// ----- how the character moves: its temperament, and the gestures it makes by itself (Standard's)
+let movement = null;
+
+function showTemperament(values) {
+  $("tp-liveliness").value = values.liveliness;
+  $("tp-expressiveness").value = values.expressiveness;
+}
+
+async function loadMovement(cid) {
+  movement = await api("GET", "/api/characters/" + cid + "/movement");
+  showTemperament(movement.temperament || movement.suggested);
+  text($("temper-msg"), movement.temperament ? "" : "Suggested from the personality; not saved yet.");
+  const switches = $("switch-list");
+  switches.replaceChildren();
+  const names = movement.gestures.concat(movement.actions || []);
+  for (const name of names) {
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = name;
+    box.checked = !movement.gestures_off.includes(name);
+    label.append(box, " " + name.replace(/_/g, " "));
+    switches.append(label);
+  }
+  $("switch-none").hidden = names.length > 0;
+  $("btn-save-switches").hidden = names.length === 0;
+  text($("switch-msg"), "");
+}
+
+$("btn-save-temper").addEventListener("click", async () => {
+  try {
+    await api("PUT", "/api/characters/" + state.editing + "/temperament",
+      { liveliness: Number($("tp-liveliness").value), expressiveness: Number($("tp-expressiveness").value) });
+    text($("temper-msg"), "Saved. It moves this way from now on.");
+  } catch (err) { text($("temper-msg"), err.message); }
+});
+
+$("btn-suggest-temper").addEventListener("click", () => {
+  if (!movement) return;
+  showTemperament(movement.suggested);
+  text($("temper-msg"), "Suggested from the personality. Save to keep it.");
+});
+
+$("btn-save-switches").addEventListener("click", async () => {
+  const off = [...$("switch-list").querySelectorAll("input")].filter((b) => !b.checked).map((b) => b.value);
+  try {
+    await api("PUT", "/api/characters/" + state.editing + "/temperament", { gestures_off: off });
+    text($("switch-msg"), off.length ? "Saved: it never makes these by itself." : "Saved.");
+  } catch (err) { text($("switch-msg"), err.message); }
+});
 
 $("btn-write-persona").addEventListener("click", async () => {
   const form = {};

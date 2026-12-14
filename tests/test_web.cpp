@@ -321,6 +321,47 @@ std::string backup_of(const std::string& info, const std::vector<std::pair<std::
 
 }  // namespace
 
+TEST(web_temperament_and_gestures_switched_off_as_standards) {
+    Bench b("lite-web-temperament");
+    REQUIRE(b.call("POST", "/api/setup", "{\"password\":\"long enough\"}").status == 200);
+    REQUIRE(b.call("POST", "/api/characters?replace=1", character_file("good.char")).status == 200);
+    const std::string base = "/api/characters/test-character";
+    // Before the stage has said what the character can do: the temperament suggested from its personality.
+    Value m = b.json_of(b.call("GET", base + "/movement"));
+    CHECK(m["active"].boolean(false) && !m["ready"].boolean(true));
+    CHECK(m["temperament"].is_null() && m["suggested"]["liveliness"].is_number() && m["gestures_off"].size() == 0);
+    CHECK(m["gestures"].size() == 0);
+    b.device->stage_event("{\"event\":\"ready\",\"param_names\":[\"ParamAngleX\"],\"gestures\":[\"wave\",\"nod\"],"
+                          "\"actions\":[\"stretch\"],\"width\":1024,\"height\":600}");
+    // The stage that started is told the character's temperament and what it never does by itself (none yet).
+    CHECK(b.lines.has("{\"temperament\":{\"energy\":1.0,\"expressiveness\":1.0}}") ||
+          b.lines.has("{\"temperament\":{\"energy\":1,\"expressiveness\":1}}"));
+    m = b.json_of(b.call("GET", base + "/movement"));
+    CHECK(m["ready"].boolean(false) && m["gestures"].size() == 2 && m["actions"].size() == 1);
+    // Saved: kept, told to the stage at once.
+    Value saved = b.json_of(b.call("PUT", base + "/temperament", "{\"liveliness\":0.8,\"expressiveness\":\"0.25\"}"));
+    CHECK(saved["ok"].boolean(false) && saved["temperament"]["liveliness"].number() == 0.8 &&
+          saved["temperament"]["expressiveness"].number() == 0.25);
+    CHECK(b.lines.has("{\"temperament\":{\"energy\":1.24,\"expressiveness\":0.8}}"));
+    saved = b.json_of(b.call("PUT", base + "/temperament", "{\"gestures_off\":[\"wave\",\"stretch\",\"wave\"]}"));
+    CHECK(saved["gestures_off"].size() == 2 && saved["gestures_off"][0].string() == "stretch");
+    CHECK(b.lines.has("{\"gestures_off\":[\"stretch\",\"wave\"]}"));
+    CHECK(b.json_of(b.call("GET", base + "/movement"))["temperament"]["liveliness"].number() == 0.8);
+    // Refused in Standard's words.
+    CHECK(b.call("PUT", base + "/temperament", "[1]").body == "send liveliness, expressiveness and gestures_off");
+    CHECK(b.call("PUT", base + "/temperament", "{\"gestures_off\":[\"Wave!\"]}").body == "gestures_off is a list of gesture names");
+    CHECK(b.call("PUT", base + "/temperament", "{\"gestures_off\":\"wave\"}").body == "gestures_off is a list of gesture names");
+    CHECK(b.call("GET", "/api/characters/nobody/movement").status == 404);
+    // A persona written for a character with no temperament yet gives it one from the personality (as Standard's).
+    REQUIRE(b.call("POST", "/api/characters?replace=1", character_file("good.char")).status == 200);
+    Value fresh = Value::make_object();
+    fresh.set("temperament", Value::make_object());
+    b.device->characters.set_device_settings("test-character", fresh);
+    REQUIRE(b.call("PUT", base + "/persona", "{\"persona\":\"A shy, quiet and reserved librarian.\"}").status == 200);
+    m = b.json_of(b.call("GET", base + "/movement"));
+    CHECK(m["temperament"]["liveliness"].number() == 0.35 && m["temperament"]["expressiveness"].number() == 0.15);
+}
+
 TEST(web_backs_up_what_the_owner_made_and_puts_it_on_another_device) {
     std::string zip, disposition;
     {

@@ -211,6 +211,9 @@ public:
     // The UDP ports for a face-tracking app (Copy me): -1 for the app's own (tests choose others).
     int app_port = -1, phone_port = -1;
     void use_custom_motions();
+    // Tell the stage the character's temperament and the gestures it never makes by itself, and the conversation how
+    // many gestures go with its words (Standard's use_character_motion). The active character's when none is named.
+    void use_character_motion(std::string id = "");
     // Tell the stage the local time of day (the character is sleepy at night): when it starts, and every ten minutes
     // on the day's thread (Standard's tell_the_time).
     void tell_the_time(double t);

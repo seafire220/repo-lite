@@ -479,6 +479,7 @@ void Conversation::fetch_all(Turn& turn, Channel<Sentence>& sentences, Channel<A
 std::optional<Plan> Conversation::plan(const std::string& text, const std::set<std::string>& asked, bool first) {
     const std::vector<std::string> available = available_gestures();
     const std::map<std::string, float> strokes = s_.stage->strokes();
+    planner_.expressiveness = expressiveness.load();
     return planner_.plan(text, std::set<std::string>(available.begin(), available.end()), asked, first, &strokes);
 }
 

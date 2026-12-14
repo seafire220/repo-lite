@@ -31,6 +31,7 @@ add_library(lite_core STATIC
   src/lite/core/speech_text.cpp
   src/lite/core/stage_link.cpp
   src/lite/core/syllables.cpp
+  src/lite/core/temperament.cpp
   src/lite/core/threads.cpp
   src/lite/core/updates.cpp
   src/lite/core/voice.cpp

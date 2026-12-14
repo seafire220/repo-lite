@@ -1,0 +1,267 @@
+{
+ "note": "Made by tools/record_standard/record_temperament.py from the main project; do not edit.",
+ "suggest": [
+  {
+   "personality": "",
+   "suggested": {
+    "liveliness": 0.5,
+    "expressiveness": 0.5
+   }
+  },
+  {
+   "personality": "A calm, gentle librarian who speaks softly.",
+   "suggested": {
+    "liveliness": 0.2,
+    "expressiveness": 0.5
+   }
+  },
+  {
+   "personality": "Bubbly! Energetic, cheerful and outgoing; a bit chaotic, very playful.",
+   "suggested": {
+    "liveliness": 0.85,
+    "expressiveness": 0.85
+   }
+  },
+  {
+   "personality": "Shy and reserved. Quiet, a little awkward, but warm once you know her.",
+   "suggested": {
+    "liveliness": 0.35,
+    "expressiveness": 0.15
+   }
+  },
+  {
+   "personality": "She is calm and quiet, but dramatic and theatrical when excited; lively at parties.",
+   "suggested": {
+    "liveliness": 0.35,
+    "expressiveness": 0.65
+   }
+  },
+  {
+   "personality": "Tsundere, aloof and cold at first. Secretly affectionate.",
+   "suggested": {
+    "liveliness": 0.5,
+    "expressiveness": 0.2
+   }
+  },
+  {
+   "personality": "A soft-spoken, laid-back cat who is over-the-top dramatic about dinner.",
+   "suggested": {
+    "liveliness": 0.2,
+    "expressiveness": 0.8
+   }
+  },
+  {
+   "personality": "Calmness is not his thing: he is restless, hyperactive and loud. Calm-ish never.",
+   "suggested": {
+    "liveliness": 0.8,
+    "expressiveness": 0.5
+   }
+  },
+  {
+   "personality": "CHEERFUL and LOUD, Energetic, PLAYFUL, Outgoing, SPIRITED, Peppy.",
+   "suggested": {
+    "liveliness": 0.85,
+    "expressiveness": 0.8
+   }
+  },
+  {
+   "personality": "Stoic, stern, serious, formal, guarded; distant and taciturn.",
+   "suggested": {
+    "liveliness": 0.35,
+    "expressiveness": 0.15
+   }
+  },
+  {
+   "personality": "Calm—quiet—serene. Shy_ness? Warmth. Lively123 lively_ lively.",
+   "suggested": {
+    "liveliness": 0.2,
+    "expressiveness": 0.35
+   }
+  },
+  {
+   "personality": "Café owner, calm et élégant; quiet. Écoute bien. Energetic? Non.",
+   "suggested": {
+    "liveliness": 0.35,
+    "expressiveness": 0.35
+   }
+  },
+  {
+   "personality": "deadpan kuudere dandere introvert timid withdrawn bashful",
+   "suggested": {
+    "liveliness": 0.5,
+    "expressiveness": 0.15
+   }
+  },
+  {
+   "personality": "mischievous, adventurous, impulsive, fidgety, upbeat, vivacious, spunky, sporty, boisterous",
+   "suggested": {
+    "liveliness": 0.85,
+    "expressiveness": 0.5
+   }
+  }
+ ],
+ "clean": [
+  {
+   "values": null,
+   "clean": {
+    "liveliness": 0.5,
+    "expressiveness": 0.5
+   },
+   "for_stage": {
+    "energy": 1.0,
+    "expressiveness": 1.0
+   }
+  },
+  {
+   "values": {},
+   "clean": {
+    "liveliness": 0.5,
+    "expressiveness": 0.5
+   },
+   "for_stage": {
+    "energy": 1.0,
+    "expressiveness": 1.0
+   }
+  },
+  {
+   "values": {
+    "liveliness": 0.7
+   },
+   "clean": {
+    "liveliness": 0.7,
+    "expressiveness": 0.5
+   },
+   "for_stage": {
+    "energy": 1.16,
+    "expressiveness": 1.0
+   }
+  },
+  {
+   "values": {
+    "expressiveness": 0.2
+   },
+   "clean": {
+    "liveliness": 0.5,
+    "expressiveness": 0.2
+   },
+   "for_stage": {
+    "energy": 1.0,
+    "expressiveness": 0.76
+   }
+  },
+  {
+   "values": {
+    "liveliness": 1.5,
+    "expressiveness": -2
+   },
+   "clean": {
+    "liveliness": 1.0,
+    "expressiveness": 0.0
+   },
+   "for_stage": {
+    "energy": 1.4,
+    "expressiveness": 0.6
+   }
+  },
+  {
+   "values": {
+    "liveliness": "0.35",
+    "expressiveness": "lots"
+   },
+   "clean": {
+    "liveliness": 0.35,
+    "expressiveness": 0.5
+   },
+   "for_stage": {
+    "energy": 0.88,
+    "expressiveness": 1.0
+   }
+  },
+  {
+   "values": {
+    "liveliness": true,
+    "expressiveness": false
+   },
+   "clean": {
+    "liveliness": 1.0,
+    "expressiveness": 0.0
+   },
+   "for_stage": {
+    "energy": 1.4,
+    "expressiveness": 0.6
+   }
+  },
+  {
+   "values": {
+    "liveliness": 0.333333,
+    "expressiveness": 0.6666
+   },
+   "clean": {
+    "liveliness": 0.33,
+    "expressiveness": 0.67
+   },
+   "for_stage": {
+    "energy": 0.86,
+    "expressiveness": 1.14
+   }
+  },
+  {
+   "values": {
+    "liveliness": 0.125,
+    "expressiveness": 0.375
+   },
+   "clean": {
+    "liveliness": 0.12,
+    "expressiveness": 0.38
+   },
+   "for_stage": {
+    "energy": 0.7,
+    "expressiveness": 0.9
+   }
+  },
+  {
+   "values": {
+    "liveliness": 0.05,
+    "expressiveness": 0.95
+   },
+   "clean": {
+    "liveliness": 0.05,
+    "expressiveness": 0.95
+   },
+   "for_stage": {
+    "energy": 0.64,
+    "expressiveness": 1.36
+   }
+  },
+  {
+   "values": {
+    "liveliness": null,
+    "expressiveness": [
+     1
+    ]
+   },
+   "clean": {
+    "liveliness": 0.5,
+    "expressiveness": 0.5
+   },
+   "for_stage": {
+    "energy": 1.0,
+    "expressiveness": 1.0
+   }
+  },
+  {
+   "values": {
+    "liveliness": 0,
+    "expressiveness": 1
+   },
+   "clean": {
+    "liveliness": 0.0,
+    "expressiveness": 1.0
+   },
+   "for_stage": {
+    "energy": 0.6,
+    "expressiveness": 1.4
+   }
+  }
+ ]
+}

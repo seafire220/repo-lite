@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <ctime>
+#include <set>
 #include <tuple>
 #if !defined(ESP_PLATFORM)
 #include <unistd.h>
@@ -13,6 +14,7 @@
 #include "lite/core/files.hpp"
 #include "lite/core/search.hpp"
 #include "lite/core/speech_text.hpp"
+#include "lite/core/temperament.hpp"
 #include "lite/core/threads.hpp"
 #include "lite/json.hpp"
 
@@ -427,6 +429,8 @@ std::shared_ptr<Device::Talk> Device::talk(std::string& why) {
     c.history_turns = static_cast<int>(s["conversation"]["history_turns"].number(12));
     if (!s["conversation"]["gestures"].boolean(true)) c.gestures = std::vector<std::string>{};
     c.family_safe = s["family_safe"]["on"].boolean(false);
+    // A reserved character's words call for fewer gestures; an expressive one's for more.
+    c.expressiveness = static_cast<float>(temperament::for_stage(characters.device_settings(id)["temperament"]).second);
     Talk* self = t.get();
     c.on_event = [this, self](std::string_view kind, const std::string& data) { conversation_event(self, kind, data); };
     c.on_caption = [this](const std::string& text) { caption(text); };
@@ -476,6 +480,22 @@ void Device::use_custom_motions() {
     if (!p_.stage) return;
     const json::Value all = motions_.all();
     for (const auto& [name, entry] : all.members()) p_.stage->define(name, entry);
+}
+
+void Device::use_character_motion(std::string id) {
+    if (id.empty()) id = active_id();
+    const json::Value saved = id.empty() ? json::Value::make_object() : characters.device_settings(id);
+    const auto [energy, expressiveness] = temperament::for_stage(saved["temperament"]);
+    std::set<std::string> off;
+    for (const auto& g : saved["gestures_off"].items()) {
+        if (off.size() >= 100) break;
+        if (g.is_string()) off.insert(g.string().substr(0, 60));
+    }
+    if (p_.stage) {
+        p_.stage->temperament(energy, expressiveness);
+        p_.stage->gestures_off(off);
+    }
+    if (const auto t = current(); t && t->conversation) t->conversation->expressiveness = static_cast<float>(expressiveness);
 }
 
 void Device::tell_the_time(double t) {
@@ -1337,6 +1357,7 @@ void Device::stage_event(std::string_view line) {
     // here, and the time of day.
     if (p_.stage) p_.stage->random_gestures(settings.get()["conversation"]["random_gestures"].boolean(true));
     use_custom_motions();
+    use_character_motion();
     tell_the_time(now());
     // A stage that started again has nothing over the character and a lit screen.
     if (overlays_) {
