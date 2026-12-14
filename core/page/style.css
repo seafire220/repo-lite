@@ -51,6 +51,11 @@ summary { cursor: pointer; color: var(--muted); }
 .sliders input[type=range] { flex: 1; }
 .switches { display: flex; flex-wrap: wrap; gap: 0.3em 1.2em; margin: 0.5em 0; }
 .switches label { display: inline; white-space: nowrap; margin: 0; }
+.moves { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.moves .move { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.moves .move > span { min-width: 150px; }
+.moves select { max-width: 100%; min-width: 0; flex: 1 1 180px; }
+.moves label { display: inline-flex; gap: 4px; align-items: center; margin: 0; }
 .notice { background: var(--card); border: 1px solid var(--bad); border-radius: 10px; padding: 6px 10px; }
 .notice.ring { border-color: var(--accent); }
 .rows { list-style: none; padding: 0; margin: 6px 0; }

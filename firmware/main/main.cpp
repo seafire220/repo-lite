@@ -184,11 +184,11 @@ private:
 
     void load() {
         const std::string id = device_->active_id();
-        std::string data;
-        if (!id.empty()) device_->characters.read(id, "visual/lite.lpup", data);
-        const std::string key = id + "|" + std::to_string(data.size());
+        const std::string key = device_->stage_key(id);   // without reading the puppet, once a second
         if (key == shown_) return;
         shown_ = key;
+        std::string data;
+        if (!id.empty()) device_->characters.read(id, "visual/lite.lpup", data);
         std::string error;
         Library library;
         if (!Library::parse(text(reinterpret_cast<const char*>(library_start), reinterpret_cast<const char*>(library_end)), library, error)) {
@@ -209,9 +209,12 @@ private:
         stage_->shelf = &shelf_;
         stage_->load_picture = [](const std::string& path, Image& out, std::string& why) { return firmware::load_picture(path, out, why); };
         if (character_) {
-            std::string map;
-            json::Value spec;
-            if (device_->characters.read(id, "visual/puppet.map.json", map) && json::parse(map, spec)) stage_->set_mapping(spec, error);
+            // The owner's movement settings never stop the character showing (as Standard's): if they do not fit it,
+            // the character file's own are used.
+            if (!stage_->set_mapping(device_->movement_map(id), error)) {
+                ESP_LOGW(TAG, "the movement settings were not used: %s", error.c_str());
+                stage_->set_mapping(device_->movement_map(id, false), error);
+            }
             renderer_ = std::make_unique<Renderer>(*puppet_);
         }
         stage_->on_event = [this](const std::string& line) { device_->stage_event(line); };

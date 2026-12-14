@@ -409,11 +409,11 @@ private:
 
     void load() {
         const std::string id = device_.active_id();
-        std::string bytes;
-        if (!id.empty()) device_.characters.read(id, "visual/lite.lpup", bytes);
-        const std::string key = id + "|" + std::to_string(bytes.size());
+        const std::string key = device_.stage_key(id);
         if (key == shown_) return;
         shown_ = key;
+        std::string bytes;
+        if (!id.empty()) device_.characters.read(id, "visual/lite.lpup", bytes);
         stage_.reset();
         puppet_.reset();
         std::string error, text;
@@ -423,9 +423,12 @@ private:
         if (!puppet_) return;
         stage_ = std::make_unique<lite::Stage>(*puppet_, std::move(library));
         stage_->shelf = &shelf_;
-        std::string map;
-        lite::json::Value spec;
-        if (device_.characters.read(id, "visual/puppet.map.json", map) && lite::json::parse(map, spec)) stage_->set_mapping(spec, error);
+        // The owner's movement settings never stop the character showing (as Standard's): if they do not fit it, the
+        // character file's own are used.
+        if (!stage_->set_mapping(device_.movement_map(id), error)) {
+            std::fprintf(stderr, "lite-host: the movement settings were not used: %s\n", error.c_str());
+            stage_->set_mapping(device_.movement_map(id, false), error);
+        }
         stage_->on_event = [this](const std::string& line) { device_.stage_event(line); };
         stage_->ready(1024, 600);   // the board's screen
     }

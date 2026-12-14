@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <ctime>
 #include <set>
 #include <sys/stat.h>
@@ -19,6 +20,7 @@
 #include "lite/core/motions.hpp"
 #include "lite/core/qr.hpp"
 #include "lite/core/speech_text.hpp"
+#include "lite/core/stage_link.hpp"
 #include "lite/core/temperament.hpp"
 #include "lite/json.hpp"
 
@@ -1015,6 +1017,55 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
 
     // ----- the Animation tab: what the character is doing, and the gesture editor (Standard's routes and words)
     if (m == "GET" && is({"api", "animation"})) return reply(device_.animation());
+    if (m == "POST" && is({"api", "stage", "preview"})) {
+        // Move the character on the screen while its movement is being set up: hold some parameters for a moment
+        // ({"set": {name: value or null}}), play a gesture, or hand everything back.
+        StageLink* link = device_.stage();
+        Value sent;
+        if (!json::parse(r.body, sent) || !sent.is_object()) return text(400, "send set, gesture or clear");
+        const auto number = [](const Value& v, double& out) {   // a number as Python's int or float (a bool is one)
+            if (v.is_number()) return out = v.number(), true;
+            if (v.is_bool()) return out = v.boolean() ? 1.0 : 0.0, true;
+            return false;
+        };
+        if (const Value* values = sent.find("set")) {
+            const Value info = link ? link->param_info() : Value::make_array();
+            if (!values->is_object() || values->size() == 0 || values->size() > 8) return text(400, "set names up to 8 parameters");
+            std::map<std::string, std::string> out;   // each name once (the last, as Python reads the object)
+            for (const auto& [name, value] : values->members()) {
+                const Value* param = nullptr;
+                for (const auto& i : info.items())
+                    if (i["name"].is_string() && i["name"].string() == name) {
+                        param = &i;
+                        break;
+                    }
+                if (!param) return text(400, "the character has no parameter called " + name);
+                if (value.is_null()) {
+                    out[name] = "null";
+                    continue;
+                }
+                double x = 0;
+                if (!number(value, x)) return text(400, name + " needs a number");
+                const double a = (*param)["min"][0].number(0), b = (*param)["max"][0].number(1);
+                out[name] = json::number_text(std::min(std::max(x, std::min(a, b)), std::max(a, b)));
+            }
+            double ease = 0.3;
+            if (const Value* e = sent.find("ease"); e && number(*e, ease)) ease = std::min(std::max(ease, 0.0), 2.0);
+            std::string line = "{\"set\":{";
+            for (const auto& [name, value] : out) line += (line.back() == '{' ? "" : ",") + json::quote(name) + ":" + value;
+            link->send(line + "},\"ease\":" + json::number_text(ease) + "}");
+        } else if (const Value* g = sent.find("gesture")) {
+            const std::vector<std::string> can = link ? link->gestures() : std::vector<std::string>{};
+            if (!g->is_string() || std::find(can.begin(), can.end(), g->string()) == can.end())
+                return text(400, "this character cannot make that gesture");
+            link->send("{\"gesture\":" + json::quote(g->string()) + "}");
+        } else if (day::truthy(sent.find("clear"), false)) {
+            if (link) link->send("{\"clear\":true,\"ease\":0.3}");
+        } else {
+            return text(400, "send set, gesture or clear");
+        }
+        return reply(ok());
+    }
     if (m == "GET" && is({"api", "motions"})) {
         // Every gesture and idle action as the stage has it now, for the editor.
         StageLink* link = device_.stage();
@@ -1526,10 +1577,21 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
         if (m == "GET" && p.size() == 4 && p[3] == "movement") {
             const bool active = cid == device_.active_id();
             StageLink* link = device_.stage();
-            const bool ready = active && link && !link->params().empty();
+            const Value info = link ? link->param_info() : Value::make_array();
+            const bool ready = active && info.size() > 0;
             Value v = Value::make_object();
             v.set("active", Value::make_bool(active));
             v.set("ready", Value::make_bool(ready));
+            Value movements = Value::make_array();
+            for (const auto& [control, label] : kMovements) {
+                Value c = Value::make_object();
+                c.set("control", Value::make_string(control));
+                c.set("label", Value::make_string(label));
+                movements.push(std::move(c));
+            }
+            v.set("controls", std::move(movements));
+            v.set("current", ready ? link->controls_now() : Value::make_array());
+            v.set("params", ready ? info : Value::make_array());
             Value gestures = Value::make_array(), actions = Value::make_array();
             if (ready) {
                 for (const auto& g : link->gestures()) gestures.push(Value::make_string(g));
@@ -1537,8 +1599,55 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
             }
             v.set("gestures", gestures);
             v.set("actions", actions);
+            const Value saved = device_.characters.device_settings(cid)["controls"];
+            v.set("saved", saved.is_object() ? saved : Value::make_object());
             v.set("own_motions", Value());   // (a Live2D-format model's own idle motions: none on Lite)
             return reply(temper(v));
+        }
+        if (m == "PUT" && p.size() == 4 && p[3] == "movement") {
+            // Save the movement settings ({control: {"param", "invert"} or null to switch it off}) and show the
+            // character with them. Controls left out keep the stage's own choice.
+            const Value* controls = body_object(r, body) ? body.find("controls") : nullptr;
+            if (!controls || !controls->is_object()) return text(400, "send the controls to set");
+            const bool active = cid == device_.active_id();
+            std::set<std::string> known;
+            const Value params = active && device_.stage() ? device_.stage()->param_info() : Value::make_array();
+            for (const auto& info : params.items())
+                if (info["name"].is_string()) known.insert(info["name"].string());
+            Value clean = Value::make_object();
+            for (const auto& [key, spec] : controls->members()) {
+                const std::string label = movement_label(key);
+                if (label.empty()) return text(400, "unknown movement: " + key);
+                if (spec.is_null()) {
+                    clean.set(key, Value());
+                    continue;
+                }
+                const Value* param = spec.is_object() ? spec.find("param") : nullptr;
+                if (!param || !param->is_string() || py_strip(param->string()).empty())
+                    return text(400, label + " needs one of the character's parameters");
+                if (!known.empty() && !known.count(param->string()))
+                    return text(400, "this character has no parameter called " + param->string());
+                std::u32string name = to_u32(param->string());
+                if (name.size() > 100) name.resize(100);
+                Value entry = Value::make_object();
+                entry.set("param", Value::make_string(to_utf8(name)));
+                if (day::truthy(spec.find("invert"), false)) entry.set("invert", Value::make_bool(true));
+                clean.set(key, std::move(entry));
+            }
+            Value change = Value::make_object();
+            change.set("controls", clean);
+            device_.characters.set_device_settings(cid, change);
+            if (active) device_.show_again();   // the screen loads the character again, with them
+            Value v = ok();
+            v.set("saved", std::move(clean));
+            return reply(v);
+        }
+        if (m == "DELETE" && p.size() == 4 && p[3] == "movement") {
+            Value change = Value::make_object();
+            change.set("controls", Value::make_object());
+            device_.characters.set_device_settings(cid, change);
+            if (cid == device_.active_id()) device_.show_again();
+            return reply(ok());
         }
         if (m == "PUT" && p.size() == 4 && p[3] == "temperament") {
             if (!body_object(r, body)) return text(400, "send liveliness, expressiveness and gestures_off");

@@ -12,6 +12,27 @@ namespace lite::core {
 
 const std::vector<std::string> kDefaultGestures = {"nod", "shake", "bow", "tilt"};
 
+const std::vector<std::pair<std::string, std::string>> kMovements = {
+    {"head_yaw", "Head turn"}, {"head_pitch", "Head nod"}, {"head_roll", "Head tilt"},
+    {"head_turn", "Wide head turn (to look aside; 3D avatars have it)"},
+    {"body_yaw", "Body turn"}, {"body_pitch", "Body lean"}, {"body_roll", "Body sway"},
+    {"gaze_x", "Eyes left and right"}, {"gaze_y", "Eyes up and down"},
+    {"arm_left", "Left arm"}, {"arm_right", "Right arm"}, {"arm_left_b", "Left elbow"}, {"arm_right_b", "Right elbow"},
+    {"shoulders", "Shoulders"}, {"smile", "Mouth shape (smile)"}, {"brow_left", "Left brow"}, {"brow_right", "Right brow"},
+    {"brow_form_left", "Left brow shape"}, {"brow_form_right", "Right brow shape"},
+    {"eye_smile_left", "Left eye smile"}, {"eye_smile_right", "Right eye smile"}, {"cheek", "Blush"},
+    {"mouth_open", "Mouth open"}, {"blink_left", "Left eye open"}, {"blink_right", "Right eye open"},
+    {"breath", "Breathing"},
+    {"vowel_a", "Mouth shaped \"a\""}, {"vowel_i", "Mouth shaped \"i\""}, {"vowel_u", "Mouth shaped \"u\""},
+    {"vowel_e", "Mouth shaped \"e\""}, {"vowel_o", "Mouth shaped \"o\""},
+};
+
+std::string movement_label(std::string_view control) {
+    for (const auto& [key, label] : kMovements)
+        if (key == control) return label;
+    return "";
+}
+
 namespace {
 
 std::vector<std::string> strings(const json::Value& list) {
@@ -72,6 +93,8 @@ void StageLink::event(std::string_view line) {
         controls_.clear();
         for (const auto& c : e["controls"].items())
             if (c["control"].is_string()) controls_.insert(c["control"].string());
+        param_info_ = e["param_info"].is_array() ? e["param_info"] : json::Value::make_array();
+        controls_now_ = e["controls"].is_array() ? e["controls"] : json::Value::make_array();
         if (e["width"].number(0) >= 64 && e["height"].number(0) >= 64) {
             width_ = static_cast<int>(e["width"].number());
             height_ = static_cast<int>(e["height"].number());
@@ -110,6 +133,16 @@ json::Value StageLink::describe(double timeout) {
 std::set<std::string> StageLink::controls() const {
     std::lock_guard lock(mutex_);
     return controls_;
+}
+
+json::Value StageLink::param_info() const {
+    std::lock_guard lock(mutex_);
+    return param_info_;
+}
+
+json::Value StageLink::controls_now() const {
+    std::lock_guard lock(mutex_);
+    return controls_now_;
 }
 
 json::Value StageLink::library() const {

@@ -482,6 +482,25 @@ void Device::use_custom_motions() {
     for (const auto& [name, entry] : all.members()) p_.stage->define(name, entry);
 }
 
+std::string Device::stage_key(const std::string& id) {
+    return id + "|" + characters.stamp(id, "visual/lite.lpup") + "|" + std::to_string(shown_again_.load());
+}
+
+json::Value Device::movement_map(const std::string& id, bool with_owners) {
+    json::Value out = json::Value::make_object(), own;
+    std::string text;
+    if (characters.read(id, "visual/puppet.map.json", text) && json::parse(text, own) && own.is_object())
+        for (const auto& [control, spec] : own.members()) out.set(control, spec);
+    if (with_owners) {
+        const json::Value saved = characters.device_settings(id)["controls"];
+        if (saved.is_object())
+            for (const auto& [control, spec] : saved.members()) out.set(control, spec);
+    }
+    return out;
+}
+
+void Device::show_again() { ++shown_again_; }
+
 void Device::use_character_motion(std::string id) {
     if (id.empty()) id = active_id();
     const json::Value saved = id.empty() ? json::Value::make_object() : characters.device_settings(id);

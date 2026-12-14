@@ -330,6 +330,10 @@ bool Characters::read(const std::string& id, const std::string& name, std::strin
     return valid_id(id) && allowed().count(name) && files::read(file(id, name), out);
 }
 
+std::string Characters::stamp(const std::string& id, const std::string& name) {
+    return valid_id(id) && allowed().count(name) ? files::stamp(file(id, name)) : "";
+}
+
 bool Characters::export_file(const std::string& id, std::string& out) {
     if (!valid_id(id) || !files::exists(file(id, "manifest.json"))) return false;
     ZipInMemory zip;   // a character at a time: the largest is a few MB

@@ -26,7 +26,7 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   // On a failure: what the page's messages said.
   globalThis.dump = async () => {
     for (const id of ["device-msg", "mic-status", "mic-msg", "pw-msg", "login-error", "test-llm", "test-tts", "test-stt", "edit-msg", "mem-add-msg",
-                      "day-msg", "day-weather-msg", "day-place", "day-next", "day-try-msg", "tz-device"])
+                      "day-msg", "day-weather-msg", "day-place", "day-next", "day-try-msg", "tz-device", "temper-msg", "move-msg"])
       console.log("  #" + id + ": " + (await page.textContent("#" + id).catch(() => "?")));
     console.log(problems.join("\n"));
   };
@@ -63,15 +63,59 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   await page.fill("#tp-liveliness", "0.8");
   await page.click("#btn-save-temper");
   await expectText("#temper-msg", "Saved. It moves this way from now on.");
-  await page.click("#move-switches summary");
+  // The character is on lite-host's screen, so what it can do is listed (once the stage has said).
+  for (let i = 0; ; i++) {
+    const ready = await page.evaluate(async () => {
+      const r = await fetch("/api/characters/test-character/movement", { headers: { "X-Companion": "1" } });
+      return r.ok && (await r.json()).ready;
+    });
+    if (ready) break;
+    if (i === 75) { problems.push("the screen never said what the character can do"); break; }
+    await page.waitForTimeout(200);
+  }
   await page.click("#char-list li button:has-text('Edit')");
   await page.waitForFunction(() => document.getElementById("tp-liveliness").value === "0.8");
+  await page.waitForSelector("#move-body:not([hidden])");
+  await page.click("#move-switches summary");
   const boxes = await page.$$("#switch-list input");
-  if (boxes.length) {
+  if (!boxes.length) problems.push("no gestures to switch off");
+  else {
     await boxes[0].uncheck();
     await page.click("#btn-save-switches");
     await expectText("#switch-msg", "Saved: it never makes these by itself.");
-  } else if (!(await page.isVisible("#switch-none"))) problems.push("neither the gestures nor a word about them shows");
+  }
+
+  step("movement settings, tried on the screen");
+  const mainRows = (await page.$$("#move-list .move")).length, moreRows = (await page.$$("#move-more .move")).length;
+  if (mainRows !== 14 || moreRows !== 17) problems.push("the movements listed: " + mainRows + " and " + moreRows + " more");
+  const arm = '#move-list .move[data-control="arm_left"]';
+  const choices = await page.$$eval(arm + " select option", (o) => o.map((x) => x.value).filter((v) => v && v !== "-"));
+  if (!choices.length) problems.push("no settings of the character's to choose from");
+  else {
+    const chosen = choices[choices.length - 1];
+    await page.selectOption(arm + " select", chosen);
+    await page.check(arm + " input[type=checkbox]");
+    const tried = page.waitForRequest((r) => r.url().endsWith("/api/stage/preview") && r.postData().includes(chosen));
+    await page.click(arm + " button");
+    await tried;
+    await page.click("#btn-save-move");
+    await expectText("#move-msg", "Saved. The character restarts on the screen with it.");
+    // Read again after the screen has shown the character with it: kept, reversed.
+    await page.waitForFunction(([a, c]) => { const row = document.querySelector(a);
+      return row && row.querySelector("select").value === c && row.querySelector("input").checked; }, [arm, chosen], { timeout: 15000 });
+    await page.screenshot({ path: shots + "/2-movement.png", fullPage: true });
+    page.once("dialog", (d) => d.accept());   // "Let the device choose this character's movement settings again?"
+    await page.click("#btn-reset-move");
+    await expectText("#move-msg", "Back to automatic.");
+    await page.waitForFunction((a) => document.querySelector(a + " select").value === "", arm, { timeout: 15000 });
+  }
+  const gesture = await page.$("#move-gestures button");
+  if (!gesture) problems.push("no gestures to try");
+  else {
+    const played = page.waitForResponse((r) => r.url().endsWith("/api/stage/preview") && r.ok());
+    await gesture.click();
+    await played;
+  }
 
   step("backgrounds and the photo frame");
   await page.waitForSelector('#bg-grid button[data-picture="night"]');

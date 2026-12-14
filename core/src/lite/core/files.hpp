@@ -16,6 +16,9 @@ bool read(const std::string& path, std::string& out);   // false if there is no 
 bool write(const std::string& path, std::string_view data);
 bool append(const std::string& path, std::string_view data);
 bool exists(const std::string& path);
+// Which version of a file read() would give, as its size and when it was written ("" if there is none): a way to see
+// that a large file changed without reading it.
+std::string stamp(const std::string& path);
 bool remove(const std::string& path);   // the file and anything left of an unfinished write
 bool make_dirs(const std::string& path);
 bool is_dir(const std::string& path);

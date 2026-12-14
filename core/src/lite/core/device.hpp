@@ -214,6 +214,14 @@ public:
     // Tell the stage the character's temperament and the gestures it never makes by itself, and the conversation how
     // many gestures go with its words (Standard's use_character_motion). The active character's when none is named.
     void use_character_motion(std::string id = "");
+    // What the screen shows for a character. A key that changes when it must load the character again (another one,
+    // its puppet replaced, its movement settings saved: show_again, Standard's show_character), so the screen can look
+    // once a second without reading the puppet. And its movement settings: the character file's own
+    // (visual/puppet.map.json) with the owner's over them (Standard's, saved for it on this device: a control set to
+    // null is switched off); without the owner's, the file's own alone.
+    std::string stage_key(const std::string& id);
+    json::Value movement_map(const std::string& id, bool with_owners = true);
+    void show_again();
     // Tell the stage the local time of day (the character is sleepy at night): when it starts, and every ten minutes
     // on the day's thread (Standard's tell_the_time).
     void tell_the_time(double t);
@@ -298,6 +306,7 @@ private:
     std::vector<std::string> wanted_;   // characters whose memory to look at ("" is the active one)
     bool working_ = false, closing_ = false;
     std::atomic<bool> stopping_{false};
+    std::atomic<unsigned> shown_again_{0};   // how many times the character was to be shown again
     std::thread worker_;
 
     std::unique_ptr<weather::Places> places_;

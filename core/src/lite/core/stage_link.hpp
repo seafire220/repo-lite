@@ -14,6 +14,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "lite/core/planner.hpp"
@@ -22,6 +23,10 @@
 namespace lite::core {
 
 extern const std::vector<std::string> kDefaultGestures;   // nod, shake, bow, tilt: until the stage says
+
+// The stage's movements, in the order the movement settings show them, with plain names (Standard's CONTROLS).
+extern const std::vector<std::pair<std::string, std::string>> kMovements;
+std::string movement_label(std::string_view control);   // "" for one that is not a movement
 
 class StageLink {
 public:
@@ -63,6 +68,10 @@ public:
     std::vector<std::string> actions() const;
     std::vector<std::string> params() const;
     std::set<std::string> controls() const;   // the controls this character has (none until the stage says)
+    // For the movement settings: the character's own settings ([{"name", "vec2", "min", "max", "default"}]) and what
+    // drives what now ([{"control", "param", "axis", "min", "max", "rest"}]), as the stage last said (empty until then).
+    json::Value param_info() const;
+    json::Value controls_now() const;
     std::string expression() const;
     // The screen's size in pixels, as the stage's "ready" event last said (the board's 1024 by 600 until then): the
     // pictures over the character are drawn for it.
@@ -88,6 +97,7 @@ private:
     std::map<std::string, float> strokes_;
     int width_ = 1024, height_ = 600;
     json::Value library_;          // as last described
+    json::Value param_info_ = json::Value::make_array(), controls_now_ = json::Value::make_array();
     unsigned described_ = 0;       // how many descriptions have come
     std::condition_variable described_cv_;
 

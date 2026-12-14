@@ -67,6 +67,15 @@ bool append(const std::string& path, std::string_view data) {
 
 bool exists(const std::string& path) { return is_file(path) || is_file(path + ".new") || is_file(path + ".old"); }
 
+std::string stamp(const std::string& path) {
+    for (const std::string& p : {path, path + ".new", path + ".old"}) {   // in the order read() looks
+        struct stat st{};
+        if (::stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode))
+            return std::to_string(static_cast<long long>(st.st_size)) + "/" + std::to_string(static_cast<long long>(st.st_mtime));
+    }
+    return "";
+}
+
 bool remove(const std::string& path) {
     bool any = false;
     for (const std::string& p : {path, path + ".new", path + ".old"}) any = std::remove(p.c_str()) == 0 || any;

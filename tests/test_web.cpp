@@ -16,6 +16,7 @@
 #include "lite/core/web.hpp"
 #include "lite/core/zip_write.hpp"
 #include "lite/json.hpp"
+#include "lite/stage.hpp"
 #include "miniz/miniz.h"
 
 using namespace fakes;
@@ -28,6 +29,10 @@ std::string character_file(const std::string& name) {
     host::read_text(check::fixture("characters/" + name), data);
     return data;
 }
+
+// Whether a number in a reply is written as `text` (as Standard's JSON writes it): exact on every computer, where a
+// decimal literal is not (32-bit x86 keeps it with extra precision).
+bool written_as(const Value& v, const char* text) { return v.is_number() && json::number_text(v.number()) == text; }
 
 // A device and its page, with stand-ins for the network, the speaker and the stage.
 struct Bench {
@@ -331,7 +336,8 @@ TEST(web_temperament_and_gestures_switched_off_as_standards) {
     CHECK(m["active"].boolean(false) && !m["ready"].boolean(true));
     CHECK(m["temperament"].is_null() && m["suggested"]["liveliness"].is_number() && m["gestures_off"].size() == 0);
     CHECK(m["gestures"].size() == 0);
-    b.device->stage_event("{\"event\":\"ready\",\"param_names\":[\"ParamAngleX\"],\"gestures\":[\"wave\",\"nod\"],"
+    b.device->stage_event("{\"event\":\"ready\",\"param_names\":[\"ParamAngleX\"],\"param_info\":[{\"name\":\"ParamAngleX\","
+                          "\"vec2\":false,\"min\":[-30,0],\"max\":[30,0],\"default\":[0,0]}],\"gestures\":[\"wave\",\"nod\"],"
                           "\"actions\":[\"stretch\"],\"width\":1024,\"height\":600}");
     // The stage that started is told the character's temperament and what it never does by itself (none yet).
     CHECK(b.lines.has("{\"temperament\":{\"energy\":1.0,\"expressiveness\":1.0}}") ||
@@ -340,13 +346,13 @@ TEST(web_temperament_and_gestures_switched_off_as_standards) {
     CHECK(m["ready"].boolean(false) && m["gestures"].size() == 2 && m["actions"].size() == 1);
     // Saved: kept, told to the stage at once.
     Value saved = b.json_of(b.call("PUT", base + "/temperament", "{\"liveliness\":0.8,\"expressiveness\":\"0.25\"}"));
-    CHECK(saved["ok"].boolean(false) && saved["temperament"]["liveliness"].number() == 0.8 &&
-          saved["temperament"]["expressiveness"].number() == 0.25);
+    CHECK(saved["ok"].boolean(false) && written_as(saved["temperament"]["liveliness"], "0.8") &&
+          written_as(saved["temperament"]["expressiveness"], "0.25"));
     CHECK(b.lines.has("{\"temperament\":{\"energy\":1.24,\"expressiveness\":0.8}}"));
     saved = b.json_of(b.call("PUT", base + "/temperament", "{\"gestures_off\":[\"wave\",\"stretch\",\"wave\"]}"));
     CHECK(saved["gestures_off"].size() == 2 && saved["gestures_off"][0].string() == "stretch");
     CHECK(b.lines.has("{\"gestures_off\":[\"stretch\",\"wave\"]}"));
-    CHECK(b.json_of(b.call("GET", base + "/movement"))["temperament"]["liveliness"].number() == 0.8);
+    CHECK(written_as(b.json_of(b.call("GET", base + "/movement"))["temperament"]["liveliness"], "0.8"));
     // Refused in Standard's words.
     CHECK(b.call("PUT", base + "/temperament", "[1]").body == "send liveliness, expressiveness and gestures_off");
     CHECK(b.call("PUT", base + "/temperament", "{\"gestures_off\":[\"Wave!\"]}").body == "gestures_off is a list of gesture names");
@@ -359,7 +365,162 @@ TEST(web_temperament_and_gestures_switched_off_as_standards) {
     b.device->characters.set_device_settings("test-character", fresh);
     REQUIRE(b.call("PUT", base + "/persona", "{\"persona\":\"A shy, quiet and reserved librarian.\"}").status == 200);
     m = b.json_of(b.call("GET", base + "/movement"));
-    CHECK(m["temperament"]["liveliness"].number() == 0.35 && m["temperament"]["expressiveness"].number() == 0.15);
+    CHECK(written_as(m["temperament"]["liveliness"], "0.35") && written_as(m["temperament"]["expressiveness"], "0.15"));
+}
+
+TEST(web_movement_settings_as_standards) {
+    Bench b("lite-web-movement");
+    REQUIRE(b.call("POST", "/api/setup", "{\"password\":\"long enough\"}").status == 200);
+    REQUIRE(b.call("POST", "/api/characters?replace=1", character_file("good.char")).status == 200);
+    const std::string id = "test-character", base = "/api/characters/" + id;
+    // Before the stage has said what the character has: Standard's movements, nothing to choose from yet.
+    Value m = b.json_of(b.call("GET", base + "/movement"));
+    CHECK(m["active"].boolean(false) && !m["ready"].boolean(true));
+    REQUIRE(m["controls"].size() == 31);
+    CHECK(m["controls"][0]["control"].string() == "head_yaw" && m["controls"][0]["label"].string() == "Head turn");
+    CHECK(m["controls"][30]["control"].string() == "vowel_o" && m["controls"][30]["label"].string() == "Mouth shaped \"o\"");
+    CHECK(m["current"].size() == 0 && m["params"].size() == 0 && m["saved"].is_object() && m["saved"].size() == 0);
+    // The stage says what the character has, and what drives what now.
+    b.device->stage_event(
+        "{\"event\":\"ready\",\"param_names\":[\"ParamAngleX\",\"ParamArmLA\",\"ParamCheek\"],\"param_info\":["
+        "{\"name\":\"ParamAngleX\",\"vec2\":false,\"min\":[-30,0],\"max\":[30,0],\"default\":[0,0]},"
+        "{\"name\":\"ParamArmLA\",\"vec2\":false,\"min\":[10,0],\"max\":[-10,0],\"default\":[0,0]},"
+        "{\"name\":\"ParamCheek\",\"vec2\":false,\"min\":[0,0],\"max\":[1,0],\"default\":[0,0]}],"
+        "\"controls\":[{\"control\":\"head_yaw\",\"param\":\"ParamAngleX\",\"axis\":\"x\",\"min\":-30,\"max\":30,\"rest\":0}],"
+        "\"gestures\":[\"wave\",\"nod\"],\"actions\":[],\"width\":1024,\"height\":600}");
+    m = b.json_of(b.call("GET", base + "/movement"));
+    CHECK(m["ready"].boolean(false) && m["params"].size() == 3 && m["params"][1]["name"].string() == "ParamArmLA");
+    REQUIRE(m["current"].size() == 1);
+    CHECK(m["current"][0]["control"].string() == "head_yaw" && m["current"][0]["param"].string() == "ParamAngleX");
+
+    // Saved for this character; the screen shows it again with them.
+    const std::string before = b.device->stage_key(id);
+    Value saved = b.json_of(b.call("PUT", base + "/movement",
+                                   "{\"controls\":{\"arm_left\":{\"param\":\"ParamArmLA\",\"invert\":1},\"cheek\":null,"
+                                   "\"head_yaw\":{\"param\":\"ParamAngleX\",\"invert\":false}}}"));
+    CHECK(saved["ok"].boolean(false));
+    CHECK(saved["saved"]["arm_left"]["param"].string() == "ParamArmLA" && saved["saved"]["arm_left"]["invert"].boolean(false));
+    CHECK(saved["saved"].find("cheek") && saved["saved"]["cheek"].is_null());
+    CHECK(saved["saved"]["head_yaw"]["param"].string() == "ParamAngleX" && !saved["saved"]["head_yaw"].find("invert"));
+    CHECK(b.device->stage_key(id) != before);
+    CHECK(b.json_of(b.call("GET", base + "/movement"))["saved"]["arm_left"]["param"].string() == "ParamArmLA");
+    // What the screen uses: the owner's settings over the character file's own (its head_yaw and smile).
+    Value map = b.device->movement_map(id);
+    CHECK(map["arm_left"]["invert"].boolean(false) && map.find("cheek") && map["cheek"].is_null());
+    CHECK(map["head_yaw"]["param"].string() == "ParamAngleX" && !map["head_yaw"].find("min"));
+    CHECK(map.find("smile") && map["smile"].is_null());
+    Value own = b.device->movement_map(id, false);
+    CHECK(!own.find("arm_left") && own["head_yaw"]["min"].number(0) == -30);
+    // A long name is cut, as Standard's (when the stage has not said what the character has).
+    b.device->stage_event("{\"event\":\"ready\",\"param_names\":[],\"param_info\":[],\"controls\":[]}");
+    const std::string longer(120, 'P');
+    saved = b.json_of(b.call("PUT", base + "/movement", "{\"controls\":{\"breath\":{\"param\":\"" + longer + "\"}}}"));
+    CHECK(saved["saved"]["breath"]["param"].string() == std::string(100, 'P'));
+    b.device->stage_event(
+        "{\"event\":\"ready\",\"param_names\":[\"ParamArmLA\"],\"param_info\":[{\"name\":\"ParamArmLA\",\"vec2\":false,"
+        "\"min\":[10,0],\"max\":[-10,0],\"default\":[0,0]}],\"controls\":[],\"gestures\":[\"wave\"]}");
+
+    // Refused in Standard's words.
+    CHECK(b.call("PUT", base + "/movement", "[1]").body == "send the controls to set");
+    CHECK(b.call("PUT", base + "/movement", "{\"controls\":[]}").body == "send the controls to set");
+    CHECK(b.call("PUT", base + "/movement", "{\"controls\":{\"tail\":null}}").body == "unknown movement: tail");
+    CHECK(b.call("PUT", base + "/movement", "{\"controls\":{\"arm_left\":{\"param\":\"  \"}}}").body ==
+          "Left arm needs one of the character's parameters");
+    CHECK(b.call("PUT", base + "/movement", "{\"controls\":{\"arm_left\":\"ParamArmLA\"}}").body ==
+          "Left arm needs one of the character's parameters");
+    CHECK(b.call("PUT", base + "/movement", "{\"controls\":{\"arm_left\":{\"param\":\"ParamTail\"}}}").body ==
+          "this character has no parameter called ParamTail");
+    CHECK(b.call("GET", "/api/characters/nobody/movement").status == 404);
+
+    // Back to automatic: the character file's own again.
+    const std::string saved_key = b.device->stage_key(id);
+    CHECK(b.json_of(b.call("DELETE", base + "/movement"))["ok"].boolean(false));
+    CHECK(b.json_of(b.call("GET", base + "/movement"))["saved"].size() == 0);
+    CHECK(b.device->stage_key(id) != saved_key);
+    CHECK(json::dump(b.device->movement_map(id)) == json::dump(b.device->movement_map(id, false)));
+
+    // Trying it on the screen: a setting held for a moment (within its range), a gesture, everything handed back.
+    CHECK(b.json_of(b.call("POST", "/api/stage/preview", "{\"set\":{\"ParamArmLA\":50},\"ease\":5}"))["ok"].boolean(false));
+    CHECK(b.lines.has("{\"set\":{\"ParamArmLA\":10},\"ease\":2}"));
+    REQUIRE(b.call("POST", "/api/stage/preview", "{\"set\":{\"ParamArmLA\":-4.5}}").status == 200);
+    CHECK(b.lines.has("{\"set\":{\"ParamArmLA\":-4.5},\"ease\":0.3}"));
+    REQUIRE(b.call("POST", "/api/stage/preview", "{\"set\":{\"ParamArmLA\":null},\"ease\":0.4}").status == 200);
+    CHECK(b.lines.has("{\"set\":{\"ParamArmLA\":null},\"ease\":0.4}"));
+    REQUIRE(b.call("POST", "/api/stage/preview", "{\"gesture\":\"wave\"}").status == 200);
+    CHECK(b.lines.has("{\"gesture\":\"wave\"}"));
+    REQUIRE(b.call("POST", "/api/stage/preview", "{\"clear\":true}").status == 200);
+    CHECK(b.lines.has("{\"clear\":true,\"ease\":0.3}"));
+    CHECK(b.call("POST", "/api/stage/preview", "[1]").body == "send set, gesture or clear");
+    CHECK(b.call("POST", "/api/stage/preview", "{\"clear\":false}").body == "send set, gesture or clear");
+    CHECK(b.call("POST", "/api/stage/preview", "{\"set\":{}}").body == "set names up to 8 parameters");
+    CHECK(b.call("POST", "/api/stage/preview",
+                 "{\"set\":{\"a\":1,\"b\":1,\"c\":1,\"d\":1,\"e\":1,\"f\":1,\"g\":1,\"h\":1,\"i\":1}}").body ==
+          "set names up to 8 parameters");
+    CHECK(b.call("POST", "/api/stage/preview", "{\"set\":{\"ParamTail\":1}}").body == "the character has no parameter called ParamTail");
+    CHECK(b.call("POST", "/api/stage/preview", "{\"set\":{\"ParamArmLA\":\"1\"}}").body == "ParamArmLA needs a number");
+    CHECK(b.call("POST", "/api/stage/preview", "{\"gesture\":\"fly\"}").body == "this character cannot make that gesture");
+}
+
+// The controls a stage shows a character with, from its "ready" event: control -> {param, min, max}.
+void stage_controls(core::Device& device, const std::string& id, bool with_owners, bool& fitted, std::map<std::string, Value>& out) {
+    std::string data, library_text, error;
+    out.clear();
+    fitted = false;
+    REQUIRE(device.characters.read(id, "visual/lite.lpup", data));
+    auto puppet = Puppet::load(std::vector<uint8_t>(data.begin(), data.end()), error);
+    REQUIRE(puppet);
+    REQUIRE(host::read_text(check::shared("stage/motions/library.json"), library_text));
+    Library library;
+    REQUIRE(Library::parse(library_text, library, error));
+    Stage stage(*puppet, std::move(library));
+    fitted = stage.set_mapping(device.movement_map(id, with_owners), error);
+    Value ready;
+    stage.on_event = [&](const std::string& line) {
+        if (line.find("\"event\":\"ready\"") != std::string::npos) json::parse(line, ready);
+    };
+    stage.ready(1024, 600);
+    for (const auto& c : ready["controls"].items()) out[c["control"].string()] = c;
+}
+
+TEST(movement_settings_reach_the_stage_and_never_stop_the_character_showing) {
+    Bench b("lite-movement-stage");
+    REQUIRE(b.call("POST", "/api/setup", "{\"password\":\"long enough\"}").status == 200);
+    REQUIRE(b.call("POST", "/api/characters?replace=1", character_file("good.char")).status == 200);
+    const std::string id = "test-character";
+    bool fitted = false;
+    // The character file's own: its head turn on ParamAngleX from -30 to 30, no smile.
+    std::map<std::string, Value> controls;
+    stage_controls(*b.device, id, true, fitted, controls);
+    REQUIRE(fitted && controls.count("head_yaw"));
+    CHECK(controls["head_yaw"]["min"].number() == -30 && controls["head_yaw"]["max"].number() == 30);
+    CHECK(!controls.count("smile"));
+    // The owner's over them: the head turn reversed (its whole range, as Standard's), the arm on the same setting,
+    // the breathing switched off.
+    Value saved = Value::make_object(), change = Value::make_object();
+    Value turn = Value::make_object(), arm = Value::make_object();
+    turn.set("param", Value::make_string("ParamAngleX"));
+    turn.set("invert", Value::make_bool(true));
+    arm.set("param", Value::make_string("ParamAngleX"));
+    saved.set("head_yaw", turn);
+    saved.set("arm_left", arm);
+    saved.set("breath", Value());
+    change.set("controls", saved);
+    b.device->characters.set_device_settings(id, change);
+    stage_controls(*b.device, id, true, fitted, controls);
+    REQUIRE(fitted && controls.count("head_yaw") && controls.count("arm_left"));
+    CHECK(controls["head_yaw"]["min"].number() > controls["head_yaw"]["max"].number());
+    CHECK(controls["arm_left"]["param"].string() == "ParamAngleX");
+    CHECK(!controls.count("breath"));
+    // Settings that do not fit the character (its puppet replaced since): not used; the file's own are.
+    arm.set("param", Value::make_string("ParamTail"));
+    saved.set("arm_left", arm);
+    change.set("controls", saved);
+    b.device->characters.set_device_settings(id, change);
+    stage_controls(*b.device, id, true, fitted, controls);
+    CHECK(!fitted);
+    stage_controls(*b.device, id, false, fitted, controls);
+    CHECK(fitted && controls["head_yaw"]["min"].number() == -30);
+    CHECK(!controls.count("arm_left") || controls["arm_left"]["param"].string() != "ParamAngleX");
 }
 
 TEST(web_backs_up_what_the_owner_made_and_puts_it_on_another_device) {

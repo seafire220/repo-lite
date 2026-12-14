@@ -121,24 +121,40 @@
       <datalist id="edit-voice-list"></datalist>
       <p><button id="btn-save-persona">Save</button></p>
       <p id="edit-msg"></p>
-      <h4>Temperament</h4>
-      <p class="muted">How this character moves: calm or lively, reserved or expressive. A lively character moves
-        more and sooner; an expressive one gestures more and bigger; a calm, reserved one keeps still and looks
-        away. It starts from the personality.</p>
-      <div class="sliders">
-        <label>Calm <input type="range" id="tp-liveliness" min="0" max="1" step="0.05"> Lively</label>
-        <label>Reserved <input type="range" id="tp-expressiveness" min="0" max="1" step="0.05"> Expressive</label>
+      <div id="edit-temperament">
+        <h4>Temperament</h4>
+        <p class="muted">How this character moves: calm or lively, reserved or expressive. A lively character moves
+          more and sooner; an expressive one gestures more and bigger; a calm, reserved one keeps still and looks
+          away. It starts from the personality.</p>
+        <div class="sliders">
+          <label>Calm <input type="range" id="tp-liveliness" min="0" max="1" step="0.05"> Lively</label>
+          <label>Reserved <input type="range" id="tp-expressiveness" min="0" max="1" step="0.05"> Expressive</label>
+        </div>
+        <p><button id="btn-save-temper">Save temperament</button> <button id="btn-suggest-temper" class="secondary">Suggest
+          from the personality</button> <span id="temper-msg"></span></p>
       </div>
-      <p><button id="btn-save-temper">Save temperament</button> <button id="btn-suggest-temper" class="secondary">Suggest
-        from the personality</button> <span id="temper-msg"></span></p>
-      <details id="move-switches"><summary>Gestures and idle actions it makes by itself</summary>
-        <p class="muted">Untick any this character should never make by itself. Asked for by the conversation, they
-          still play.</p>
-        <p id="switch-none" class="muted">Show this character on the device first (<em>Use</em>, in the list above):
-          what it can do is listed then.</p>
-        <div id="switch-list" class="switches"></div>
-        <p><button id="btn-save-switches" class="secondary">Save these</button> <span id="switch-msg"></span></p>
-      </details>
+      <div id="edit-movement">
+        <h4>Movement</h4>
+        <p>Which of the character's own settings each kind of movement uses. The device chooses them by their
+          usual names; change one if a movement looks wrong. An arm that swings the wrong way: tick
+          <em>Reverse</em>. <em>Test</em> moves the character on the device's screen.</p>
+        <p id="move-inactive" class="muted" hidden>Show this character on the device first (<em>Use</em>, in the list
+          above), then come back here to test its movement.</p>
+        <div id="move-body">
+          <div id="move-list" class="moves"></div>
+          <details><summary>More: brows, eyes, blush, mouth, breathing</summary>
+            <div id="move-more" class="moves"></div></details>
+          <p id="move-gestures"></p>
+          <details id="move-switches"><summary>Gestures and idle actions it makes by itself</summary>
+            <p class="muted">Untick any this character should never make by itself. Asked for by the conversation,
+              or tried above, they still play.</p>
+            <div id="switch-list" class="switches"></div>
+            <p><button id="btn-save-switches" class="secondary">Save these</button> <span id="switch-msg"></span></p>
+          </details>
+          <p><button id="btn-save-move">Save movement</button> <button id="btn-reset-move" class="danger">Back to
+            automatic</button> <span id="move-msg"></span></p>
+        </div>
+      </div>
     </div>
   </section>
 
