@@ -91,6 +91,24 @@ TEST(shots_without_a_face_use_the_top_of_the_figure_and_ease_there) {
     CHECK(stage.view() == b);
 }
 
+TEST(shots_chosen_for_a_character_are_there_from_the_first_frame) {
+    // The shot the owner chose, given before the first frame (as Standard's stage takes --shot): no easing in from
+    // the whole figure each time the character is shown.
+    auto puppet = load_puppet(check::fixture("rig/fixture.lpup"));
+    REQUIRE(puppet);
+    Stage eased(*puppet, library()), started(*puppet, library());
+    eased.handle(shot("bust"));
+    for (int i = 0; i < 300; ++i) eased.tick(0.02f);
+    REQUIRE(started.set_shot("bust"));
+    CHECK(started.view() == eased.view() && started.view() != puppet->bounds);
+    started.tick(0.02f);
+    CHECK(started.view() == eased.view());
+    // The whole figure, as when nothing was chosen; a name that is not a shot changes nothing.
+    REQUIRE(started.set_shot("full"));
+    CHECK(started.view() == puppet->bounds);
+    CHECK(!started.set_shot("wide") && started.view() == puppet->bounds);
+}
+
 TEST(shots_command_reads_as_standards) {
     std::optional<float> at;
     std::vector<Command> out;

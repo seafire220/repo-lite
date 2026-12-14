@@ -523,6 +523,32 @@ TEST(movement_settings_reach_the_stage_and_never_stop_the_character_showing) {
     CHECK(!controls.count("arm_left") || controls["arm_left"]["param"].string() != "ParamAngleX");
 }
 
+TEST(web_how_much_of_the_character_shows_is_chosen_for_it) {
+    Bench b("lite-web-shot");
+    REQUIRE(b.call("POST", "/api/setup", "{\"password\":\"long enough\"}").status == 200);
+    REQUIRE(b.call("POST", "/api/characters?replace=1", character_file("good.char")).status == 200);
+    const std::string id = "test-character", base = "/api/characters/" + id;
+    // The whole figure until something else is chosen, as Standard shows a 2D character.
+    CHECK(b.device->shot(id) == "full" && b.device->shot("") == "full");
+    Value saved = b.json_of(b.call("PUT", base + "/shot", "{\"shot\":\"bust\"}"));
+    CHECK(saved["ok"].boolean(false) && saved["shot"].string() == "bust");
+    CHECK(b.device->shot(id) == "bust");
+    CHECK(b.json_of(b.call("GET", base + "/persona"))["device"]["shot"].string() == "bust");
+    // On the screen now: the camera is told at once (and eases there).
+    CHECK(b.lines.has("{\"shot\":\"bust\"}"));
+    // Refused, in Standard's words; what was chosen stays.
+    CHECK(b.call("PUT", base + "/shot", "{\"shot\":\"wide\"}").body == "shot is one of: upper, bust, full");
+    CHECK(b.call("PUT", base + "/shot", "{\"shot\":1}").body == "shot is one of: upper, bust, full");
+    CHECK(b.call("PUT", base + "/shot", "[\"bust\"]").body == "send the shot");
+    CHECK(b.call("PUT", "/api/characters/nobody/shot", "{\"shot\":\"bust\"}").status == 404);
+    CHECK(b.device->shot(id) == "bust");
+    // A value that is not a shot (written by hand, say) is the whole figure.
+    Value odd = Value::make_object();
+    odd.set("shot", Value::make_string("wide"));
+    b.device->characters.set_device_settings(id, odd);
+    CHECK(b.device->shot(id) == "full");
+}
+
 TEST(web_backs_up_what_the_owner_made_and_puts_it_on_another_device) {
     std::string zip, disposition;
     {

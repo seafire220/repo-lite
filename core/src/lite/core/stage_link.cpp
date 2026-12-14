@@ -27,6 +27,8 @@ const std::vector<std::pair<std::string, std::string>> kMovements = {
     {"vowel_e", "Mouth shaped \"e\""}, {"vowel_o", "Mouth shaped \"o\""},
 };
 
+const std::vector<std::string> kShots = {"upper", "bust", "full"};
+
 std::string movement_label(std::string_view control) {
     for (const auto& [key, label] : kMovements)
         if (key == control) return label;

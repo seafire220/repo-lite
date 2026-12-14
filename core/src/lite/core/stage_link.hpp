@@ -27,6 +27,8 @@ extern const std::vector<std::string> kDefaultGestures;   // nod, shake, bow, ti
 // The stage's movements, in the order the movement settings show them, with plain names (Standard's CONTROLS).
 extern const std::vector<std::pair<std::string, std::string>> kMovements;
 std::string movement_label(std::string_view control);   // "" for one that is not a movement
+// How much of the character the screen shows (Standard's SHOTS): head to thighs, head and shoulders, the whole body.
+extern const std::vector<std::string> kShots;
 
 class StageLink {
 public:

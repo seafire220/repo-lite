@@ -221,6 +221,9 @@ public:
     // null is switched off); without the owner's, the file's own alone.
     std::string stage_key(const std::string& id);
     json::Value movement_map(const std::string& id, bool with_owners = true);
+    // How much of the character the screen shows, chosen for it on the settings page (kShots; L-020): the whole
+    // figure until then, as Standard shows a 2D character.
+    std::string shot(const std::string& id);
     void show_again();
     // Tell the stage the local time of day (the character is sleepy at night): when it starts, and every ten minutes
     // on the day's thread (Standard's tell_the_time).

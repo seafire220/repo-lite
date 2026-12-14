@@ -501,6 +501,12 @@ json::Value Device::movement_map(const std::string& id, bool with_owners) {
 
 void Device::show_again() { ++shown_again_; }
 
+std::string Device::shot(const std::string& id) {
+    const json::Value saved = id.empty() ? json::Value() : characters.device_settings(id)["shot"];
+    if (saved.is_string() && std::find(kShots.begin(), kShots.end(), saved.string()) != kShots.end()) return saved.string();
+    return "full";
+}
+
 void Device::use_character_motion(std::string id) {
     if (id.empty()) id = active_id();
     const json::Value saved = id.empty() ? json::Value::make_object() : characters.device_settings(id);

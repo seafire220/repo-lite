@@ -72,6 +72,9 @@ public:
     // eases there, as on Standard (its stage/src/main.rs, view_target and the frame's easing).
     std::array<float, 4> view() const;
     void set_view(const std::array<float, 4>& view) { base_view_ = view; }
+    // Start at a shot ("full", "upper" or "bust"), the camera there at once, as Standard's stage given --shot: for the
+    // shot the owner chose for the character, before the first frame. False for a name that is not a shot.
+    bool set_shot(std::string_view name);
     // The head, as Standard's stage finds it for framing and touch: from the face Character Studio named, with
     // the hair round it; else the top fifth of the figure.
     std::optional<std::array<float, 4>> head() const;

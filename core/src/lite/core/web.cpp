@@ -1642,6 +1642,21 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
             v.set("saved", std::move(clean));
             return reply(v);
         }
+        if (m == "PUT" && p.size() == 4 && p[3] == "shot") {
+            // How much of the character the screen shows (Standard's shot, which Standard offers for its 3D avatars;
+            // L-020): kept for the character, and the camera eases there at once if it is on the screen.
+            if (!body_object(r, body)) return text(400, "send the shot");
+            const Value* shot = body.find("shot");
+            if (!shot || !shot->is_string() || std::find(kShots.begin(), kShots.end(), shot->string()) == kShots.end())
+                return text(400, "shot is one of: upper, bust, full");
+            Value change = Value::make_object();
+            change.set("shot", *shot);
+            device_.characters.set_device_settings(cid, change);
+            if (cid == device_.active_id() && device_.stage()) device_.stage()->send("{\"shot\":" + json::quote(shot->string()) + "}");
+            Value v = ok();
+            v.set("shot", *shot);
+            return reply(v);
+        }
         if (m == "DELETE" && p.size() == 4 && p[3] == "movement") {
             Value change = Value::make_object();
             change.set("controls", Value::make_object());

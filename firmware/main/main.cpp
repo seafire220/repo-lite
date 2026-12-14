@@ -215,6 +215,7 @@ private:
                 ESP_LOGW(TAG, "the movement settings were not used: %s", error.c_str());
                 stage_->set_mapping(device_->movement_map(id, false), error);
             }
+            stage_->set_shot(device_->shot(id));   // as much of it as the owner chose to show, from the first frame
             renderer_ = std::make_unique<Renderer>(*puppet_);
         }
         stage_->on_event = [this](const std::string& line) { device_->stage_event(line); };

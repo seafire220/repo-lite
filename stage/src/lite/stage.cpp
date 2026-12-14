@@ -363,6 +363,16 @@ void Stage::tick(float dt) {
     }
 }
 
+bool Stage::set_shot(std::string_view name) {
+    static constexpr std::string_view names[] = {"full", "upper", "bust"};   // as the "shot" command reads them
+    const auto* found = std::find(std::begin(names), std::end(names), name);
+    if (found == std::end(names)) return false;
+    shot_ = static_cast<Shot>(found - std::begin(names));
+    if (*shot_ == Shot::Full) view_now_.reset();   // the whole figure (or the platform's own view), as at the start
+    else view_now_ = view_target();
+    return true;
+}
+
 std::array<float, 4> Stage::view() const {
     if (view_now_) return *view_now_;
     return base_view_ ? *base_view_ : puppet_.bounds;

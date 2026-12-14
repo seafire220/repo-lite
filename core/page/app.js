@@ -472,6 +472,14 @@ $("bg-file").addEventListener("change", (e) => {
   e.target.value = "";
   if (file) addBackground(file);
 });
+// How much of the character the screen shows: the camera eases there.
+$("char-shot").addEventListener("change", async () => {
+  try {
+    await api("PUT", "/api/characters/" + state.editing + "/shot", { shot: $("char-shot").value });
+    text($("char-shot-msg"), "");
+  } catch (e) { text($("char-shot-msg"), e.message); }
+});
+
 $("char-bg").addEventListener("change", async () => {
   try {
     await api("PUT", "/api/characters/" + state.editing + "/background", { choice: $("char-bg").value });
@@ -534,6 +542,8 @@ async function editCharacter(c) {
   $("edit-persona").value = data.persona;
   $("edit-voice").value = (data.device && data.device.voice) || "";
   $("edit-voice-provider").value = (data.device && data.device.voice_provider) || "";
+  $("char-shot").value = (data.device && ["upper", "bust", "full"].includes(data.device.shot)) ? data.device.shot : "full";
+  text($("char-shot-msg"), "");
   text($("char-voices-msg"), "");
   text($("edit-msg"), "");
   shapeCharVoice();

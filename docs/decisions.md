@@ -391,3 +391,19 @@ those still hold here unless one of these says otherwise.
 - Left open: which chip revision the owner's 7B has (the page shows it on connecting). A v1.x board would need a
   build of its own, and updates for it (a second product, or the revision in the manifest).
 
+
+## L-020 — How much of a character shows is chosen for each character, as Standard's 3D avatars' shot
+
+- Date: 2026-12-14
+- Decision: the settings page's character editor has a **Show** choice (Whole body, Head to thighs, Head and
+  shoulders), kept for each character on the device (`shot` in its `device.json`; `PUT /api/characters/{id}/shot`,
+  refused in Standard's words, "shot is one of: upper, bust, full"). Standard offers the same three shots, with the
+  same names and labels, for its 3D avatars only; Lite has no 3D avatars, and its stage frames its 2D characters with
+  Standard's shots (Standard's stage frames a 2D character the same way when told, `fixtures/shots/`), so Lite offers
+  the choice for them.
+- The whole figure until something else is chosen, as Standard shows a 2D character (Standard's 3D avatars start at
+  Head to thighs).
+- A character is shown at its shot from its first frame (the stage told before it draws, as Standard's stage takes
+  `--shot`); a change on the page is sent at once, and the camera eases there, as Standard's.
+- Left open: the board's screen held upright (a portrait screen frames the same shots differently), which needs the
+  board.

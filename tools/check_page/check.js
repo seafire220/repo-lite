@@ -117,6 +117,14 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
     await played;
   }
 
+  step("how much of the character shows");
+  const shotSaved = page.waitForResponse((r) => r.url().endsWith("/api/characters/test-character/shot") && r.ok());
+  await page.selectOption("#char-shot", "bust");
+  await shotSaved;
+  await page.click("#char-list li button:has-text('Edit')");
+  await page.waitForFunction(() => document.getElementById("char-shot").value === "bust");
+  if (await page.textContent("#char-shot-msg")) problems.push("the shot: " + await page.textContent("#char-shot-msg"));
+
   step("backgrounds and the photo frame");
   await page.waitForSelector('#bg-grid button[data-picture="night"]');
   await page.click('#bg-grid button[data-picture="night"]');
