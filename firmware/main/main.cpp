@@ -18,6 +18,7 @@
 #include "board_secrets.hpp"
 #include "board_sound.hpp"
 #include "board_touch.hpp"
+#include "board_updates.hpp"
 #include "board_wifi.hpp"
 #include "bsp/display.h"
 #include "bsp/esp-bsp.h"
@@ -54,6 +55,8 @@ extern const char zone1970_start[] asm("_binary_zone1970_tab_start");
 extern const char zone1970_end[] asm("_binary_zone1970_tab_end");
 extern const char zones_start[] asm("_binary_zone_tab_start");
 extern const char zones_end[] asm("_binary_zone_tab_end");
+extern const char update_key_start[] asm("_binary_update_key_pem_start");
+extern const char update_key_end[] asm("_binary_update_key_pem_end");
 
 namespace {
 
@@ -267,8 +270,14 @@ extern "C" void app_main(void) {
     parts.card = firmware::kCardFolder;
     parts.wifi = &wifi;
     parts.serial = firmware::BoardWifi::serial();
+    // Signed updates (docs/08-updates.md): this firmware's version, its two slots, and the maker's key.
+    static firmware::BoardInstaller installer;
+    parts.version = firmware::firmware_version();
+    parts.installer = &installer;
+    parts.update_key = std::string(text(update_key_start, update_key_end));
+    ESP_LOGI(TAG, "version %s", parts.version.c_str());
     static core::Device device(std::move(parts));
-    static core::Web web(device, firmware::kDataFolder, firmware::page_files(), "lite (board)");
+    static core::Web web(device, firmware::kDataFolder, firmware::page_files(), firmware::firmware_version());
     device.on_event = [](std::string_view kind, const std::string& d) { web.event(kind, d); };
     device.lan_address = [] { return wifi.address(); };
     device.set_clock_zone = [](std::string_view rule) {

@@ -38,6 +38,7 @@
 #include "lite/core/pico_voice.hpp"
 #include "lite/core/settings.hpp"
 #include "lite/core/stage_link.hpp"
+#include "lite/core/updates.hpp"
 #include "lite/core/voice.hpp"
 #include "lite/core/wakeword.hpp"
 #include "lite/core/weather.hpp"
@@ -71,6 +72,12 @@ public:
         // The board's Wi-Fi (none on a computer), and its serial number (the setup hotspot is named after its end).
         Wifi* wifi = nullptr;
         std::string serial;
+        // Software updates (updates.hpp): the board's two firmware slots (none on a computer), the maker's public key
+        // (PEM, built into the firmware) and where updates are published. `version` is then the firmware's own ("0":
+        // a development build, which every published update is newer than).
+        updates::Installer* installer = nullptr;
+        std::string update_key;
+        std::string update_address = updates::kAddress;
     };
     explicit Device(Parts parts);
     ~Device();
@@ -237,8 +244,29 @@ public:
     // failed at it not again for a while; or now, when asked to wait (tests). Besides, every character's memory is
     // looked at once a minute (Standard's memory_watch), so a conversation gone quiet is summed up on time.
     void keep_memory(const std::string& id = "", bool wait = false);
+    // ----- software updates (Standard's install_update and update_step, docs/32-updates.md): looked for twice a day
+    // and installed at night (2 to 5 am) when nobody has talked for half an hour, or when the owner asks; the board
+    // then starts again on the new version, and keeps it once it has run properly for a while.
+    updates::Updates& updates() { return *updates_; }
+    struct UpdateTiming {
+        double first = 600, spread = 600;   // the first look this long after starting, plus up to `spread` more
+        double every = 1800;                // then this often (Standard's update_watch)
+        double healthy = 30;                // a new version running this long is kept
+    } update_timing;
+    // What updating is doing now: "" (nothing), "downloading" or "installing".
+    std::string updating();
+    // Fetch the update (if not yet) and install it; the board then starts again on it. False, with why.
+    bool install_update(std::string& why);
+    void request_install();   // the same, on the updates' own thread (the page's "Install the update")
+    // The version before, from the next start (the board starts again at once). False, with why.
+    bool go_back(std::string& why);
+    // One pass of keeping the software up to date (Standard's update_step): "found", "installing", "downloaded",
+    // "waiting", or "" (nothing to do, or it failed).
+    std::string update_step(double now);
+
     // Start the background work (the memory's minute watch and a look at the active character's memory now; timers
-    // kept from before a restart; the day's own thread): the board and lite-host call it once, after start-up.
+    // kept from before a restart; the day's own thread; the updates' own): the board and lite-host call it once,
+    // after start-up.
     void start();
     void wait();   // until what was started is over: the reply, what was heard, the memory work, the ringing (tests)
 
@@ -332,6 +360,16 @@ private:
     double last_greeting_ = 0;   // when it last spoke first
     std::thread day_thread_, ring_thread_;
     double told_time_ = 0;   // when the stage was last told the time of day
+
+    std::unique_ptr<updates::Updates> updates_;
+    std::mutex update_mutex_;   // guards what follows
+    std::condition_variable update_cv_;
+    bool update_stop_ = false, install_wanted_ = false, update_poked_ = false;
+    double restart_due_ = 0;   // when the board is to start again (after installing, or going back)
+    std::atomic<int> updating_{0};   // 0 nothing, 1 downloading, 2 installing
+    std::thread update_thread_;
+    void update_loop();
+    void restart_soon();
 
     void schedule(const std::string& label, double due, const std::string& kind);
     void ring(const std::string& label, std::string kind, int times = 0);

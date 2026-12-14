@@ -45,6 +45,7 @@
 #include "lite/core/device.hpp"
 #include "lite/core/settings.hpp"
 #include "lite/core/speech_text.hpp"
+#include "lite/core/updates.hpp"
 #include "lite/core/web.hpp"
 #include "lite/director/commands.hpp"
 #include "lite/stage.hpp"
@@ -302,12 +303,44 @@ void answer(core::Web& web, lite::host::Connection& c, const std::string& remote
     }
     request.body = data.substr(head_end + 4);
     const std::string past_head = request.body;   // (a WebSocket's first bytes, if any came with the request)
-    while (request.body.size() < length) {
-        const long n = c.read(buffer, sizeof buffer);
-        if (n <= 0) return;
-        request.body.append(buffer, static_cast<size_t>(n));
+    if (const std::string spool = web.spool(request); !spool.empty()) {
+        // An update file goes to the card as it arrives, as the board's server does it.
+        if (length > core::updates::kMaxUpdate) {
+            send_all("HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            return;
+        }
+        std::FILE* f = std::fopen(spool.c_str(), "wb");
+        bool written = f != nullptr;
+        size_t got = std::min(request.body.size(), length);
+        if (f) written = std::fwrite(request.body.data(), 1, got, f) == got;
+        while (got < length) {
+            const long n = c.read(buffer, std::min(sizeof buffer, length - got));
+            if (n <= 0) {
+                if (f) std::fclose(f);
+                std::remove(spool.c_str());
+                return;
+            }
+            if (f && written) written = std::fwrite(buffer, 1, static_cast<size_t>(n), f) == static_cast<size_t>(n);
+            got += static_cast<size_t>(n);
+        }
+        if (f && std::fclose(f) != 0) written = false;
+        if (!written) {
+            std::remove(spool.c_str());
+            const std::string why = "there is not enough room on the card for this update";
+            send_all("HTTP/1.1 507 Insufficient Storage\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " +
+                     std::to_string(why.size()) + "\r\nConnection: close\r\n\r\n" + why);
+            return;
+        }
+        request.body.clear();
+        request.body_file = spool;
+    } else {
+        while (request.body.size() < length) {
+            const long n = c.read(buffer, sizeof buffer);
+            if (n <= 0) return;
+            request.body.append(buffer, static_cast<size_t>(n));
+        }
+        request.body.resize(length);
     }
-    request.body.resize(length);
     const core::HttpResponse out = web.handle(request);
     if (out.socket) {
         // A WebSocket (the phone's live camera): upgraded here, as the board's server does it there.

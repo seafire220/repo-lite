@@ -482,6 +482,19 @@
         notices</a>: every part of the device's software, its licence and credits.</p>
       <p>Version <strong id="dev-version">…</strong>.</p>
     </details>
+    <h3>Software</h3>
+    <p>Version <strong id="upd-version">…</strong>. <span id="upd-status"></span></p>
+    <p id="upd-notes" class="muted"></p>
+    <p><button type="button" id="btn-upd-check">Check for updates</button>
+       <button type="button" id="btn-upd-install" hidden>Install the update</button>
+       <button type="button" id="btn-upd-rollback" hidden>Go back to the previous version</button>
+       <span id="upd-msg"></span></p>
+    <label><input type="checkbox" id="upd-check"> Look for updates automatically</label>
+    <label><input type="checkbox" id="upd-auto"> Install them at night (2 to 5 am), when nobody is talking to the character</label>
+    <p class="muted">Updates come from the device's maker, signed so that the device installs nothing else. Characters,
+      memories, keys and settings are kept. If an update does not start properly, the device goes back to the version
+      before by itself. Without internet, or if updating over the internet keeps failing, choose an update file (a
+      Lite device's: one for a Standard device does not install here): <input type="file" id="upd-file" accept=".update"></p>
     <h3>Backup</h3>
     <p>A backup holds every character with its memory and choices, and the settings: to keep, or to move to another
       device or a bigger card. Keys, the password and Wi-Fi are never in it (put them in again after restoring). It

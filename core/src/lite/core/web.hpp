@@ -34,6 +34,7 @@ struct HttpRequest {
     std::string method, path, query;              // the path without its query
     std::map<std::string, std::string> headers;   // names in lower case
     std::string body;
+    std::string body_file;                        // where the body was written instead, when Web::spool asked
     std::string remote;                           // the caller's address
     bool phone_only = false;                      // came over the device's own HTTPS: the phone's pages alone
 };
@@ -66,6 +67,10 @@ public:
     Web(Device& device, std::string folder, Page page, std::string version = "lite");
 
     HttpResponse handle(const HttpRequest& request);
+    // Where a request's body is to be written as it arrives instead of being held in memory (an update file, written
+    // to the card), from the request's line and headers; "" for every other request, and for one that would be
+    // refused anyway (not logged in, from elsewhere). The server then hands it to `handle` with `body_file` set.
+    std::string spool(const HttpRequest& head);
     // An event for the page (the device's on_event hands them here).
     void event(std::string_view kind, const std::string& data);
     std::function<double()> clock;

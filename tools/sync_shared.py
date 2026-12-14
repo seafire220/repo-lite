@@ -42,6 +42,10 @@ FILES = [
     "core/companion/console/record.html",
     "core/companion/console/record.js",
     "core/companion/console/style.css",
+    # Software updates: the owner's public key (Lite's updates are signed with the same key as Standard's, their
+    # product kept apart in the manifest), and the plain-Python Ed25519 signing Lite's release tool signs with
+    "device/config/update-key.pem",
+    "device/ed25519.py",
 ]
 
 

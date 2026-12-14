@@ -128,12 +128,20 @@ Device::Device(Parts parts)
             });
     backgrounds_ = std::make_unique<backgrounds::Store>(files::join(p_.data, "backgrounds"),
                                                         p_.card.empty() ? std::string() : files::join(p_.card, "backgrounds"));
+    updates_ = std::make_unique<updates::Updates>(files::join(p_.data, "updates"), p_.version, p_.update_address,
+                                                  p_.update_key, p_.net, p_.installer);
     applied_ = settings.get();
 }
 
 Device::~Device() {
     stopping_ = true;
     stop_hold();
+    {
+        std::lock_guard lock(update_mutex_);
+        update_stop_ = true;
+    }
+    update_cv_.notify_all();
+    if (update_thread_.joinable()) update_thread_.join();
     {
         std::lock_guard lock(network_mutex_);
         network_stop_ = true;
@@ -748,8 +756,177 @@ void Device::start() {
     }
     if (overlays_ && settings.get()["microphone"]["muted"].boolean(false)) overlays_->microphone(true);
     show_background(true);
+    updates_->started(now());   // an update that did not start properly is reported as such
+    {
+        std::lock_guard lock(update_mutex_);
+        if (p_.installer && !update_thread_.joinable())
+            update_thread_ = start_thread("updates", kNetStack, [this] { update_loop(); });
+    }
     std::lock_guard lock(day_mutex_);
     if (!day_thread_.joinable()) day_thread_ = start_thread("day", kNetStack, [this] { day_loop(); });
+}
+
+// ----- software updates (Standard's device.py: install_update, update_step and update_watch)
+
+std::string Device::updating() {
+    const int u = updating_.load();
+    return u == 1 ? "downloading" : u == 2 ? "installing" : "";
+}
+
+void Device::restart_soon() {
+    {
+        std::lock_guard lock(update_mutex_);
+        restart_due_ = now() + button_timing.restart_after;
+        update_poked_ = true;   // (the updates' thread works out again how long to wait)
+    }
+    update_cv_.notify_all();
+}
+
+bool Device::install_update(std::string& why) {
+    int idle = 0;
+    if (!updating_.compare_exchange_strong(idle, 1)) {
+        why = "an update is already under way";
+        return false;
+    }
+    struct Done {
+        std::atomic<int>& u;
+        ~Done() { u = 0; }
+    } done{updating_};
+    auto failed = [&](const std::string& message) {
+        why = message;
+        emit("error", "{\"message\":" + json::quote("update: " + message) + "}");
+        return false;
+    };
+    json::Value status = updates_->status();
+    if (status["ready"].is_null()) {
+        json::Value found = status["found"];
+        if (found.is_null()) {
+            if (!updates_->check(now(), found, why, stopping_)) return failed(why);
+            if (found.is_null()) return failed("there is no newer version");
+        }
+        emit("update", "{\"did\":\"downloading\",\"version\":" + json::quote(found["version"].string()) + "}");
+        updates::Checked checked;
+        if (!updates_->download(found, stopping_, checked, why)) return failed(why);
+        status = updates_->status();
+    }
+    updating_ = 2;
+    const std::string version = status["ready"]["version"].string();
+    emit("update", "{\"did\":\"installing\",\"version\":" + json::quote(version) + ",\"kind\":\"software\"}");
+    show_card(cards::message_card("Updating", "Installing version " + version + "…"));
+    std::string installed;
+    if (!updates_->install(now(), installed, why)) {
+        hide_card();
+        return failed(why);
+    }
+    restart_soon();   // on the new version
+    return true;
+}
+
+void Device::request_install() {
+    {
+        std::lock_guard lock(update_mutex_);
+        install_wanted_ = true;
+    }
+    update_cv_.notify_all();
+}
+
+bool Device::go_back(std::string& why) {
+    if (updating_.load() != 0) {
+        why = "an update is under way; try again once it has finished";
+        return false;
+    }
+    if (!updates_->go_back(now(), why)) return false;
+    show_card(cards::message_card("Updating", "Going back to the previous version…"));
+    restart_soon();
+    return true;
+}
+
+std::string Device::update_step(double t) {
+    const json::Value opts = settings.get()["updates"];
+    const json::Value status = updates_->status();
+    if (!opts["check"].boolean(true) || !status["online"].boolean(false) || updating_.load() != 0) return "";
+    if (t < 1.6e9) return "";   // the board's clock is not set yet (it is, from the internet, once on Wi-Fi)
+    std::string why;
+    json::Value found = status["found"];
+    if (t - status["checked"].number(0) >= updates::kCheckEvery) {
+        if (!updates_->check(t, found, why, stopping_)) {
+            emit("error", "{\"message\":" + json::quote("update: " + why) + "}");
+            return "";
+        }
+        if (!found.is_null()) emit("update", "{\"did\":\"found\",\"version\":" + json::quote(found["version"].string()) + "}");
+    }
+    if (!opts["auto_install"].boolean(true) || (found.is_null() && status["ready"].is_null())) return found.is_null() ? "" : "found";
+    // Unlike Standard, a version that did not start properly is not installed again by itself each night (the owner
+    // can still install it from the page).
+    const json::Value& waiting = status["ready"].is_null() ? found : status["ready"];
+    const bool failed_before = status["installer"]["state"].string() == "rolled back" &&
+                               status["installer"]["version"].string() == waiting["version"].string();
+    bool quiet;
+    {
+        std::lock_guard lock(screen_mutex_);
+        quiet = t - last_activity_ > 30 * 60;
+    }
+    quiet = quiet && state() == "idle" && !busy();
+    if (day::within_hours(t, 2, 5) && quiet && !failed_before) return install_update(why) ? "installing" : "";
+    if (!found.is_null() && status["ready"].is_null()) {
+        updating_ = 1;
+        updates::Checked checked;
+        const bool ok = updates_->download(found, stopping_, checked, why);
+        updating_ = 0;
+        if (!ok) {
+            emit("error", "{\"message\":" + json::quote("update: " + why) + "}");
+            return "";
+        }
+        return "downloaded";
+    }
+    return "waiting";
+}
+
+void Device::update_loop() {
+    // A new version is kept once it has run a while (until then, the board would go back to the one before at its
+    // next start); the first look comes later, at a different time on each device, so devices sold together do not
+    // all ask at once.
+    uint8_t r[2];
+    crypto::random_bytes(r);
+    const double started = now();
+    const double keep_at = started + update_timing.healthy;
+    double look_at = started + update_timing.first + update_timing.spread * ((r[0] << 8 | r[1]) / 65535.0);
+    bool kept = false;
+    for (;;) {
+        bool install = false, restart_now = false;
+        {
+            std::unique_lock lock(update_mutex_);
+            double due = kept ? look_at : std::min(keep_at, look_at);
+            if (restart_due_ > 0) due = std::min(due, restart_due_);
+            update_cv_.wait_for(lock, std::chrono::duration<double>(std::clamp(due - now(), 0.0, 3600.0)),
+                                [&] { return update_stop_ || install_wanted_ || update_poked_; });
+            update_poked_ = false;
+            if (update_stop_) return;
+            install = std::exchange(install_wanted_, false);
+            if (restart_due_ > 0 && now() >= restart_due_) {
+                restart_due_ = 0;
+                restart_now = true;
+            }
+        }
+        if (restart_now) {
+            if (restart) restart();
+            continue;
+        }
+        const double t = now();
+        if (!kept && t >= keep_at) {
+            updates_->running(t);
+            kept = true;
+        }
+        if (install) {
+            std::string why;
+            install_update(why);
+            continue;
+        }
+        if (t >= look_at) {
+            update_step(t);
+            look_at = now() + update_timing.every;
+        }
+    }
 }
 
 // ----- the owner's day: timers and alarms, daily wake-ups, ringing (Standard's device.py)

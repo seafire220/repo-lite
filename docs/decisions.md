@@ -339,3 +339,35 @@ those still hold here unless one of these says otherwise.
   the board's PSRAM. Its notice is in `docs/05-licences.md`. Left for the board: how much of a core it takes there
   (estimated above).
 
+## L-018 — Signed updates, as Standard's: the same key and rules, the board's two firmware slots
+
+- Date: 2026-12-14
+- Decision: Lite takes Standard's software updates (the main project's `core/companion/updates.py`, `docs/32-updates.md`)
+  for its firmware (`core/src/lite/core/updates.*`, `docs/08-updates.md`). An update is Standard's kind of file, a tar
+  of `manifest.json`, `manifest.sig` and, on Lite, `firmware.bin`, checked by Standard's rules and in its words:
+  signed with the maker's Ed25519 key (the same key as Standard's, `shared/device/config/update-key.pem`, built into
+  the firmware), for this product (`companion-lite`; a Standard device's update is refused as "for the Raspberry Pi
+  device"), newer than what is installed, holding only what an update holds, the firmware the SHA-256 in the signed
+  manifest names. Lite adds one rule: the firmware must say it is the version described (its app description), as
+  the board reports that version once it runs.
+- The signature is checked with TweetNaCl (public domain, `third_party/tweetnacl/`): mbedTLS has no Ed25519, and
+  TweetNaCl is one small file. The tests check it against RFC 8032's examples and against a file made by the release
+  tool, whose signature Standard's own `ed25519.py` makes.
+- As Standard: looked for twice a day at the update address (the latest release's `latest.json` of
+  seafire220/update-repo-lite; GitHub's 404 until the first is published means up to date), the first look 10 to 20
+  minutes after starting so devices do not all ask at once; fetched to the card; installed at night (2 to 5 am) when
+  nobody has talked for half an hour, or when the owner asks on the page; or a file the owner gives on the page. The
+  page's section and routes are Standard's. Unlike Standard, a version that did not start is not installed again by
+  itself each night (the owner can still install it by hand).
+- The board (`firmware/main/board_updates.*`): the firmware is written into the slot not running and started from;
+  ESP-IDF's start-up, with rollback on, goes back to the slot before by itself if the new version stops before it has
+  run for 30 seconds; the next start then says so on the page, in Standard's words. "Go back to the previous version"
+  starts the other slot when it holds an older version. An update file is written to the card as it arrives (the
+  board's server asks the core where: `Web::spool`), not held in memory. The board's HTTP client now follows a GET's
+  redirects (GitHub sends a release's files from elsewhere), sending nothing on but Accept and User-Agent.
+- The firmware's version is given when a release is built (`LITE_VERSION=2026.12.14 idf.py build`); any other build is
+  "0", a development copy. `tools/make_update.py` makes the update and its `latest.json` from that build, signing with
+  the owner's private key (`~/companion-signing`, Standard's), which never goes into this repository, a device or
+  GitHub.
+- Left for the board: an update installed and gone back from on the board itself.
+

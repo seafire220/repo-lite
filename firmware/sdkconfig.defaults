@@ -5,6 +5,9 @@ CONFIG_SPIRAM_USE_MALLOC=y
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+# Signed updates (docs/08-updates.md): a new version goes into the other firmware slot, and the board's start-up goes
+# back to the slot before by itself if the new version stops before it has said it is running properly.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
 CONFIG_FREERTOS_HZ=1000

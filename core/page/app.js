@@ -90,6 +90,89 @@ $("restore-file").addEventListener("change", async () => {
   $("restore-file").value = "";
 });
 
+// ----- software updates (Standard's section; Lite's updates are its firmware, written into the board's other slot)
+let updateTimer = null;
+async function loadUpdate() {
+  const u = await api("GET", "/api/update");
+  text($("upd-version"), u.version === "0" ? "a development copy" : u.version);
+  const pending = u.ready || u.found;
+  const installer = u.installer || {};
+  const sized = (p) => (p && p.size ? " (" + Math.max(1, Math.round(p.size / 1e6)) + " MB)" : "");
+  let line = "";
+  if (!u.can_update) line = "This copy of the software cannot be updated from here (it is not running on the board, or it has no update key).";
+  else if (u.busy) line = u.doing === "installing"
+    ? "Installing version " + ((u.ready || {}).version || "") + "; the device starts again when it is done…"
+    : "Fetching the update" + sized(u.found) + "…";
+  else if (installer.state === "installing") line = (installer.message || ("Installing version " + installer.version + "; the device restarts its software…"));
+  else if (u.ready) line = "Version " + u.ready.version + sized(u.ready) + ", is ready to install.";
+  else if (u.found) line = "Version " + u.found.version + sized(u.found) + ", is available.";
+  else if (u.online && u.checked) line = "Up to date (checked " + new Date(u.checked * 1000).toLocaleString() + ").";
+  else if (!u.online) line = "Updates come as files (no update address is set).";
+  if (["installed", "rolled back", "failed"].includes(installer.state) && installer.message) line += " Last: " + installer.message;
+  if (u.error) line += " Problem: " + u.error;
+  text($("upd-status"), line);
+  text($("upd-notes"), pending && pending.notes ? "What is new: " + pending.notes : "");
+  $("btn-upd-install").hidden = !pending || !u.can_update || u.busy || installer.state === "installing";
+  $("btn-upd-check").hidden = !u.online;
+  $("btn-upd-rollback").hidden = !u.previous || u.busy || installer.state === "installing";
+  if (u.previous_version) text($("btn-upd-rollback"), "Go back to the previous version (" + u.previous_version + ")");
+  $("upd-check").checked = (u.settings || {}).check !== false;
+  $("upd-auto").checked = (u.settings || {}).auto_install !== false;
+  clearTimeout(updateTimer);
+  if (u.busy || installer.state === "installing") updateTimer = setTimeout(() => loadUpdate().catch(() => {}), 4000);
+}
+$("btn-upd-check").addEventListener("click", async () => {
+  text($("upd-msg"), "Looking…");
+  try { await api("POST", "/api/update/check"); text($("upd-msg"), ""); } catch (err) { text($("upd-msg"), err.message); }
+  loadUpdate().catch(() => {});
+});
+$("btn-upd-install").addEventListener("click", async () => {
+  if (!confirm("Install the update now? The character stops for a minute or two while the device writes the new " +
+               "version and starts again on it.")) return;
+  try { await api("POST", "/api/update/install"); text($("upd-msg"), "Started."); } catch (err) { text($("upd-msg"), err.message); }
+  setTimeout(() => loadUpdate().catch(() => {}), 1500);
+});
+$("btn-upd-rollback").addEventListener("click", async () => {
+  if (!confirm("Go back to the previous version of the software? The device starts again on it.")) return;
+  try { await api("POST", "/api/update/rollback"); text($("upd-msg"), "Going back…"); } catch (err) { text($("upd-msg"), err.message); }
+});
+for (const id of ["upd-check", "upd-auto"]) {
+  $(id).addEventListener("change", () => api("PUT", "/api/update/settings",
+    { check: $("upd-check").checked, auto_install: $("upd-auto").checked }).catch((err) => text($("upd-msg"), err.message)));
+}
+// An update file sent with its progress shown (over the device's Wi-Fi, a few megabytes take a little while).
+function sendUpdateFile(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", "/api/update/file");
+    xhr.setRequestHeader("X-Companion", "1");
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.upload.onload = () => onProgress(1);
+    xhr.onerror = () => reject(new Error("the file could not be sent (is the device still reachable?)"));
+    xhr.onload = () => {
+      if (xhr.status === 401) { showLogin(false); reject(new Error("please log in")); return; }
+      let data = xhr.responseText;
+      try { data = JSON.parse(xhr.responseText); } catch (err) { /* plain text */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new Error(typeof data === "string" ? data : JSON.stringify(data)));
+    };
+    xhr.send(file);
+  });
+}
+$("upd-file").addEventListener("change", async () => {
+  const file = $("upd-file").files[0];
+  if (!file) return;
+  text($("upd-msg"), "Sending the update file…");
+  try {
+    const r = await sendUpdateFile(file, (part) => text($("upd-msg"), part < 1
+      ? "Sending the update file… " + Math.round(part * 100) + "%"
+      : "Checking the update file…"));
+    text($("upd-msg"), "Version " + r.version + " checked and ready: press Install the update.");
+  } catch (err) { text($("upd-msg"), err.message); }
+  $("upd-file").value = "";
+  loadUpdate().catch(() => {});
+});
+
 // ----- Wi-Fi (Standard's section)
 async function loadWifi() {
   const w = await api("GET", "/api/wifi");
@@ -119,7 +202,10 @@ function show(tab) {
   if (tab === "memory") loadMemory();
   if (tab === "day") loadDay().catch((e) => text($("day-msg"), e.message));
   if (tab === "animation") loadAnimation().catch((e) => text($("an-speed"), e.message));
-  if (tab === "device") loadWifi().catch((e) => text($("wifi-status"), e.message));
+  if (tab === "device") {
+    loadWifi().catch((e) => text($("wifi-status"), e.message));
+    loadUpdate().catch((e) => text($("upd-status"), e.message));
+  }
 }
 for (const b of document.querySelectorAll("#tabs button")) b.addEventListener("click", () => show(b.dataset.tab));
 
@@ -164,6 +250,7 @@ function onEvent(e) {
   }
   else if (e.kind === "character") { refreshCharacters(); api("GET", "/api/status").then(setStatus).catch(() => {}); }
   else if (e.kind === "button") text($("btn-listen"), e.did === "listen on" ? "Stop listening" : "Start listening");
+  else if (e.kind === "update") { addLog("Update:", (e.did || "") + " " + (e.version || "")); if (!$("device").hidden) loadUpdate().catch(() => {}); }
   else if (e.kind === "microphone") showMicrophone(e);
   else if (e.kind === "wake word") addLog("Heard its name:", e.phrase || "");
   else if (e.kind === "recording") showRecording(e);
@@ -193,7 +280,7 @@ function setStatus(s) {
   text($("home-state"), s.state);
   text($("btn-listen"), s.listening ? "Stop listening" : "Start listening");
   showMicrophone(s);
-  if (s.version) text($("dev-version"), s.version);
+  if (s.version) text($("dev-version"), s.version === "0" ? "a development copy" : s.version);
   if (s.backlight !== undefined) $("dev-brightness-row").hidden = !s.backlight;
   if (s.ringing) showRinging(s.ringing);
   if (s.wake_word) {

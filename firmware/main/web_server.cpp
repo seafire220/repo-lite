@@ -1,5 +1,6 @@
 #include "web_server.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
@@ -8,6 +9,7 @@
 #include <string_view>
 
 #include "esp_heap_caps.h"
+#include "lite/core/updates.hpp"
 #include "esp_http_server.h"
 #include "esp_https_server.h"
 #include "esp_log.h"
@@ -184,9 +186,46 @@ bool match_uri(const char* reference, const char* uri, size_t match_upto) {
     return httpd_uri_match_wildcard(reference, uri, match_upto);
 }
 
+esp_err_t send_answer(httpd_req_t* req, const core::HttpResponse& out);
+
+// A body written to the card as it arrives (an update file): 0 when all of it is there, 1 when the caller went away,
+// 2 when the card would not take it.
+int receive_to_file(httpd_req_t* req, const std::string& path) {
+    std::FILE* f = std::fopen(path.c_str(), "wb");
+    if (!f) return 2;
+    std::unique_ptr<char[]> buffer(new char[16 * 1024]);
+    int outcome = 0;
+    for (size_t got = 0; got < req->content_len && outcome == 0;) {
+        const int n = httpd_req_recv(req, buffer.get(), std::min<size_t>(16 * 1024, req->content_len - got));
+        if (n == HTTPD_SOCK_ERR_TIMEOUT) continue;   // slow Wi-Fi: wait for more
+        if (n <= 0) outcome = 1;
+        else if (std::fwrite(buffer.get(), 1, static_cast<size_t>(n), f) != static_cast<size_t>(n)) outcome = 2;
+        else got += static_cast<size_t>(n);
+    }
+    if (std::fclose(f) != 0 && outcome == 0) outcome = 2;
+    if (outcome != 0) std::remove(path.c_str());
+    return outcome;
+}
+
+esp_err_t refuse(httpd_req_t* req, int status, const char* why) {
+    httpd_resp_set_status(req, status_line(status));
+    httpd_resp_set_type(req, "text/plain; charset=utf-8");
+    httpd_resp_sendstr(req, why);
+    return ESP_OK;
+}
+
 esp_err_t answer(httpd_req_t* req) {
     core::Web* web = static_cast<Site*>(req->user_ctx)->web;
     core::HttpRequest r = request_of(req);
+    // An update file goes to the card as it arrives (it is larger than the memory there may be room for).
+    if (const std::string spool = web->spool(r); !spool.empty()) {
+        if (req->content_len > core::updates::kMaxUpdate) return refuse(req, 413, "the update file is too large");
+        const int got = receive_to_file(req, spool);
+        if (got == 1) return ESP_FAIL;   // the caller went away
+        if (got == 2) return refuse(req, 507, "there is not enough room on the card for this update");
+        r.body_file = spool;
+        return send_answer(req, web->handle(r));
+    }
     if (req->content_len > kMaxBody) {
         httpd_resp_set_status(req, status_line(413));
         httpd_resp_set_type(req, "text/plain; charset=utf-8");
@@ -211,7 +250,10 @@ esp_err_t answer(httpd_req_t* req) {
         if (n <= 0) return ESP_FAIL;                  // the caller went away
         got += static_cast<size_t>(n);
     }
-    const core::HttpResponse out = web->handle(r);   // kept until sent: the server holds pointers into it
+    return send_answer(req, web->handle(r));
+}
+
+esp_err_t send_answer(httpd_req_t* req, const core::HttpResponse& out) {   // (kept until sent: the server holds pointers into it)
     httpd_resp_set_status(req, status_line(out.status));
     httpd_resp_set_type(req, out.type.c_str());
     for (const auto& [name, value] : out.headers) httpd_resp_set_hdr(req, name.c_str(), value.c_str());

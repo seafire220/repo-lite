@@ -32,6 +32,7 @@ add_library(lite_core STATIC
   src/lite/core/stage_link.cpp
   src/lite/core/syllables.cpp
   src/lite/core/threads.cpp
+  src/lite/core/updates.cpp
   src/lite/core/voice.cpp
   src/lite/core/weather.cpp
   src/lite/core/wifi.cpp
@@ -41,6 +42,6 @@ add_library(lite_core STATIC
 )
 target_include_directories(lite_core PUBLIC src)
 find_package(Threads REQUIRED)
-target_link_libraries(lite_core PUBLIC lite_stage Threads::Threads PRIVATE babytalk_stt miniz qrcodegen svox_pico)
+target_link_libraries(lite_core PUBLIC lite_stage Threads::Threads PRIVATE babytalk_stt miniz qrcodegen svox_pico tweetnacl)
 target_include_directories(lite_core PRIVATE ${PROJECT_SOURCE_DIR}/third_party/babytalk)
 target_compile_options(lite_core PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)

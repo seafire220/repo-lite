@@ -165,6 +165,17 @@ const base = process.argv[2], charFile = process.argv[3], shots = process.argv[4
   // Wi-Fi: a computer has none of its own to manage, as Standard's page says on one.
   await expectText("#wifi-status", "Wi-Fi is managed outside this page on this machine.");
   if (await page.isVisible("#wifi-form")) problems.push("the Wi-Fi form shows on a computer");
+  // Software updates: a computer has no firmware slots to install into, and the page says so (Standard's section).
+  await expectText("#upd-status", "This copy of the software cannot be updated from here");
+  if (await page.isVisible("#btn-upd-check")) problems.push("Check for updates shows on a computer");
+  if (await page.isVisible("#btn-upd-install")) problems.push("Install the update shows with nothing to install");
+  if (!(await page.isChecked("#upd-check")) || !(await page.isChecked("#upd-auto"))) problems.push("the update settings are not on by default");
+  await page.uncheck("#upd-auto");
+  await page.waitForFunction(async () => {
+    const u = await (await fetch("/api/update", { headers: { "X-Companion": "1" } })).json();
+    return u.settings.auto_install === false && u.settings.check === true;
+  }, null, { timeout: 10000 });
+  await page.check("#upd-auto");
   const settingsNow = () => page.evaluate(async () => (await fetch("/api/settings", { headers: { "X-Companion": "1" } })).json());
   if ((await settingsNow()).speak_first.morning !== false) problems.push("good morning, turned off on Your day, was not kept");
   const dayKept = await settingsNow(), clock = dayKept.clock;

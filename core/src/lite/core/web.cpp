@@ -259,6 +259,13 @@ HttpResponse Web::new_session(HttpResponse response) {
 
 // ----- requests
 
+std::string Web::spool(const HttpRequest& r) {
+    if (r.method != "PUT" || r.path != "/api/update/file" || r.phone_only || !local_address(r.remote)) return "";
+    const auto header = r.headers.find("x-companion");
+    if (header == r.headers.end() || header->second != "1" || !session_ok(r)) return "";
+    return files::join(device_.updates().folder(), "upload.part");
+}
+
 HttpResponse Web::handle(const HttpRequest& r) {
     HttpResponse out;
     if (!local_address(r.remote)) {
@@ -1269,6 +1276,70 @@ HttpResponse Web::route(const HttpRequest& r, const std::vector<std::string>& p)
         device_.characters.set_device_settings(cid, own);
         if (cid == device_.active_id()) device_.show_background();
         return reply(bg);
+    }
+
+    // ----- software updates (Standard's routes and words, docs/32-updates.md)
+    auto update_status = [&] {
+        Value v = device_.updates().status();
+        v.set("settings", device_.settings.get()["updates"]);
+        v.set("busy", Value::make_bool(!device_.updating().empty()));
+        v.set("doing", Value::make_string(device_.updating()));
+        return v;
+    };
+    if (m == "GET" && is({"api", "update"})) return reply(update_status());
+    if (m == "POST" && is({"api", "update", "check"})) {
+        Value found;
+        const std::atomic<bool> going_on{false};
+        if (!device_.updates().check(now(), found, why, going_on)) return text(502, why);
+        return reply(update_status());
+    }
+    if (m == "POST" && is({"api", "update", "install"})) {
+        // Installed on the updates' own thread: the page follows along.
+        const Value s = device_.updates().status();
+        if (s["ready"].is_null() && s["found"].is_null()) return text(400, "there is no update to install");
+        if (!device_.updates().can_update()) return text(400, "this copy of the software cannot be updated from here");
+        device_.request_install();
+        return reply(ok());
+    }
+    if (m == "PUT" && is({"api", "update", "file"})) {
+        // An update file the owner chooses (for a device without internet, or from support). The board's server
+        // writes it to the card as it arrives (spool); otherwise it is written there now.
+        std::string path = r.body_file;
+        if (!device_.updating().empty()) {
+            if (!path.empty()) files::remove(path);
+            return text(409, "an update is under way; try again once it has finished");
+        }
+        if (path.empty()) {
+            if (r.body.size() > updates::kMaxUpdate) return text(413, "the update file is too large");
+            path = files::join(device_.updates().folder(), "upload.part");
+            if (!files::write(path, r.body)) return text(507, "there is not enough room on the card for this update");
+        }
+        updates::Checked checked;
+        if (!device_.updates().accept(path, checked, why)) return text(400, why);
+        Value v = ok();
+        v.set("version", Value::make_string(checked.version));
+        v.set("notes", Value::make_string(checked.notes));
+        v.set("kind", Value::make_string("software"));
+        return reply(v);
+    }
+    if (m == "POST" && is({"api", "update", "rollback"})) {
+        if (!device_.go_back(why)) return text(400, why);
+        return reply(ok());
+    }
+    if (m == "PUT" && is({"api", "update", "settings"})) {
+        body_object(r, body);
+        const Value* check = body.is_object() ? body.find("check") : nullptr;
+        const Value* install = body.is_object() ? body.find("auto_install") : nullptr;
+        if (!body.is_object() || (check && !check->is_bool()) || (install && !install->is_bool()))
+            return text(400, "send check and auto_install as true or false");
+        const Value current = device_.settings.get()["updates"];
+        Value u = Value::make_object();
+        u.set("check", check ? *check : Value::make_bool(current["check"].boolean(true)));
+        u.set("auto_install", install ? *install : Value::make_bool(current["auto_install"].boolean(true)));
+        Value change = Value::make_object(), merged;
+        change.set("updates", u);
+        if (!device_.settings.update(change, merged, why)) return text(400, why);
+        return reply(update_status());
     }
 
     // ----- backups: everything the owner made, in one file (keys, the password and Wi-Fi are never in it)
