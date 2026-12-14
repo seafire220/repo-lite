@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up a Lite board</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="flash.js"></script>
+</head>
+<body>
+<header><h1>Set up a Lite board</h1></header>
+<main>
+  <p>This page puts Lite's software on a Waveshare ESP32-P4-WIFI6-Touch-LCD-7B board from a computer, over a USB
+    cable. Nothing is installed on the computer.</p>
+  <p class="muted">It installs <strong id="version">…</strong><span id="size-line">, <span id="size"></span> to write</span>.</p>
+
+  <section data-step="unsupported" hidden>
+    <p class="bad">This browser cannot talk to the board. Open this page in Chrome or Edge on a computer (Windows, Mac,
+      Linux or a Chromebook). Phones and tablets cannot do it.</p>
+  </section>
+
+  <section id="card-step" data-always>
+    <h2>1. The microSD card</h2>
+    <p>Lite keeps its voice, its pictures and what it learns on a microSD card in the board. Use a card of 4 GB or more,
+      formatted as FAT32 (cards up to 32 GB usually come that way; format a larger one as FAT32 first).</p>
+    <ol>
+      <li><a id="card-link" class="button" href="#" download>Download the card's files</a> <span class="muted">(<span id="card-size">a zip</span>)</span></li>
+      <li>Unzip it onto the card, so that what it holds (the folders <code>backgrounds</code>, <code>voice</code> and
+        <code>mocap</code>, and the file <code>citrinet256_noisy_int8.mmrt</code>) is at the top of the card, not inside
+        a folder of its own.</li>
+      <li>Put the card into the board's TF card slot.</li>
+    </ol>
+  </section>
+
+  <section data-step="flash" hidden>
+    <h2>2. Lite's software</h2>
+    <ol>
+      <li>Connect the board's Type-C port marked <strong>UART</strong> ("USB to UART") to the computer, with a USB cable
+        that carries data.</li>
+      <li>Press <strong>Connect</strong> and choose the board in the list (it shows as "USB Single Serial", "CH343" or
+        similar).</li>
+      <li>Press <strong>Install Lite</strong>, and keep the cable in until it is done.</li>
+    </ol>
+    <label><input type="checkbox" id="erase" checked> Erase the board first: for a new board, or to start afresh.
+      The board then forgets its Wi-Fi, the keys for your AI services and its settings page's password; characters,
+      memories and pictures on the microSD card are kept.</label>
+    <p class="buttons"><button id="connect">Connect</button> <button id="install" hidden>Install Lite</button></p>
+    <p id="found" class="muted"></p>
+    <progress id="progress" max="1" value="0" hidden></progress>
+    <p id="status" role="status" hidden></p>
+    <details>
+      <summary>What is happening</summary>
+      <pre id="log"></pre>
+    </details>
+    <p class="muted">If the board does not answer: hold its BOOT button, press and let go of RESET, let go of BOOT, then
+      press Connect again. The board's other Type-C port (the chip's own USB) works too.</p>
+  </section>
+
+  <section data-step="done" hidden>
+    <h2>Done</h2>
+    <p>The board starts Lite. Its screen says hello, then how to set it up: on your phone, join the Wi-Fi network it
+      names (its QR code does that), then open the address it shows, to choose your home Wi-Fi and a password for its
+      settings page.</p>
+    <p>From now on Lite updates itself (it looks twice a day). This page is only needed to start a board afresh.</p>
+    <p><button id="again" class="secondary">Set up another board</button></p>
+  </section>
+
+  <footer class="muted">This page uses esptool-js by Espressif (Apache License 2.0), with pako and atob-lite (MIT).
+    <a href="licences/">Licences and notices</a>, for this page and for Lite's software and card.</footer>
+</main>
+</body>
+</html>

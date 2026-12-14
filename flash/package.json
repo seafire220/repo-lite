@@ -1,0 +1,5 @@
+{
+ "private": true,
+ "type": "module",
+ "description": "Lite's flashing page: its scripts are ES modules (for node's tests: tests/flash_page.test.mjs)"
+}

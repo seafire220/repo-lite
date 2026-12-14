@@ -39,6 +39,19 @@ owner's own work, but for the towns (GeoNames', above).
 | The board's own voice, British English (`voice/en-GB_ta.bin` and `voice/en-GB_kh0_sg.bin`: SVOX Pico's language files, from Android's source, unchanged; `card/voice/`) | Apache-2.0 (SVOX AG) | As Pico's engine, above (its notice under *Notices* below) |
 | The speech model for listening on the board (`citrinet256_noisy_int8.mmrt`): BabyTalk's conversion and fine-tuning of NVIDIA's `stt_en_citrinet_256_ls` | CC-BY-4.0 | Credit: "derived from stt_en_citrinet_256_ls by NVIDIA, licensed CC-BY-4.0; converted and fine-tuned by BabyTalk", shown with the device's notices |
 
+## On the flashing page (a web page, never in the firmware)
+
+The page that puts Lite on a board from Chrome or Edge (`flash/`, `docs/09-flashing.md`), published with the firmware
+and a zip of the card's files above (each part of those as listed there; the zip carries this list as `LICENCES.md`).
+
+| Part | Licence | What it asks |
+|---|---|---|
+| esptool-js 0.7.1 (`third_party/esptool-js/`: Espressif's flasher for the browser, its own browser bundle unchanged) | Apache-2.0 (Espressif Systems) | Keep the notice and give the licence's text: the page's *Licences and notices* links it |
+| pako 2.1.0, in esptool-js's bundle (its deflate and inflate) | MIT (Vitaly Puzrin, Andrei Tuputcyn); its zlib port under zlib's licence | Keep both notices: the page links them (`pako-LICENSE`, `pako-zlib-notice.txt`) |
+| atob-lite 2.0.0, in esptool-js's bundle | MIT (Hugh Kennedy) | Keep the notice: the page links it |
+| Espressif's flasher stubs, in esptool-js's bundle (run in the chip's memory while it writes; never kept on it) | Apache-2.0 or MIT (esp-flasher-stub), at the user's choice | Under esptool-js's Apache-2.0 notice |
+| The page itself (`flash/`), its MD5 and the site's builder (`tools/make_flash_site.py`) | The owner's (all rights reserved) | |
+
 ## Only on a computer (never in the firmware)
 
 | Part | Licence | Where |

@@ -1,0 +1,113 @@
+name: Flashing page
+
+# Lite's flashing page (flash/, docs/09-flashing.md). On each change to it: its rules tested with node, and the page in
+# a browser against a stand-in board (tools/check_page/flash_check.js). Run by hand (Actions, "Flashing page", "Run
+# workflow", with the version to build): the firmware built with that version, the microSD card's files fetched and
+# checked, and the page published to GitHub Pages with both (Settings, Pages: "GitHub Actions" must be chosen once).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version to build: numbers with dots, such as 2026.12.14 (empty: a development build)"
+        required: false
+        default: ""
+  push:
+    branches: ["**"]
+    paths: ["flash/**", "third_party/esptool-js/**", "tools/make_flash_site.py", "tools/check_page/flash_check.js",
+            "tools/check_page/fake_board.js", "tools/check_page/make_stand_in_build.py", "tests/flash_page.test.mjs",
+            ".github/workflows/flash-page.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: The page's rules
+        run: node --test tests/flash_page.test.mjs
+
+      - name: Playwright, with Chromium
+        run: |
+          mkdir -p "$RUNNER_TEMP/check" && cd "$RUNNER_TEMP/check"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: The page in a browser, with a stand-in board
+        run: |
+          python3 tools/check_page/make_stand_in_build.py "$RUNNER_TEMP/build"
+          python3 tools/make_flash_site.py --build "$RUNNER_TEMP/build" --out "$RUNNER_TEMP/site"
+          (cd "$RUNNER_TEMP/site" && python3 -m http.server 8091 --bind 127.0.0.1 > "$RUNNER_TEMP/http.log" 2>&1 &)
+          for i in $(seq 1 50); do curl -s -o /dev/null http://127.0.0.1:8091/ && break; sleep 0.2; done
+          NODE_PATH="$RUNNER_TEMP/check/node_modules" node tools/check_page/flash_check.js http://127.0.0.1:8091/
+
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: The version
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$VERSION" ] && ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+(\.[0-9]+)*$'; then
+            echo "::error::A version is numbers with dots, such as 2026.12.14"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build for the ESP32-P4, with that version
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: release-v5.5
+          target: esp32p4
+          path: firmware
+          extra_docker_args: -e LITE_VERSION=${{ steps.version.outputs.version }}
+
+      - name: The microSD card's files (the listening model, the phone recorder's), each checked
+        run: |
+          sh tools/fetch_speech_model.sh "$RUNNER_TEMP/card/citrinet256_noisy_int8.mmrt"
+          python3 tools/fetch_mocap_assets.py "$RUNNER_TEMP/card/mocap"
+
+      - name: The page, with the firmware and the card's files
+        run: |
+          python3 tools/make_flash_site.py --build firmware/build --out "$RUNNER_TEMP/site" \
+            --model "$RUNNER_TEMP/card/citrinet256_noisy_int8.mmrt" --mocap "$RUNNER_TEMP/card/mocap"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

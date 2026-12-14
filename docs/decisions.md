@@ -371,3 +371,23 @@ those still hold here unless one of these says otherwise.
   GitHub.
 - Left for the board: an update installed and gone back from on the board itself.
 
+## L-019 — A page that sets up a board from Chrome or Edge, on esptool-js, checking the chip first
+
+- Date: 2026-12-14
+- Decision: a new board is set up from a web page (`flash/`, `docs/09-flashing.md`): the microSD card's files as one
+  zip, and the firmware written over a USB cable from Chrome or Edge (Web Serial), published to GitHub Pages by the
+  **Flashing page** workflow, run by hand with the version to build.
+- Lite's own page on **esptool-js** (Espressif's flasher for the browser, Apache-2.0, its own bundle pinned in
+  `third_party/esptool-js/`), rather than ESP Web Tools (Apache-2.0, built on esptool-js): ESP-IDF 5.5 builds for
+  ESP32-P4 revision v3.1 and later, which v1.x chips cannot start, and Waveshare does not say which revision the 7B
+  carries. The page reads the chip's revision and refuses, in plain words and before writing anything, a chip the
+  firmware's image headers say it does not run on; ESP Web Tools would write it, and the board would not start.
+- Each file is checked against the manifest's SHA-256 before it is sent and against the board's MD5 after it is
+  written. The page starts the board itself afterwards, as esptool.py does: esptool-js 0.7.1's hard reset leaves out
+  pulling EN low, so the board would stay in the flasher (found by the page's check, whose stand-in board counts the
+  starts).
+- The page is checked in a browser against a stand-in board that answers esptool-js as the chip's loader and flasher
+  do, so the real esptool-js runs the whole install in CI; a real board remains to be tried (item 5).
+- Left open: which chip revision the owner's 7B has (the page shows it on connecting). A v1.x board would need a
+  build of its own, and updates for it (a second product, or the revision in the manifest).
+
