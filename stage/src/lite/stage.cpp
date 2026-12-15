@@ -201,8 +201,72 @@ void Stage::handle(const Command& c) {
                 emit(std::string("{\"event\":\"screen\",\"screen\":\"") + overlay::screen_name(c.screen) + "\"}");
             }
             break;
+        case Command::Kind::TouchConfig: {
+            touch_.set_config(c.touch_config);
+            const bool effects = c.touch_config.enabled && c.touch_config.effects;
+            fx_.set_enabled(effects);
+            update_regions();
+            json::Value e = json::Value::make_object();
+            e.set("event", json::Value::make_string("touch_config"));
+            e.set("enabled", json::Value::make_bool(c.touch_config.enabled));
+            e.set("character_touch", json::Value::make_bool(c.touch_config.character_touch));
+            e.set("effects", json::Value::make_bool(effects));
+            e.set("regions", touch_.regions().to_json());
+            emit(json::dump(e));
+            break;
+        }
+        case Command::Kind::TouchCapture: touch_.set_capture(c.touch_capture); break;
+        case Command::Kind::TouchSim: on_touch(c.sample); break;
+        case Command::Kind::TouchFx: fx_.spawn(c.name, c.a, c.b); break;
         case Command::Kind::Quit: quit_ = true; break;
     }
+}
+
+void Stage::on_touch(const TouchSample& sample) {
+    const bool sleeping = overlays_.screen() != overlay::Screen::On;
+    touch_output(touch_.on_sample(sample, sleeping, fx_));
+}
+
+void Stage::touch_output(const TouchOutput& out) {
+    // Light the screen, wake the character, play its reaction, tell the core (Standard's touch_output).
+    if (out.wake_screen && overlays_.screen() != overlay::Screen::On) {
+        overlays_.set_screen(overlay::Screen::On);
+        emit("{\"event\":\"screen\",\"screen\":\"on\",\"cause\":\"touch\"}");
+    }
+    if (out.poke_director) {
+        auto reactions = director_.poke();
+        react(reactions);
+    }
+    for (const char* name : out.reactions)
+        if (motion_.react(name)) emit("{\"event\":\"gesture\",\"name\":" + json::quote(name) + ",\"cause\":\"touch\"}");
+    if (out.blink) behaviour_.blink_now();
+    for (const auto& e : out.events) emit(json::dump(e));
+}
+
+std::optional<std::array<Rect, 3>> Stage::touch_boxes() const {
+    const auto& b = puppet_.bounds;
+    const auto h = head();
+    if (!h || !(b[2] > b[0] && b[3] > b[1])) return std::nullopt;
+    const Rect head_box = *h;
+    const float w = head_box[2] - head_box[0], ht = head_box[3] - head_box[1];
+    const Rect face = puppet_.face ? Rect{(*puppet_.face)[0], (*puppet_.face)[1], (*puppet_.face)[2], (*puppet_.face)[3]}
+                                   : Rect{head_box[0] + 0.15f * w, head_box[1] + 0.4f * ht, head_box[2] - 0.15f * w, head_box[3]};
+    const float bw = w * 1.4f, cx = (head_box[0] + head_box[2]) * 0.5f;
+    const Rect body{std::max(cx - bw, b[0]), head_box[3], std::min(cx + bw, b[2]), b[3]};
+    return std::array<Rect, 3>{head_box, face, body};
+}
+
+void Stage::update_regions() {
+    // Where the head, face and body are on the screen now: the puppet's boxes through the camera that draws it
+    // (Camera::fit: 0.94 of the screen for the view, centred).
+    if (!touch_.config().enabled) return;
+    const auto boxes = touch_boxes();
+    const auto v = view();
+    if (!boxes || !(v[2] > v[0] && v[3] > v[1])) return;
+    const float w = static_cast<float>(std::max(screen_width_, 1)), h = static_cast<float>(std::max(screen_height_, 1));
+    const float scale = 0.94f * std::min(w / (v[2] - v[0]), h / (v[3] - v[1]));
+    const std::pair<float, float> centre{(v[0] + v[2]) * 0.5f, (v[1] + v[3]) * 0.5f};
+    touch_.set_regions(Regions::from_boxes((*boxes)[0], (*boxes)[1], (*boxes)[2], centre, scale, w, h).clamped());
 }
 
 void Stage::set_background(const std::optional<BackdropSpec>& spec) {
@@ -294,7 +358,16 @@ void Stage::heartbeat(float dt) {
     json::Value showing = json::Value::make_array();
     for (const auto& slot : overlays_.showing()) showing.push(json::Value::make_string(slot));
     e.set("overlays", std::move(showing));
-    e.set("touch", json::Value());   // Standard's touch edition: none on Lite
+    // The touch edition: where the character is on the screen, and whether a finger is on it.
+    if (touch_.config().enabled) {
+        json::Value t = json::Value::make_object();
+        t.set("regions", touch_.regions().to_json());
+        t.set("touching", json::Value::make_bool(touch_.touching()));
+        t.set("effects", json::Value::make_number(static_cast<double>(fx_.count())));
+        e.set("touch", std::move(t));
+    } else {
+        e.set("touch", json::Value());
+    }
     emit(json::dump(e));
     frames_since_beat_ = 0;
     beat_seconds_ = update_time_ = draw_time_ = 0;
@@ -308,6 +381,7 @@ void Stage::tick(float dt) {
         ~Timed() { total += std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); }
     } timed{update_time_};
     heartbeat(dt);
+    touch_output(touch_.tick(dt, fx_));
     overlays_.update(dt);
     if (overlays_.dark()) return;   // the screen is dark: nothing is moved (Standard's stage, its frame)
     Direction direction = director_.update(dt);
@@ -334,7 +408,13 @@ void Stage::tick(float dt) {
     if (auto started = motion_.apply(dt, controls_, behaviour_.state(), !options_.still && !live_.is_on()))
         emit("{\"event\":\"gesture\",\"name\":" + json::quote(started->first) + ",\"cause\":\"" + started->second + "\"}");
     speech_.apply(dt, behaviour_.state() == State::Speaking, controls_);
+    // The eyes following a finger, and the look of being stroked (the touch edition).
+    touch_.apply_pose(controls_);
     live_.apply(dt, controls_);
+    if (fx_.enabled()) {
+        const float level = behaviour_.state() == State::Listening ? heard_ : controls_.mouth_open;
+        fx_.update(dt, behaviour_.state(), level, touch_.ui_covering_bottom());
+    }
 
     // The puppet's settings: its defaults, what the controls reach, the overrides on top.
     animated_ = puppet_.defaults();
@@ -361,6 +441,7 @@ void Stage::tick(float dt) {
         }
         view_now_ = close ? target : next;
     }
+    update_regions();
 }
 
 bool Stage::set_shot(std::string_view name) {

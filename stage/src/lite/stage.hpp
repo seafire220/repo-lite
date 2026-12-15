@@ -19,6 +19,8 @@
 #include "lite/director/mapping.hpp"
 #include "lite/director/motion.hpp"
 #include "lite/director/speech.hpp"
+#include "lite/director/touch.hpp"
+#include "lite/fx.hpp"
 #include "lite/physics.hpp"
 #include "lite/puppet.hpp"
 
@@ -78,6 +80,14 @@ public:
     // The head, as Standard's stage finds it for framing and touch: from the face Character Studio named, with
     // the hair round it; else the top fifth of the figure.
     std::optional<std::array<float, 4>> head() const;
+    // The head, face and body in the puppet's units, for touch (Standard's PuppetInfo::touch_boxes): the face as
+    // named, else the lower part of the head; the body below the head, a little wider than it.
+    std::optional<std::array<Rect, 3>> touch_boxes() const;
+
+    // Touch (Standard's touch edition, touch.hpp): where the character is on the screen now, and the effects, drawn
+    // into each strip after the character (draw_under) and after the pictures over it (draw_over).
+    const TouchEngine& touch() const { return touch_; }
+    const FxState& fx() const { return fx_; }
 
     std::span<const Vec2> animated() const { return animated_; }   // what the animation sets (before the physics)
     std::span<const Vec2> values() const { return values_; }       // after the physics
@@ -116,6 +126,11 @@ private:
     std::array<float, 4> view_target() const;
     float heard_ = 0;
     bool quit_ = false;
+    TouchEngine touch_;
+    FxState fx_{0x5eed7a11};
+    void on_touch(const TouchSample& sample);
+    void touch_output(const TouchOutput& out);
+    void update_regions();
 
     void emit(const std::string& json);
     void set_background(const std::optional<BackdropSpec>& spec);

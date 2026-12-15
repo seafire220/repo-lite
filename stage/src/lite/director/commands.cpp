@@ -218,6 +218,81 @@ bool parse_command_line(std::string_view line, std::optional<float>& at, std::ve
             if (!mode) return error = "\"screen\" is on, dim or off", false;
             c.kind = Command::Kind::Screen;
             c.screen = *mode;
+        } else if (key == "touch_config") {
+            // Standard's touch edition (its control.rs, in its words): what touch does; off until this comes.
+            if (!val.is_object()) return error = "\"touch_config\" is an object", false;
+            TouchConfig config;
+            for (auto [name, field] : {std::pair{"enabled", &config.enabled}, std::pair{"character_touch", &config.character_touch},
+                                       std::pair{"effects", &config.effects}}) {
+                if (const json::Value* item = val.find(name)) {
+                    if (!item->is_bool()) return error = std::string("\"touch_config\": \"") + name + "\" is true or false", false;
+                    *field = item->boolean();
+                }
+            }
+            if (const json::Value* item = val.find("rotation")) {
+                uint64_t d = 0;
+                if (!whole(*item, d) || (d != 0 && d != 90 && d != 180 && d != 270))
+                    return error = "\"touch_config\": \"rotation\" is 0, 90, 180 or 270", false;
+                config.rotation = static_cast<uint16_t>(d);
+            }
+            c.kind = Command::Kind::TouchConfig;
+            c.touch_config = config;
+        } else if (key == "touch_capture") {
+            if (!val.is_object()) return error = "\"touch_capture\" is an object", false;
+            TouchCapture capture;
+            for (auto [name, field] : {std::pair{"modal", &capture.modal}, std::pair{"edge_swipe", &capture.edge_swipe}}) {
+                if (const json::Value* item = val.find(name)) {
+                    if (!item->is_bool()) return error = std::string("\"touch_capture\": \"") + name + "\" is true or false", false;
+                    *field = item->boolean();
+                }
+            }
+            for (auto [name, field] : {std::pair{"panel", &capture.panel}, std::pair{"pill", &capture.pill}}) {
+                const json::Value* item = val.find(name);
+                if (!item || item->is_null()) continue;
+                const std::string bad = std::string("\"touch_capture\": \"") + name +
+                                        "\" is [left, top, right, bottom] in fractions of the screen, or null";
+                if (!item->is_array() || item->size() != 4) return error = bad, false;
+                Rect r{};
+                for (size_t i = 0; i < 4; ++i) {
+                    if (!(*item)[i].is_number() || !std::isfinite((*item)[i].number())) return error = bad, false;
+                    r[i] = static_cast<float>((*item)[i].number());
+                }
+                if (r[2] < r[0] || r[3] < r[1]) return error = bad, false;
+                *field = r;
+            }
+            c.kind = Command::Kind::TouchCapture;
+            c.touch_capture = capture;
+        } else if (key == "touch_sim") {
+            // A finger, as the screen would send it (tests, and the board's own touch screen).
+            if (!val.is_object()) return error = "\"touch_sim\" is an object", false;
+            const json::Value* phase = val.find("phase");
+            if (!phase || !phase->is_string() || !parse_touch_phase(phase->string(), c.sample.phase))
+                return error = "\"touch_sim\": \"phase\" is down, move, up or cancel", false;
+            for (auto [name, field] : {std::pair{"x", &c.sample.x}, std::pair{"y", &c.sample.y}}) {
+                const json::Value* item = val.find(name);
+                if (!item || !item->is_number() || !std::isfinite(item->number()))
+                    return error = std::string("\"touch_sim\": \"") + name + "\" is a number from 0 to 1", false;
+                *field = static_cast<float>(std::min(std::max(item->number(), 0.0), 1.0));
+            }
+            uint64_t id = 1;
+            if (const json::Value* item = val.find("id"); !item || !whole(*item, id)) id = 1;
+            c.sample.id = id;
+            c.kind = Command::Kind::TouchSim;
+        } else if (key == "touch_fx") {
+            // An effect at a place (hearts, sparkles, celebrate or ripple).
+            if (!val.is_object()) return error = "\"touch_fx\" is an object", false;
+            const json::Value* kind = val.find("kind");
+            c.name = kind && kind->is_string() ? kind->string() : "celebrate";
+            if (c.name != "hearts" && c.name != "sparkles" && c.name != "celebrate" && c.name != "ripple")
+                return error = "\"touch_fx\": \"kind\" is hearts, sparkles, celebrate or ripple", false;
+            const auto place = [&](const char* name, double fallback) {
+                const json::Value* item = val.find(name);
+                const double d = item && item->is_number() && std::isfinite(item->number()) ? item->number() : fallback;
+                return static_cast<float>(std::min(std::max(d, 0.0), 1.0));
+            };
+            c.a = place("x", 0.5);
+            c.b = place("y", 0.35);
+            c.kind = Command::Kind::TouchFx;
         } else {
             return error = "unknown field '" + key + "'", false;
         }

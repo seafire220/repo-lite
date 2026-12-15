@@ -152,8 +152,10 @@ public:
                 if (!dark) {
                     stage_->backdrop().draw(s, y0, WIDTH, HEIGHT);
                     if (character_) renderer_->draw(s, y0);
+                    stage_->fx().draw_under(s, y0, WIDTH, HEIGHT);   // touch's light, glow, hearts and sparkles
                 }
                 stage_->overlays().draw(s, y0, WIDTH, HEIGHT);
+                if (!dark) stage_->fx().draw_over(s, y0, WIDTH, HEIGHT);   // the ripples, over everything
                 screen_.put(y0, rows);
             }
             const int64_t drawn = esp_timer_get_time();

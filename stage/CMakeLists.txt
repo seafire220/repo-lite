@@ -1,6 +1,7 @@
 # The stage: the puppet, its physics and the renderer. Nothing here is board-specific.
 add_library(lite_stage STATIC
   src/lite/backdrop.cpp
+  src/lite/fx.cpp
   src/lite/json.cpp
   src/lite/overlay.cpp
   src/lite/paint.cpp
@@ -15,6 +16,7 @@ add_library(lite_stage STATIC
   src/lite/director/mapping.cpp
   src/lite/director/motion.cpp
   src/lite/director/speech.cpp
+  src/lite/director/touch.cpp
 )
 target_include_directories(lite_stage PUBLIC src)
 target_link_libraries(lite_stage PRIVATE stb_truetype)

@@ -5,8 +5,9 @@
 //
 // Lite takes the commands about the character's movement, a person's movement copied live ({"live": {...}}), the
 // picture behind it ({"background": {...}}), the camera's shot ({"shot": "bust"}), the pictures over it
-// ({"overlay": {...}}) and the screen at night ({"screen": "dim"}); those about Standard's touch edition and its 3D
-// avatars are refused here for now (docs/07-road-to-standard.md).
+// ({"overlay": {...}}), the screen at night ({"screen": "dim"}) and Standard's touch edition ({"touch_config": ...},
+// {"touch_capture": ...}, {"touch_sim": ...}, {"touch_fx": ...}: touch.hpp); those about Standard's 3D avatars are
+// refused (Lite has none).
 #pragma once
 
 #include <optional>
@@ -18,6 +19,7 @@
 #include "lite/backdrop.hpp"
 #include "lite/director/behaviour.hpp"
 #include "lite/director/speech.hpp"
+#include "lite/director/touch.hpp"
 #include "lite/json.hpp"
 #include "lite/overlay.hpp"
 
@@ -27,7 +29,7 @@ struct Command {
     enum class Kind : uint8_t {
         Mouth, State, Look, Blink, Set, Unset, ClearAll, Emotion, Gesture, RandomGestures, Perform, Syllable,
         Clock, Poke, Heard, Temperament, GesturesOff, Define, Undefine, Describe, Live, Background, Shot, Overlay, Screen,
-        Quit
+        TouchConfig, TouchCapture, TouchSim, TouchFx, Quit
     };
     Kind kind = Kind::Blink;
     float a = 0, b = 0, ease = 0.25f;   // numbers: mouth, look x and y, a set value, clock, heard, intensity...
@@ -46,6 +48,10 @@ struct Command {
     overlay::Anchor anchor = overlay::Anchor::Bottom;
     overlay::Look look;
     overlay::Screen screen = overlay::Screen::On;
+    // Touch: the core's settings, where its controls are, a finger (`a`, `b`: an effect's place; `name`: its kind).
+    TouchConfig touch_config;
+    TouchCapture touch_capture;
+    TouchSample sample;
 };
 
 // One line: its "at" time, if any, and the commands it holds (in the order Standard takes them: by name).
